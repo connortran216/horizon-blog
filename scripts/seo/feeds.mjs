@@ -1,8 +1,14 @@
 import { buildExcerpt } from './content.mjs';
-import { toCanonicalUrl, toPublicPostPath, toPublicSeriesPath } from './urls.mjs';
+import {
+  AUTHOR_PAGE_SIZE,
+  BLOG_PAGE_SIZE,
+  TAG_SITEMAP_MIN_POSTS,
+  toCanonicalUrl,
+  toPublicPostPath,
+  toPublicSeriesPath,
+  toPublicTagPath,
+} from './urls.mjs';
 
-const BLOG_PAGE_SIZE = 9;
-const AUTHOR_PAGE_SIZE = 6;
 const SERIES_PAGE_SIZE = 9;
 
 const escapeXml = (value) =>
@@ -84,7 +90,16 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
   }
 
   const postsByAuthor = new Map();
+  const postsByTag = new Map();
   for (const post of published) {
+    // Counted from the published posts already loaded, never from the tag list's
+    // `usage_count`, which can be a week stale and may include drafts.
+    for (const tag of new Set((post.tags ?? []).map((name) => name.trim()).filter(Boolean))) {
+      const group = postsByTag.get(tag) ?? [];
+      group.push(post);
+      postsByTag.set(tag, group);
+    }
+
     const group = postsByAuthor.get(String(post.author.id)) || { path: post.author.path, posts: [] };
     group.posts.push(post);
     postsByAuthor.set(String(post.author.id), group);
@@ -106,6 +121,21 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
       basePath: path,
       posts: authorPosts,
       pageSize: AUTHOR_PAGE_SIZE,
+    });
+  }
+
+  // A tag below the threshold is a thin page: the gateway serves it noindex, so
+  // the sitemap leaves it out.
+  for (const [tag, tagPosts] of [...postsByTag.entries()].sort(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
+    if (tagPosts.length < TAG_SITEMAP_MIN_POSTS) continue;
+    addPaginatedUrls({
+      urls,
+      origin,
+      basePath: toPublicTagPath(tag),
+      posts: tagPosts,
+      pageSize: BLOG_PAGE_SIZE,
     });
   }
 

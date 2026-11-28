@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createSeoConfig } from './config.mjs';
 import {
+  AUTHOR_PAGE_SIZE,
+  BLOG_PAGE_SIZE,
   classifyRoute,
   firstForwardedValue,
   getRequestOrigin,
@@ -12,6 +14,13 @@ import {
 } from './urls.mjs';
 
 const articlePath = toPublicPostPath(76);
+
+describe('gateway page sizes', () => {
+  it('are pinned, because the listing pages and the sitemap both paginate by them', () => {
+    expect(BLOG_PAGE_SIZE).toBe(9);
+    expect(AUTHOR_PAGE_SIZE).toBe(6);
+  });
+});
 
 describe('SEO URL policy', () => {
   it('uses one configured canonical origin even with comma-separated proxy headers', () => {
