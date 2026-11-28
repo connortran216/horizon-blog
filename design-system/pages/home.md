@@ -20,7 +20,7 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
 
 - the first screen is the synapse field itself, edge to edge, with the message on it
 - the Signature below it is the real blog preview; the hero itself carries no post
-- place the compact Series shelf after the hero and before Recent Blogs
+- place the compact Series shelf after Recent Blogs
 - hide the entire Series shelf when the discovery request is empty or unavailable
 - below the hero, blog previews should tighten into a cleaner reading rhythm
 

@@ -2,7 +2,7 @@
  * Home.
  *
  * Four runs, in the order a first-time reader meets them: what the site is, the
- * Signature story, Series discovery, and the latest writing. The Signature is
+ * Signature story, the latest writing, and Series discovery. The Signature is
  * the single most prominent piece of writing on the page and is deliberately a
  * different editorial object from the cards beneath it - not a larger one.
  *
@@ -59,7 +59,7 @@ const HERO_EMPHASIS = 'curious readers.'
 const HERO_ANCHOR_COUNT = 1 + HERO_HEADLINE.trim().split(/\s+/u).length
 /** A full-width field has room for more thoughts than a plate. */
 const HERO_DENSITY = 56
-/** Where "Latest writing" lands: the run of Signature, Series and recent blogs. */
+/** Where "Latest writing" lands: the run of Signature, recent blogs and Series. */
 const LATEST_ANCHOR_ID = 'home-writing'
 const LATEST_EYEBROW = 'Recent blogs'
 const LATEST_HEADING = 'Keep reading beyond the latest post'
@@ -284,10 +284,6 @@ const HomePage = () => {
               </EmptyState>
             )}
 
-            <Reveal duration="reveal">
-              <SeriesShelf />
-            </Reveal>
-
             {!isLoading && !loadError && latestPosts.length > 0 ? (
               <Stack as="section" gap={6} aria-labelledby="home-latest-heading">
                 <Reveal duration="reveal">
@@ -326,6 +322,10 @@ const HomePage = () => {
                 </Grid>
               </Stack>
             ) : null}
+
+            <Reveal duration="reveal">
+              <SeriesShelf />
+            </Reveal>
           </Stack>
         </Section>
       </ContentContainer>
