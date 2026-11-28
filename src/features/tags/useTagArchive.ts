@@ -68,6 +68,14 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
         if (cancelled) return
 
+        // A page past the end of a real tag has no posts but the tag has some. Keep the
+        // total, so the pager stays and the reader can go back; /blog does the same.
+        if (response.posts.length === 0 && response.total > 0) {
+          setPosts([])
+          setTotal(response.total)
+          return
+        }
+
         // The backend ignores a tag it cannot resolve and returns the whole archive,
         // so a result is the tag's only when its posts carry the tag.
         if (!tagResultBelongsToTag(tag, response.posts)) {

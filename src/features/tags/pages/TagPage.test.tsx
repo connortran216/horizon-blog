@@ -260,6 +260,31 @@ describe('TagPage with a tag the backend cannot resolve', () => {
     expect(container.textContent).toContain('No blogs yet')
   })
 
+  it("keeps the count and the pager on a real tag's page past the end", async () => {
+    // Same as /blog: an empty page of a listing that has posts is not an empty listing.
+    service.getPublishedTagPosts.mockResolvedValue({ posts: [], page: 9, limit: 10, total: 25 })
+
+    await open('/tags/react?page=9')
+
+    expect(container.querySelector('h1')?.textContent).toBe('#react')
+    expect(container.textContent).toContain('25 blogs')
+    expect(container.textContent).toContain('No blogs yet')
+    expect(container.querySelector('article')).toBeNull()
+    const pager = container.querySelector('nav[aria-label="Blog pagination"]')
+    expect(pager).not.toBeNull()
+    expect(pager?.textContent).toContain('1')
+  })
+
+  it('shows no count and no pager when a tag has no posts at all', async () => {
+    service.getPublishedTagPosts.mockResolvedValue({ posts: [], page: 1, limit: 10, total: 0 })
+
+    await open('/tags/react')
+
+    expect(container.textContent).not.toMatch(/\d+ blogs?/)
+    expect(container.textContent).toContain('No blogs yet')
+    expect(container.querySelector('nav[aria-label="Blog pagination"]')).toBeNull()
+  })
+
   it('still lists a real tag whose posts spell it differently', async () => {
     service.getPublishedTagPosts.mockResolvedValue({
       posts: [{ ...summary(1), tags: ['React', 'api'] }],
