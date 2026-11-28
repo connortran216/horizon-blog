@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createBackendClient, BackendError } from './backend.mjs';
+import { createBackendClient, createCache, BackendError } from './backend.mjs';
 import { createSeoConfig } from './config.mjs';
 import { parseAuthorRouteSegment } from './urls.mjs';
 
@@ -201,9 +201,15 @@ describe('SEO backend adapter', () => {
   });
 
   it('sends a tag that needs encoding as one intact query value', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const fetchImpl = vi.fn().mockImplementation(async (url) => {
+      const tag = new URL(url).searchParams.get('tags');
+      return jsonResponse({
+        data: [postSummary({ tags: [{ name: tag }] })],
+        page: 1,
+        limit: 9,
+        total: 1,
+      });
+    });
     const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
 
     for (const tag of ['khoa-học', 'c#', 'a/b', '100%', 'a&b=c']) {
@@ -215,9 +221,15 @@ describe('SEO backend adapter', () => {
   });
 
   it('keeps two tags apart in the cache', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const fetchImpl = vi.fn().mockImplementation(async (url) => {
+      const tag = new URL(url).searchParams.get('tags');
+      return jsonResponse({
+        data: [postSummary({ tags: [{ name: tag }] })],
+        page: 1,
+        limit: 9,
+        total: 1,
+      });
+    });
     const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
 
     await backend.listTagPostSummaries('react', { page: 1, limit: 9 });
@@ -225,6 +237,33 @@ describe('SEO backend adapter', () => {
     await backend.listTagPostSummaries('react', { page: 1, limit: 9 });
 
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses, and does not cache, a result whose posts do not carry the tag', async () => {
+    // What the real backend returns for a tag it cannot resolve: the whole archive.
+    const fetchImpl = vi.fn().mockImplementation(async () =>
+      jsonResponse({ data: [postSummary()], page: 1, limit: 9, total: 40 }),
+    );
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(backend.listTagPostSummaries('made-up', { page: 1, limit: 9 })).rejects.toMatchObject({
+        status: 404,
+        transient: false,
+      });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a result with no posts for the tag', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.listTagPostSummaries('react', { page: 1, limit: 9 })).rejects.toMatchObject({
+      status: 404,
+    });
   });
 
   it('loads public Series summaries and enriched detail', async () => {
@@ -521,5 +560,39 @@ describe('SEO backend adapter', () => {
     await expect(backend.getPublishedPost('76')).resolves.toMatchObject({ id: 76 });
     now = 1100;
     await expect(backend.getPublishedPost('76')).resolves.toMatchObject({ id: 76 });
+  });
+});
+
+describe('createCache', () => {
+  const cache = (maxEntries) =>
+    createCache({ ttlMs: 60_000, staleTtlMs: 120_000, now: () => 0, maxEntries });
+
+  it('evicts the oldest entry once it holds more than its maximum', async () => {
+    const small = cache(3);
+    const loader = vi.fn(async () => 'value');
+
+    for (const key of ['a', 'b', 'c', 'd']) await small.load(key, loader);
+    expect(loader).toHaveBeenCalledTimes(4);
+
+    await small.load('d', loader);
+    await small.load('c', loader);
+    await small.load('b', loader);
+    expect(loader).toHaveBeenCalledTimes(4);
+
+    await small.load('a', loader);
+    expect(loader).toHaveBeenCalledTimes(5);
+  });
+
+  it('holds at most 500 entries by default', async () => {
+    const big = createCache({ ttlMs: 60_000, staleTtlMs: 120_000, now: () => 0 });
+    const loader = vi.fn(async () => 'value');
+
+    for (let index = 0; index < 501; index += 1) await big.load(`key-${index}`, loader);
+    await big.load('key-500', loader);
+    await big.load('key-1', loader);
+    expect(loader).toHaveBeenCalledTimes(501);
+
+    await big.load('key-0', loader);
+    expect(loader).toHaveBeenCalledTimes(502);
   });
 });

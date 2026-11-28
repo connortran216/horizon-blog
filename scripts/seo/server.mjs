@@ -37,6 +37,7 @@ import {
   classifyRoute,
   getRequestOrigin,
   getSafeAssetPath,
+  tagResultBelongsToTag,
   toPublicTagPath,
 } from './urls.mjs';
 
@@ -395,8 +396,13 @@ export const createSeoServer = ({
         });
         // The summaries `total` decides, never the tag list's `usage_count`, which
         // can be a week stale. A tag with no published post is not a page.
-        const totalPages = Math.ceil(result.total / result.limit);
-        if (result.total === 0 || policy.page > totalPages) {
+        const totalPages = Math.ceil(result.total / BLOG_PAGE_SIZE);
+        // The backend ignores a tag it cannot resolve and returns the whole archive.
+        if (
+          result.total === 0 ||
+          policy.page > totalPages ||
+          !tagResultBelongsToTag(policy.tag, result.posts)
+        ) {
           throw new BackendError('Tag page not found', { status: 404, transient: false });
         }
         const tagPath = toPublicTagPath(policy.tag);
@@ -678,7 +684,7 @@ export const createSeoServer = ({
       }
 
       const policy = classifyRoute(url);
-      if (policy.kind === 'legacy-article') {
+      if (policy.kind === 'legacy-article' || policy.kind === 'tag-redirect') {
         redirectResponse(request, response, policy.canonicalPath, config, 301);
         return;
       }

@@ -1,5 +1,17 @@
 import { buildExcerpt } from './content.mjs';
-import { legacyAuthorSlug, slugifyAuthorName, toPublicAuthorPath } from './urls.mjs';
+import {
+  legacyAuthorSlug,
+  normalizeTagKey,
+  slugifyAuthorName,
+  tagResultBelongsToTag,
+  toPublicAuthorPath,
+} from './urls.mjs';
+
+/**
+ * The most entries the cache keeps. Tag pages are keyed by a name the visitor
+ * chose, so without a cap the cache would grow with every name a crawler tries.
+ */
+export const CACHE_MAX_ENTRIES = 500;
 
 export class BackendError extends Error {
   constructor(message, { status = 503, transient = true, cause } = {}) {
@@ -198,7 +210,7 @@ const extractFirstImageUrl = (markdown) => {
   return htmlMatch?.[1];
 };
 
-const createCache = ({ ttlMs, staleTtlMs, now }) => {
+export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENTRIES }) => {
   const values = new Map();
   const pending = new Map();
 
@@ -211,7 +223,10 @@ const createCache = ({ ttlMs, staleTtlMs, now }) => {
     const promise = Promise.resolve()
       .then(loader)
       .then((value) => {
+        // Deleted first so a refreshed key moves to the back of the eviction order.
+        values.delete(key);
         values.set(key, { value, timestamp: now() });
+        while (values.size > maxEntries) values.delete(values.keys().next().value);
         return value;
       })
       .catch((error) => {
@@ -384,6 +399,12 @@ export const createBackendClient = (
           throw error;
         }
       });
+
+      // The backend ignores a tag it cannot resolve and returns the whole archive.
+      // Throwing leaves nothing in the cache for a name a visitor made up.
+      if (!tagResultBelongsToTag(normalizeTagKey(tag), posts)) {
+        throw new BackendError('Tag page not found', { status: 404, transient: false });
+      }
 
       return {
         posts,

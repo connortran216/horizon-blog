@@ -199,7 +199,7 @@ describe('SEO URL policy', () => {
   });
 
   it('classifies a tag that needs encoding by its decoded name', () => {
-    for (const tag of ['khoa-học-máy-tính', 'c++', 'c#', 'a/b', '100%', '%41', 'a b', 'q?x=1']) {
+    for (const tag of ['khoa-học-máy-tính', 'c++', 'c#', 'a/b', '100%', '%41', 'a-b', 'q?x=1']) {
       expect(classifyRoute(new URL(`https://example.com${toPublicTagPath(tag)}?page=3`))).toMatchObject({
         kind: 'tag',
         tag,
@@ -217,6 +217,50 @@ describe('SEO URL policy', () => {
     expect(classifyRoute(new URL('https://example.com/tags/c%2b%2b'))).toMatchObject({
       tag: 'c++',
       canonicalPath: '/tags/c%2B%2B',
+    });
+  });
+
+  it('redirects a tag spelled differently from its key to the key, keeping the query', () => {
+    const redirect = (path) => classifyRoute(new URL(`https://example.com${path}`));
+
+    expect(redirect('/tags/React')).toEqual({
+      kind: 'tag-redirect',
+      indexing: 'noindex-nofollow',
+      canonicalPath: '/tags/react',
+    });
+    expect(redirect('/tags/a%20b?page=2')).toMatchObject({
+      kind: 'tag-redirect',
+      canonicalPath: '/tags/a-b?page=2',
+    });
+    expect(redirect('/tags/%20react%20')).toMatchObject({ canonicalPath: '/tags/react' });
+    expect(redirect('/tags/React?page=0')).toMatchObject({ kind: 'not-found' });
+  });
+
+  it('builds the redirect from the key, so it cannot leave the site', () => {
+    for (const path of ['/tags/%2F%2FEvil.com', '/tags/%5C%5CEvil.com', '/tags/%2F%2Fevil.com%20x']) {
+      const { kind, canonicalPath } = classifyRoute(new URL(`https://example.com${path}`));
+      expect(kind).toBe('tag-redirect');
+      expect(canonicalPath).toMatch(/^\/tags\/[A-Za-z0-9%.\-_]+$/);
+      expect(canonicalPath).not.toContain('//');
+      expect(canonicalPath).not.toContain('\\');
+    }
+  });
+
+  it('is not found for a tag with a comma, no key, or more than 50 characters', () => {
+    for (const path of [
+      '/tags/react%2Cgo',
+      '/tags/%2C',
+      '/tags/%E2%80%8B',
+      `/tags/${'a'.repeat(51)}`,
+      `/tags/${'%E1%BB%87'.repeat(51)}`,
+    ]) {
+      expect(classifyRoute(new URL(`https://example.com${path}`))).toMatchObject({
+        kind: 'not-found',
+        indexing: 'noindex-nofollow',
+      });
+    }
+    expect(classifyRoute(new URL(`https://example.com/tags/${'a'.repeat(50)}`))).toMatchObject({
+      kind: 'tag',
     });
   });
 

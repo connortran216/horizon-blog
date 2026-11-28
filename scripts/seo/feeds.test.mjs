@@ -142,6 +142,31 @@ Sitemap: https://blog.connortran.io.vn/sitemap.xml
     expect(sitemap).not.toContain(`${origin}${toPublicTagPath('khoa-học')}`);
   });
 
+  it('counts spellings of one tag as one tag, listed under its key', () => {
+    const tagged = (id, tags) => ({ ...posts[0], id, tags });
+    const sitemap = renderSitemap({
+      origin,
+      posts: [
+        tagged(1, ['react']),
+        tagged(2, ['react']),
+        tagged(3, ['React']),
+        tagged(4, ['A B', 'a  b']),
+        tagged(5, [' a b ']),
+        tagged(6, ['a-b']),
+        tagged(7, ['x,y', 'x,y']),
+        tagged(8, ['x,y']),
+        tagged(9, ['x,y']),
+      ],
+    });
+
+    expect(sitemap).toContain(`<loc>${origin}/tags/react</loc>`);
+    expect(sitemap).not.toContain('/tags/React');
+    expect(sitemap).toContain(`<loc>${origin}/tags/a-b</loc>`);
+    expect(sitemap).not.toContain('/tags/a%20b');
+    // A tag the gateway would 404 is not listed.
+    expect(sitemap).not.toContain('x%2Cy');
+  });
+
   it('lists a tag at exactly the threshold and not one post below', () => {
     const forTag = (count) =>
       renderSitemap({

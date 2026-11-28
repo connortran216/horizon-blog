@@ -3,6 +3,7 @@ import {
   AUTHOR_PAGE_SIZE,
   BLOG_PAGE_SIZE,
   TAG_SITEMAP_MIN_POSTS,
+  resolvePublicTagKey,
   toCanonicalUrl,
   toPublicPostPath,
   toPublicSeriesPath,
@@ -94,7 +95,9 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
   for (const post of published) {
     // Counted from the published posts already loaded, never from the tag list's
     // `usage_count`, which can be a week stale and may include drafts.
-    for (const tag of new Set((post.tags ?? []).map((name) => name.trim()).filter(Boolean))) {
+    // Grouped by key, the tag's canonical name, and only for names the gateway
+    // would serve: a name with a comma or past the backend's limit is a 404.
+    for (const tag of new Set((post.tags ?? []).map(resolvePublicTagKey).filter(Boolean))) {
       const group = postsByTag.get(tag) ?? [];
       group.push(post);
       postsByTag.set(tag, group);

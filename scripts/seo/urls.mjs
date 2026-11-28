@@ -17,6 +17,9 @@ import {
 import {
   TAG_SITEMAP_MIN_POSTS,
   decodePublicTagSegment,
+  normalizeTagKey,
+  resolvePublicTagKey,
+  tagResultBelongsToTag,
   toPublicTagPath,
 } from '../../src/core/utils/public-tag-path.mjs';
 
@@ -29,9 +32,12 @@ export {
   encodePublicAuthorId,
   encodePublicPostId,
   legacyAuthorSlug,
+  normalizeTagKey,
   parseAuthorRouteSegment,
   resolvePublicPostRouteSegment,
+  resolvePublicTagKey,
   slugifyAuthorName,
+  tagResultBelongsToTag,
   toPublicAuthorPath,
   toPublicPostPath,
   toPublicTagPath,
@@ -238,11 +244,23 @@ export const classifyRoute = (url) => {
   // above: a tag may contain an encoded slash (`a%2Fb`), which decoding first would
   // turn into a second path segment. A malformed percent sequence never gets here,
   // because the decode above already refused it.
-  const tag = decodePublicTagSegment(url.pathname.match(/^\/tags\/([^/]+)\/?$/)?.[1]);
-  if (tag !== undefined) {
+  const requestedTag = decodePublicTagSegment(url.pathname.match(/^\/tags\/([^/]+)\/?$/)?.[1]);
+  if (requestedTag !== undefined) {
+    // The tag is its key. A name with no key, a comma (the backend reads it as an
+    // OR list) or more than the backend's limit is not a tag at all.
+    const tag = resolvePublicTagKey(requestedTag);
     const { page, valid } = parsePage(url.searchParams);
-    if (!valid) {
+    if (tag === undefined || !valid) {
       return { kind: 'not-found', indexing: 'noindex-nofollow', canonicalPath: undefined };
+    }
+
+    if (tag !== requestedTag) {
+      // Built from the key, never from the request, so it stays a path on this site.
+      return {
+        kind: 'tag-redirect',
+        indexing: 'noindex-nofollow',
+        canonicalPath: `${toPublicTagPath(tag)}${url.search}`,
+      };
     }
 
     const duplicate = noindexForQuery(url.searchParams, new Set(['page']));
