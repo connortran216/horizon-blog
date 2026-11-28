@@ -8,7 +8,7 @@
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../core'
@@ -34,11 +34,15 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 let latest: ReturnType<typeof useAuthorArchive>
 let currentLocation = ''
+let visited: string[] = []
+let goTo: (path: string) => void = () => undefined
 
 const Probe = () => {
   latest = useAuthorArchive(6)
   const location = useLocation()
-  currentLocation = `${location.pathname}${location.search}`
+  goTo = useNavigate()
+  currentLocation = `${location.pathname}${location.search}${location.hash}`
+  if (visited[visited.length - 1] !== currentLocation) visited.push(currentLocation)
   return null
 }
 
@@ -54,6 +58,7 @@ const settle = async () => {
 }
 
 const open = async (path: string) => {
+  visited = []
   await act(async () => {
     root.render(
       <MemoryRouter key={path} initialEntries={[path]}>
@@ -115,6 +120,23 @@ describe('useAuthorArchive routing', () => {
 
     expect(service.getPublicAuthorProfile).toHaveBeenCalledWith('1')
     expect(currentLocation).toBe('/authors/connor-tran-aa1K2Lroie')
+  })
+
+  it('never builds a path from one author name and another author code when the route changes', async () => {
+    service.getPublicAuthorProfile.mockImplementation(async (id: string) => ({
+      id: Number(id),
+      name: id === '1' ? 'Connor Tran' : 'Ada Lovelace',
+    }))
+    await open('/authors/connor-tran-aa1K2Lroie')
+
+    await act(async () => {
+      goTo('/authors/ada-lovelace-aKEBcbbuWx')
+    })
+    await settle()
+
+    expect(visited.filter((path) => path.includes('connor-tran-aKEBcbbuWx'))).toEqual([])
+    expect(currentLocation).toBe('/authors/ada-lovelace-aKEBcbbuWx')
+    expect(latest.archive?.user.name).toBe('Ada Lovelace')
   })
 
   it('keeps ?page on redirect', async () => {

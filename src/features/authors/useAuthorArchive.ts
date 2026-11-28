@@ -13,7 +13,7 @@
  * anyone noticing.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   ApiError,
@@ -96,7 +96,12 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const [searchParams, setSearchParams] = useSearchParams()
   const { search } = useLocation()
   const navigate = useNavigate()
-  const [profile, setProfile] = useState<AuthorArchiveUser | null>(null)
+  // The profile is kept with the id it was loaded for, so a profile fetched for
+  // one author is never paired with the id of the author the route has moved to.
+  const [loadedProfile, setLoadedProfile] = useState<{
+    id: string
+    profile: AuthorArchiveUser
+  } | null>(null)
   const [postsPage, setPostsPage] = useState<AuthorPostsPage | null>(null)
   const [profileLoading, setProfileLoading] = useState(true)
   const [postsLoading, setPostsLoading] = useState(true)
@@ -137,6 +142,14 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
       ? slugResolution.error
       : null
   const pageErrorState = routeErrorState ?? profileErrorState ?? postsPageErrorState
+  const profile = loadedProfile?.id === authorId ? loadedProfile.profile : null
+
+  // The profile request reads these when it fails, long after it was made; a ref
+  // keeps them current without re-running the request when only the segment changes.
+  const routeRef = useRef({ isCandidate, authorName })
+  useEffect(() => {
+    routeRef.current = { isCandidate, authorName }
+  })
 
   useEffect(() => {
     if (!slug) {
@@ -167,7 +180,7 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     }
 
     if (!authorId) {
-      setProfile(null)
+      setLoadedProfile(null)
       setPostsPage(null)
       setProfileLoading(false)
       setPostsLoading(false)
@@ -176,7 +189,7 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
     let isCancelled = false
 
-    setProfile(null)
+    setLoadedProfile(null)
     setProfileLoading(true)
     setProfileErrorState(null)
     setPostsPageErrorState(null)
@@ -186,15 +199,15 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
       .getPublicAuthorProfile(authorId)
       .then((data) => {
         if (isCancelled) return
-        setProfile(data)
+        setLoadedProfile({ id: authorId, profile: data })
       })
       .catch((error: unknown) => {
         if (isCancelled) return
-        setProfile(null)
+        setLoadedProfile(null)
 
-        if (isCandidate && isMissingAuthor(error)) {
+        if (routeRef.current.isCandidate && isMissingAuthor(error)) {
           // The last word of a legacy slug can decode by accident; ask again as a slug.
-          setFallbackSegment(authorName)
+          setFallbackSegment(routeRef.current.authorName)
           return
         }
 
