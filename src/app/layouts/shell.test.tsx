@@ -64,6 +64,13 @@ describe('the site footer', () => {
     }
   })
 
+  it('links the RSS feed by name', () => {
+    const html = render(<Footer />)
+
+    expect(html).toContain('href="/feed.xml"')
+    expect(html).toContain('aria-label="RSS feed"')
+  })
+
   it('keeps its own navigation inside the router', () => {
     const html = render(<Footer />)
 
