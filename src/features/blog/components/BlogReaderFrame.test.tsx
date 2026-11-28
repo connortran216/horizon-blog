@@ -150,6 +150,30 @@ describe('BlogReaderFrame', () => {
     expect(markup).toContain('#backend')
   })
 
+  it('links header tags to their tag pages', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={{
+          ...post,
+          tags: [
+            { id: 5, name: 'database' },
+            { id: 6, name: 'c++' },
+            { id: 7, name: 'khoa-học' },
+          ],
+        }}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="View archive"
+      />,
+    )
+
+    expect(markup).toMatch(/<a [^>]*href="\/tags\/database"[^>]*>/)
+    expect(markup).toContain('href="/tags/c%2B%2B"')
+    expect(markup).toContain('href="/tags/khoa-h%E1%BB%8Dc"')
+    expect(markup).toContain('#database')
+  })
+
   /**
    * The single most likely thing to break on a real article at 375px. `Prose`
    * contains a bare `pre` or `table`, but `crepe-theme.css` styles

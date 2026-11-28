@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { toPublicPostPath, type BlogPostSummary } from '../../core'
+import { toPublicPostPath, toPublicTagPath, type BlogPostSummary } from '../../core'
 import type { ResolvedMediaSource } from '../media/media.api'
 import {
   coverSourcesFrom,
@@ -184,6 +184,29 @@ describe('toPostSummary', () => {
       position: 1,
       total: 3,
     })
+  })
+
+  it('links every tag to its tag page', () => {
+    const summary = toPostSummary(
+      { ...post, tags: ['database', 'khoa-học', 'c++', 'a/b'] },
+      undefined,
+    )
+
+    expect(summary.tagHrefs).toEqual({
+      database: '/tags/database',
+      'khoa-học': '/tags/khoa-h%E1%BB%8Dc',
+      'c++': '/tags/c%2B%2B',
+      'a/b': '/tags/a%2Fb',
+    })
+    for (const tag of summary.tags ?? []) {
+      expect(summary.tagHrefs?.[tag]).toBe(toPublicTagPath(tag))
+    }
+  })
+
+  it('skips blank tags and links the trimmed name', () => {
+    const summary = toPostSummary({ ...post, tags: [' react ', '', '  '] }, undefined)
+
+    expect(summary.tagHrefs).toEqual({ react: '/tags/react' })
   })
 
   it('drops the author where the surrounding page has already named them', () => {
