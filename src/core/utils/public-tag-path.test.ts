@@ -181,6 +181,26 @@ describe('resolvePublicTagKey', () => {
     expect(resolvePublicTagKey('\u1ec7'.repeat(50))).toBe('\u1ec7'.repeat(50))
     expect(resolvePublicTagKey('\u1ec7'.repeat(51))).toBeUndefined()
   })
+
+  it('refuses the keys . and .., which cannot be a URL path segment', () => {
+    for (const name of ['.', '..', ' . ', '\u200b..']) {
+      expect(resolvePublicTagKey(name), name).toBeUndefined()
+    }
+    expect(resolvePublicTagKey('...')).toBe('...')
+    expect(resolvePublicTagKey('.a')).toBe('.a')
+  })
+
+  it('applies the length limit to the key, not to the raw name', () => {
+    const padded = `a${'\u200b'.repeat(60)}b`
+    expect(resolvePublicTagKey(padded)).toBe('ab')
+    expect(resolvePublicTagKey(`a${' '.repeat(100)}`)).toBe('a')
+    expect(resolvePublicTagKey('a b '.repeat(15))).toBeUndefined()
+  })
+
+  it('refuses absurdly long raw input cheaply', () => {
+    expect(resolvePublicTagKey('a'.repeat(2000))).toBeUndefined()
+    expect(resolvePublicTagKey(`a${'\u200b'.repeat(500)}`)).toBeUndefined()
+  })
 })
 
 describe('tagResultBelongsToTag', () => {

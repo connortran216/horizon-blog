@@ -29,6 +29,10 @@ const lowerRune = (rune) => {
  * at a time, applies NFC again, trims, and turns each run of whitespace into one
  * hyphen. The backend matches tags by this key, so it is the tag's canonical name.
  *
+ * Keep this in step with the Go `internal/tagname.Normalize`. The two runtimes can
+ * carry different Unicode table versions (case mapping, `Cf`, `White_Space`), so a
+ * newly assigned character may be normalised differently until both are updated.
+ *
  * @param {unknown} name
  * @returns {string}
  */
@@ -41,18 +45,28 @@ export const normalizeTagKey = (name) => {
   return lowered.split(WHITESPACE_RUN).filter(Boolean).join('-');
 };
 
+/** Raw input past this is refused before it is normalised, so absurd input costs nothing. */
+const RAW_NAME_MAX_LENGTH = 200;
+
 /**
  * The key of a tag name that can be a tag page, or undefined. A name with no key
- * is nothing, a comma would make the backend read an OR list, and a name past the
- * backend's limit cannot exist; none of them is worth a backend request.
+ * is nothing, a comma would make the backend read an OR list, a key past the
+ * backend's limit cannot exist, and `.` or `..` cannot be a URL path segment (a
+ * browser or server resolves them away); none of them is worth a backend request.
+ * The limit applies to the key, not to the raw name, so a name padded with
+ * invisible characters is judged by what is left.
  *
  * @param {unknown} name
  * @returns {string | undefined}
  */
 export const resolvePublicTagKey = (name) => {
   const raw = String(name ?? '');
-  if (raw.includes(',') || Array.from(raw).length > TAG_NAME_MAX_LENGTH) return undefined;
-  return normalizeTagKey(raw) || undefined;
+  if (raw.includes(',') || raw.length > RAW_NAME_MAX_LENGTH) return undefined;
+  const key = normalizeTagKey(raw);
+  if (!key || key === '.' || key === '..' || Array.from(key).length > TAG_NAME_MAX_LENGTH) {
+    return undefined;
+  }
+  return key;
 };
 
 /**

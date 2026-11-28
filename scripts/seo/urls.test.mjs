@@ -7,6 +7,7 @@ import {
   firstForwardedValue,
   getRequestOrigin,
   getSafeAssetPath,
+  resolvePublicTagKey,
   slugify,
   toCanonicalUrl,
   toPublicPostPath,
@@ -207,6 +208,28 @@ describe('SEO URL policy', () => {
         canonicalPath: `${toPublicTagPath(tag)}?page=3`,
       });
     }
+  });
+
+  it('classifies the canonical path of every key resolvePublicTagKey accepts back as that key', () => {
+    const awkward = [
+      'react', 'React', 'a b', '  a  b  ', 'c++', 'c#', 'a/b', 'a\\b', '100%', '%41', '%2F', '%',
+      'q?x=1', 'a&b=c', 'a=b', ':', '@', 'a;b', '~', '*', "it's", '"quoted"', '<b>', '.', '..',
+      '...', '.a', 'a.', '\u200b', 'a\u200bb', 'khoa-h\u1ecdc', 'khoa-ho\u0323\u0302c', '\u0130stanbul',
+      '\u00df', '\ufb01', '\u1e9e', '\ud83d\ude00', 'a\u0000b', 'a\tb', 'a\u00a0b', '\u3000a\u3000',
+      '\u0301', 'e\u0301', 'a'.repeat(50), 'a'.repeat(51), '\u1ec7'.repeat(50),
+      `a${'\u200b'.repeat(60)}b`, 'a b '.repeat(15), 'a,b', ',', '-', '--', ' - ',
+    ];
+    let accepted = 0;
+    for (const name of awkward) {
+      const key = resolvePublicTagKey(name);
+      if (key === undefined) continue;
+      accepted += 1;
+      expect(
+        classifyRoute(new URL(`https://example.com${toPublicTagPath(key)}`)),
+        JSON.stringify(name),
+      ).toMatchObject({ kind: 'tag', tag: key });
+    }
+    expect(accepted).toBeGreaterThan(20);
   });
 
   it('canonicalises a differently encoded spelling of the same tag', () => {
