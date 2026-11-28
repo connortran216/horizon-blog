@@ -14,9 +14,13 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useParams, useSearchParams } from 'react-router-dom'
-import { ApiError, getBlogService } from '../../core'
-import { authorIdFromRouteParam } from '../../core/utils/author-slug.utils'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import {
+  ApiError,
+  authorCanonicalRedirect,
+  getBlogService,
+  parseAuthorRouteSegment,
+} from '../../core'
 import {
   AuthorArchiveData,
   AuthorArchiveErrorState,
@@ -25,6 +29,17 @@ import {
 } from './authors.types'
 
 const DEFAULT_PAGE_SIZE = 6
+
+const NOT_FOUND_ERROR = new ApiError('Author not found', 404)
+
+interface SlugResolution {
+  slug: string
+  id: string
+  error: AuthorArchiveErrorState | null
+}
+
+const isMissingAuthor = (error: unknown) =>
+  error instanceof ApiError && (error.status === 400 || error.status === 404)
 
 const parsePage = (value: string | null) => {
   const parsed = Number(value)
@@ -79,53 +94,70 @@ const mapPostsError = (error: unknown): AuthorArchiveErrorState => {
 export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const { authorName } = useParams<{ authorName: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { search } = useLocation()
+  const navigate = useNavigate()
   const [profile, setProfile] = useState<AuthorArchiveUser | null>(null)
   const [postsPage, setPostsPage] = useState<AuthorPostsPage | null>(null)
   const [profileLoading, setProfileLoading] = useState(true)
   const [postsLoading, setPostsLoading] = useState(true)
-  const [pageErrorState, setPageErrorState] = useState<AuthorArchiveErrorState | null>(null)
+  const [profileErrorState, setProfileErrorState] = useState<AuthorArchiveErrorState | null>(null)
+  const [postsPageErrorState, setPostsPageErrorState] = useState<AuthorArchiveErrorState | null>(
+    null,
+  )
   const [postsErrorState, setPostsErrorState] = useState<AuthorArchiveErrorState | null>(null)
   const [postsRequestVersion, setPostsRequestVersion] = useState(0)
+  const [slugResolution, setSlugResolution] = useState<SlugResolution | null>(null)
+  // The segment whose decoded id turned out to be unknown, so it is read as a
+  // legacy slug instead. A decoded id is only a candidate (see
+  // `parseAuthorRouteSegment`).
+  const [fallbackSegment, setFallbackSegment] = useState<string | undefined>()
 
   const currentPage = useMemo(() => parsePage(searchParams.get('page')), [searchParams])
-  const routeAuthorId = useMemo(() => authorIdFromRouteParam(authorName), [authorName])
-  const [authorId, setAuthorId] = useState(routeAuthorId)
-  const [resolvingAuthor, setResolvingAuthor] = useState(!routeAuthorId)
+  const route = useMemo(() => parseAuthorRouteSegment(authorName), [authorName])
+  const slugFallback = fallbackSegment !== undefined && fallbackSegment === authorName
+  // The id is a candidate while a slug fallback is still possible for it.
+  const isCandidate = route?.form === 'code' && !slugFallback
+
+  let directId = ''
+  let slug = ''
+  if (route?.form === 'legacy-id' || (route?.form === 'code' && !slugFallback)) {
+    directId = route.id
+  } else if (route?.form === 'legacy-slug') {
+    slug = route.slug
+  } else if (route?.form === 'code') {
+    slug = route.fallbackSlug
+  }
+
+  const slugSettled = slugResolution?.slug === slug
+  const resolvingAuthor = Boolean(slug) && !slugSettled
+  const authorId = directId || (slugSettled && slugResolution ? slugResolution.id : '')
+  const routeErrorState = !route
+    ? mapPageError(NOT_FOUND_ERROR)
+    : slugSettled && slugResolution
+      ? slugResolution.error
+      : null
+  const pageErrorState = routeErrorState ?? profileErrorState ?? postsPageErrorState
 
   useEffect(() => {
-    if (routeAuthorId) {
-      setAuthorId(routeAuthorId)
-      setResolvingAuthor(false)
+    if (!slug) {
       return
     }
 
     let isCancelled = false
 
-    setAuthorId('')
-    setResolvingAuthor(true)
-    setPageErrorState(null)
-
     void getBlogService()
-      .resolveAuthorIdBySlug(authorName || '')
-      .then((resolved) => {
-        if (isCancelled) return
-        setAuthorId(resolved)
+      .resolveAuthorIdBySlug(slug)
+      .then((id) => {
+        if (!isCancelled) setSlugResolution({ slug, id, error: null })
       })
       .catch((error: unknown) => {
-        if (isCancelled) return
-        setAuthorId('')
-        setPageErrorState(mapPageError(error))
-      })
-      .finally(() => {
-        if (!isCancelled) {
-          setResolvingAuthor(false)
-        }
+        if (!isCancelled) setSlugResolution({ slug, id: '', error: mapPageError(error) })
       })
 
     return () => {
       isCancelled = true
     }
-  }, [authorName, routeAuthorId])
+  }, [slug])
 
   useEffect(() => {
     // Nothing to ask for until the slug has been turned into an id, and nothing
@@ -146,7 +178,8 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
     setProfile(null)
     setProfileLoading(true)
-    setPageErrorState(null)
+    setProfileErrorState(null)
+    setPostsPageErrorState(null)
     setPostsErrorState(null)
 
     void getBlogService()
@@ -158,7 +191,14 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
       .catch((error: unknown) => {
         if (isCancelled) return
         setProfile(null)
-        setPageErrorState(mapPageError(error))
+
+        if (isCandidate && isMissingAuthor(error)) {
+          // The last word of a legacy slug can decode by accident; ask again as a slug.
+          setFallbackSegment(authorName)
+          return
+        }
+
+        setProfileErrorState(mapPageError(error))
       })
       .finally(() => {
         if (!isCancelled) {
@@ -172,6 +212,17 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   }, [authorId, resolvingAuthor])
 
   useEffect(() => {
+    if (!profile || !authorName) {
+      return
+    }
+
+    const target = authorCanonicalRedirect(authorName, authorId, profile.name, search)
+    if (target) {
+      navigate(target, { replace: true })
+    }
+  }, [authorId, authorName, navigate, profile, search])
+
+  useEffect(() => {
     if (resolvingAuthor || !authorId) {
       return
     }
@@ -180,6 +231,7 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
     setPostsPage(null)
     setPostsLoading(true)
+    setPostsPageErrorState(null)
     setPostsErrorState(null)
 
     void getBlogService()
@@ -193,8 +245,10 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
         const mappedError = mapPostsError(error)
 
-        if (mappedError.statusCode === 400 || mappedError.statusCode === 404) {
-          setPageErrorState(mappedError)
+        // For a candidate id the profile request decides whether the author is
+        // missing, because it may still fall back to a slug.
+        if (!isCandidate && (mappedError.statusCode === 400 || mappedError.statusCode === 404)) {
+          setPostsPageErrorState(mappedError)
           return
         }
 

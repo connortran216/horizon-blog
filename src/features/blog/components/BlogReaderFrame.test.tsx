@@ -191,13 +191,13 @@ describe('BlogReaderFrame', () => {
         resolvedContent="Body content"
         onBack={() => undefined}
         backLabel="Back to Blog"
-        authorArchivePath="/authors/horizon-author"
+        authorArchivePath="/authors/horizon-author-aa1K2Lroie"
       />,
     )
 
     expect(markup).toContain('Horizon Author')
     expect(markup).toContain('View archive')
-    expect(markup.match(/href="\/authors\/horizon-author"/g)).toHaveLength(1)
+    expect(markup.match(/href="\/authors\/horizon-author-aa1K2Lroie"/g)).toHaveLength(1)
   })
 
   /**

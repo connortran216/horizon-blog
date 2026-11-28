@@ -32,7 +32,7 @@ const samplePlate = (label: string): string =>
 export const sampleAuthor: AuthorIdentity = {
   name: 'Sample Author',
   avatarUrl: samplePlate('SA'),
-  profileHref: '/authors/sample-author',
+  profileHref: '/authors/sample-author-aa1K2Lroie',
 }
 
 /** An author record with nothing but a name, to exercise the initials path. */

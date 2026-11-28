@@ -29,7 +29,7 @@ const samplePlate = (label: string): string =>
       `text-anchor="middle">${label}</text></svg>`,
   )}`
 
-const sampleAuthor = { name: 'Sample Author', profileHref: '/authors/sample-author' }
+const sampleAuthor = { name: 'Sample Author', profileHref: '/authors/sample-author-aa1K2Lroie' }
 
 function samplePart(position: number, extra: Partial<SeriesPartSummary> = {}): SeriesPartSummary {
   return {

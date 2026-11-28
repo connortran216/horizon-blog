@@ -1,4 +1,4 @@
-import { slugifyAuthorName } from '../../core/utils/author-slug.utils'
+import { toPublicAuthorPath } from '../../core/utils/public-author-code.mjs'
 import {
   buildExcerptFromMarkdown,
   extractPreviewText,
@@ -66,13 +66,11 @@ export const getPostAuthorId = (post: Pick<BlogArchivePost, 'owner' | 'user' | '
   getPostAuthor(post)?.id
 
 export const getAuthorArchivePath = (authorId?: number | null, authorName?: string | null) => {
-  if (typeof authorId !== 'number' || !Number.isFinite(authorId)) {
+  if (typeof authorId !== 'number' || !Number.isSafeInteger(authorId) || authorId <= 0) {
     return null
   }
 
-  const slug = authorName ? slugifyAuthorName(authorName) : ''
-
-  return slug ? `/authors/${slug}` : `/authors/${authorId}`
+  return toPublicAuthorPath(authorId, authorName)
 }
 
 export const getPostAuthorArchivePath = (post: BlogArchivePost) =>
