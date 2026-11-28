@@ -151,7 +151,9 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
         {topicPresentation === 'default' && tags.visible.length > 0 ? (
           <Box display="flex" flexWrap="wrap" gap={space[2]} position="relative" zIndex={1}>
             {tags.visible.map((tag) => (
-              <Chip key={tag}>{tag}</Chip>
+              <Chip key={tag} href={post.tagHrefs?.[tag]}>
+                {tag}
+              </Chip>
             ))}
             {tags.overflowLabel ? (
               <Chip aria-label={tags.overflowSrLabel ?? undefined}>{tags.overflowLabel}</Chip>
@@ -178,7 +180,7 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
 
         {topicPresentation === 'compact' && tags.visible.length > 0 ? (
           <Box position="relative" zIndex={1}>
-            <Chip>{tags.visible[0]}</Chip>
+            <Chip href={post.tagHrefs?.[tags.visible[0]]}>{tags.visible[0]}</Chip>
           </Box>
         ) : null}
 

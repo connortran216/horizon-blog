@@ -17,6 +17,7 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
 const AuthorArchive = lazy(() => import('./pages/AuthorArchive'))
+const Tag = lazy(() => import('./pages/Tag'))
 const BlogEditor = lazy(() => import('./pages/BlogEditor'))
 const PublishBlog = lazy(() => import('./pages/PublishBlog'))
 const Profile = lazy(() => import('./pages/Profile'))
@@ -50,6 +51,7 @@ const Routes = () => {
         <Route path="/series" element={<SeriesIndex />} />
         <Route path="/series/:slug" element={<Series />} />
         <Route path="/authors/:authorName" element={<AuthorArchive />} />
+        <Route path="/tags/:tag" element={<Tag />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/about" element={<About />} />
         <Route path="/write" element={<Write />} />

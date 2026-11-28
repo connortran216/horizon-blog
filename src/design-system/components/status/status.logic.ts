@@ -63,9 +63,11 @@ export interface ChipStateInput {
   readonly isDisabled?: boolean
   /** True when the chip has a click handler or a selection state. */
   readonly isInteractive?: boolean
+  /** A destination. Without a click handler or selection it makes the chip a link. */
+  readonly href?: string
 }
 
-export type ChipElement = 'button' | 'span'
+export type ChipElement = 'button' | 'link' | 'span'
 
 export interface ChipStyle {
   readonly element: ChipElement
@@ -95,6 +97,10 @@ export interface ChipStyle {
  * in the tab order and promises an action it will never take, and a filter
  * rendered as a span cannot be reached by keyboard at all.
  *
+ * A chip with a destination and no action is a `link`: a real anchor, so modified
+ * click, middle click and Enter work without any handler. An action wins over a
+ * destination, because a chip cannot be both a toggle and a link.
+ *
  * A selected chip shows a tick as well as the lime surface. The lime is the
  * strongest signal in the palette and the tick is the one that still works when
  * the surface is not visible.
@@ -103,8 +109,9 @@ export function chipStyle({
   isSelected = false,
   isDisabled = false,
   isInteractive = false,
+  href,
 }: ChipStateInput): ChipStyle {
-  const element: ChipElement = isInteractive ? 'button' : 'span'
+  const element: ChipElement = isInteractive ? 'button' : href ? 'link' : 'span'
 
   return {
     element,

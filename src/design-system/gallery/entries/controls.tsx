@@ -215,6 +215,15 @@ function ChipEntry({ state }: { readonly state: string }) {
     )
   }
 
+  if (state === 'link') {
+    return (
+      <Row>
+        <Chip href="/tags/networking">networking</Chip>
+        <Chip href="/tags/distributed-systems">distributed-systems</Chip>
+      </Row>
+    )
+  }
+
   if (state === 'disabled') {
     return (
       <Chip isSelected={false} isDisabled onClick={noop}>

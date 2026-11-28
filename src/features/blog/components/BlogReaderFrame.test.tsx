@@ -150,6 +150,55 @@ describe('BlogReaderFrame', () => {
     expect(markup).toContain('#backend')
   })
 
+  it('links header tags to their tag pages', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={{
+          ...post,
+          tags: [
+            { id: 5, name: 'database' },
+            { id: 6, name: 'c++' },
+            { id: 7, name: 'khoa-học' },
+          ],
+        }}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="View archive"
+      />,
+    )
+
+    expect(markup).toMatch(/<a [^>]*href="\/tags\/database"[^>]*>/)
+    expect(markup).toContain('href="/tags/c%2B%2B"')
+    expect(markup).toContain('href="/tags/khoa-h%E1%BB%8Dc"')
+    expect(markup).toContain('#database')
+  })
+
+  it('links a header tag by its key and leaves a name with no key as a plain chip', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={{
+          ...post,
+          tags: [
+            { id: 5, name: 'React' },
+            { id: 6, name: '\u200b' },
+            { id: 7, name: 'a,b' },
+            { id: 8, name: '..' },
+          ],
+        }}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="View archive"
+      />,
+    )
+
+    expect(markup).toContain('href="/tags/react"')
+    expect(markup.match(/href="\/tags\//g)).toHaveLength(1)
+    expect(markup).toContain('#a,b')
+    expect(markup).toContain('#..')
+  })
+
   /**
    * The single most likely thing to break on a real article at 375px. `Prose`
    * contains a bare `pre` or `table`, but `crepe-theme.css` styles

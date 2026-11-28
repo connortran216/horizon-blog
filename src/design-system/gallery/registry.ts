@@ -251,6 +251,7 @@ export const galleryRegistry = [
     area: 'status',
     states: [
       { name: 'static', kind: 'ready' },
+      { name: 'link' },
       { name: 'selectable' },
       { name: 'selected' },
       { name: 'disabled' },
@@ -560,6 +561,7 @@ export const galleryRegistry = [
       { name: 'ready', kind: 'ready' },
       { name: 'no artwork' },
       { name: 'many topics' },
+      { name: 'linked topics' },
       { name: 'complete cover' },
     ],
   },

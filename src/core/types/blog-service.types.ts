@@ -67,6 +67,7 @@ export interface IBlogService {
   // Data operations (delegated to repositories)
   getPublishedPosts(options?: BlogSearchOptions): Promise<BlogPostSummary[]>
   getPublishedArchivePosts(options: BlogArchiveOptions): Promise<BlogPostSummariesPage>
+  getPublishedTagPosts(tag: string, page?: number, limit?: number): Promise<BlogPostSummariesPage>
   getPostById(id: string): Promise<BlogPost | null>
   getPublicPostDetail(id: string): Promise<PublicPostRecord>
   getRelatedPosts(id: string, limit?: number): Promise<BlogPostSummary[]>

@@ -117,6 +117,27 @@ export const samplePostWithManyTags: PostSummary = {
   },
 }
 
+/** Eleven topics that each lead to a tag page, so linked chips and the overflow chip meet. */
+export const samplePostWithLinkedTags: PostSummary = {
+  ...samplePostWithManyTags,
+  id: 'sample-post-linked-tags',
+  href: '/blog/sample-post-linked-tags',
+  title: 'Sample post with linked topics',
+  tagHrefs: {
+    python: '/tags/python',
+    django: '/tags/django',
+    postgres: '/tags/postgres',
+    kafka: '/tags/kafka',
+    redis: '/tags/redis',
+    docker: '/tags/docker',
+    kubernetes: '/tags/kubernetes',
+    observability: '/tags/observability',
+    testing: '/tags/testing',
+    ci: '/tags/ci',
+    performance: '/tags/performance',
+  },
+}
+
 /** Part of a Series, so the Series line appears in the metadata row. */
 export const samplePostInSeries: PostSummary = {
   id: 'sample-post-5',

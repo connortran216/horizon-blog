@@ -64,6 +64,21 @@ describe('chipStyle element', () => {
   })
 })
 
+describe('chip link element', () => {
+  it('a chip with href is a link, not a button', () => {
+    expect(chipStyle({ href: '/tags/react' }).element).toBe('link')
+    expect(chipStyle({ href: '/tags/react' })['aria-pressed']).toBeUndefined()
+  })
+
+  it('a chip that does something stays a button even with an href', () => {
+    expect(chipStyle({ href: '/tags/react', isInteractive: true }).element).toBe('button')
+  })
+
+  it('a link chip has no disabled state of its own', () => {
+    expect(chipStyle({ href: '/tags/react', isDisabled: true }).disabled).toBe(false)
+  })
+})
+
 describe('chip selection', () => {
   it('reports selection through aria-pressed on the interactive chip', () => {
     expect(chipStyle({ isSelected: true, isInteractive: true })['aria-pressed']).toBe(true)

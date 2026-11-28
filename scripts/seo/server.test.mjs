@@ -114,6 +114,13 @@ const createBackend = () => ({
     limit: 6,
     total: 1,
   }),
+  // Like the real backend for a known tag: every post carries the tag asked for.
+  listTagPostSummaries: vi.fn().mockImplementation(async (tag) => ({
+    posts: [{ ...post, description: 'Measure first, then optimize.', tags: [tag] }],
+    page: 1,
+    limit: 9,
+    total: 3,
+  })),
   resolvePostImageSource: vi
     .fn()
     .mockResolvedValue('https://minio.connortran.io.vn/cover.png?X-Amz-Signature=secret'),
@@ -299,6 +306,219 @@ describe('SEO HTTP gateway', () => {
     });
 
     expect(response.status).toBe(404);
+  });
+
+  it('serves a tag page with canonical and JSON-LD', async () => {
+    backend.listTagPostSummaries.mockResolvedValueOnce({
+      posts: [{ ...post, description: 'Measure first, then optimize.', tags: ['c++'] }],
+      page: 2,
+      limit: 9,
+      total: 25,
+    });
+
+    const response = await fetch(`${baseUrl}/tags/c%2B%2B?page=2`, { headers: crawlerHeaders });
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(backend.listTagPostSummaries).toHaveBeenCalledWith('c++', { page: 2, limit: 9 });
+    expect(html).toContain(`rel="canonical" href="${baseUrl}/tags/c%2B%2B?page=2"`);
+    expect(html).toContain(`rel="prev" href="${baseUrl}/tags/c%2B%2B"`);
+    expect(html).toContain(`rel="next" href="${baseUrl}/tags/c%2B%2B?page=3"`);
+    expect(html).toContain('content="index,follow,max-image-preview:large"');
+    expect(html).toContain('<title data-horizon-seo="true">#c++ - Tag - Page 2 | Horizon</title>');
+    expect(html).toContain('25 blogs tagged c++ on Horizon.');
+    expect(html).toContain('"@type":"CollectionPage"');
+    expect(html).toContain('"@type":"BreadcrumbList"');
+    expect(html).toContain('<h1>#c++</h1>');
+    expect(html).toContain(`href="${articlePath}"`);
+  });
+
+  it('serves a tag that needs encoding under its decoded name', async () => {
+    for (const [pathname, tag] of [
+      ['/tags/khoa-h%E1%BB%8Dc', 'khoa-học'],
+      ['/tags/a%2Fb', 'a/b'],
+      ['/tags/c%23', 'c#'],
+      ['/tags/100%25', '100%'],
+    ]) {
+      backend.listTagPostSummaries.mockClear();
+      const response = await fetch(`${baseUrl}${pathname}`, { headers: crawlerHeaders });
+
+      expect(response.status).toBe(200);
+      expect(backend.listTagPostSummaries).toHaveBeenCalledWith(tag, { page: 1, limit: 9 });
+      expect(await response.text()).toContain(`rel="canonical" href="${baseUrl}${pathname}"`);
+    }
+  });
+
+  it('404s an unknown tag', async () => {
+    backend.listTagPostSummaries.mockResolvedValueOnce({ posts: [], page: 1, limit: 9, total: 0 });
+
+    const response = await fetch(`${baseUrl}/tags/no-such-tag`, { headers: crawlerHeaders });
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain('Page Not Found');
+  });
+
+  it('404s a tag the backend ignored, which returns the whole archive', async () => {
+    // Posts that do not carry the tag asked for, on the first and a later page.
+    for (const [page, total] of [
+      [1, 40],
+      [2, 40],
+    ]) {
+      backend.listTagPostSummaries.mockResolvedValueOnce({
+        posts: [{ ...post, description: 'x', tags: ['api'] }],
+        page,
+        limit: 9,
+        total,
+      });
+
+      const response = await fetch(`${baseUrl}/tags/made-up-tag?page=${page}`, {
+        headers: crawlerHeaders,
+      });
+
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain('Page Not Found');
+    }
+  });
+
+  it('404s a tag when only some of the returned posts carry it', async () => {
+    backend.listTagPostSummaries.mockResolvedValueOnce({
+      posts: [
+        { ...post, description: 'x', tags: ['react'] },
+        { ...post, id: 77, description: 'y', tags: ['api'] },
+      ],
+      page: 1,
+      limit: 9,
+      total: 12,
+    });
+
+    const response = await fetch(`${baseUrl}/tags/react`, { headers: crawlerHeaders });
+
+    expect(response.status).toBe(404);
+  });
+
+  it('redirects a tag spelled differently from its key to the key without asking the backend', async () => {
+    for (const [from, to] of [
+      ['/tags/React', '/tags/react'],
+      ['/tags/a%20b', '/tags/a-b'],
+      ['/tags/React?page=2', '/tags/react?page=2'],
+      ['/tags/%20react%20?page=3', '/tags/react?page=3'],
+    ]) {
+      const response = await fetch(`${baseUrl}${from}`, {
+        headers: crawlerHeaders,
+        redirect: 'manual',
+      });
+
+      expect(response.status, from).toBe(301);
+      expect(response.headers.get('location'), from).toBe(to);
+    }
+    expect(backend.listTagPostSummaries).not.toHaveBeenCalled();
+  });
+
+  it('never redirects a tag off the site', async () => {
+    for (const from of ['/tags/%2F%2FEvil.com', '/tags/%5C%5CEvil.com']) {
+      const response = await fetch(`${baseUrl}${from}`, {
+        headers: crawlerHeaders,
+        redirect: 'manual',
+      });
+      const location = response.headers.get('location');
+
+      expect(response.status).toBe(301);
+      expect(location).toMatch(/^\/tags\/[A-Za-z0-9%.]+$/);
+      expect(new URL(location, baseUrl).origin).toBe(baseUrl);
+    }
+  });
+
+  it('serves the key in the title, heading and structured data', async () => {
+    const response = await fetch(`${baseUrl}/tags/react`, { headers: crawlerHeaders });
+    const html = await response.text();
+
+    expect(backend.listTagPostSummaries).toHaveBeenCalledWith('react', { page: 1, limit: 9 });
+    expect(html).toContain('<title data-horizon-seo="true">#react - Tag | Horizon</title>');
+    expect(html).toContain('<h1>#react</h1>');
+    expect(html).toContain('"name":"#react"');
+  });
+
+  it('404s a tag with a comma, no key or more than 50 characters without asking the backend', async () => {
+    for (const pathname of [
+      '/tags/react%2Cgo',
+      '/tags/%E2%80%8B',
+      `/tags/${'a'.repeat(51)}`,
+    ]) {
+      const response = await fetch(`${baseUrl}${pathname}`, { headers: crawlerHeaders });
+
+      expect(response.status, pathname).toBe(404);
+    }
+    expect(backend.listTagPostSummaries).not.toHaveBeenCalled();
+  });
+
+  it('does not turn a zero page size into a next link', async () => {
+    backend.listTagPostSummaries.mockResolvedValueOnce({
+      posts: [{ ...post, description: 'x', tags: ['react'] }],
+      page: 1,
+      limit: 0,
+      total: 5,
+    });
+
+    const response = await fetch(`${baseUrl}/tags/react`, { headers: crawlerHeaders });
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).not.toContain('rel="next"');
+    expect(html).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('404s a malformed percent sequence in a tag URL without asking the backend', async () => {
+    for (const pathname of ['/tags/100%', '/tags/%E0%A4%A', '/tags/%ZZ']) {
+      const response = await fetch(`${baseUrl}${pathname}`, { headers: crawlerHeaders });
+
+      expect(response.status).toBe(404);
+    }
+    expect(backend.listTagPostSummaries).not.toHaveBeenCalled();
+  });
+
+  it('noindexes a tag with fewer than 3 posts', async () => {
+    backend.listTagPostSummaries.mockResolvedValueOnce({
+      posts: [{ ...post, description: 'x', tags: ['rare'] }],
+      page: 1,
+      limit: 9,
+      total: 2,
+    });
+
+    const response = await fetch(`${baseUrl}/tags/rare`, { headers: crawlerHeaders });
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain('content="noindex,follow,noarchive"');
+    expect(html).toContain(`rel="canonical" href="${baseUrl}/tags/rare"`);
+  });
+
+  it('indexes a tag with exactly 3 posts', async () => {
+    const response = await fetch(`${baseUrl}/tags/threshold`, { headers: crawlerHeaders });
+
+    expect(await response.text()).toContain('content="index,follow,max-image-preview:large"');
+  });
+
+  it('404s a tag page past the end', async () => {
+    backend.listTagPostSummaries.mockResolvedValueOnce({
+      posts: [],
+      page: 2,
+      limit: 9,
+      total: 5,
+    });
+
+    const response = await fetch(`${baseUrl}/tags/react?page=2`, { headers: crawlerHeaders });
+
+    expect(response.status).toBe(404);
+  });
+
+  it('keeps a duplicate-query tag page out of the index with a clean canonical', async () => {
+    const response = await fetch(`${baseUrl}/tags/react?utm_source=x`, {
+      headers: crawlerHeaders,
+    });
+    const html = await response.text();
+
+    expect(html).toContain('content="noindex,follow,noarchive"');
+    expect(html).toContain(`rel="canonical" href="${baseUrl}/tags/react"`);
   });
 
   it('serves /write with its own title, description and canonical', async () => {

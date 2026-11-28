@@ -243,6 +243,29 @@ export class BlogService implements IBlogService {
     return result.data
   }
 
+  /**
+   * One tag's published posts as summaries. Not routed through
+   * getPublishedArchivePosts: with tags that calls /search/posts and returns full
+   * records, and leaving it alone keeps the /blog chip filter unchanged.
+   */
+  async getPublishedTagPosts(
+    tag: string,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<BlogPostSummariesPage> {
+    const result = await this.repository.getPublishedPostSummaries({ tags: [tag], page, limit })
+
+    if (!result.success || !result.data) {
+      if (result.statusCode) {
+        throw new ApiError(result.error || 'Failed to fetch tag posts', result.statusCode)
+      }
+
+      throw new Error(result.error || 'Failed to fetch tag posts')
+    }
+
+    return result.data
+  }
+
   async getPublicAuthorPosts(
     authorId: string,
     page: number = 1,

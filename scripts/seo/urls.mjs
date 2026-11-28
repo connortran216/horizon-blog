@@ -14,19 +14,33 @@ import {
   slugifyAuthorName,
   toPublicAuthorPath,
 } from '../../src/core/utils/public-author-code.mjs';
+import {
+  TAG_SITEMAP_MIN_POSTS,
+  decodePublicTagSegment,
+  normalizeTagKey,
+  resolvePublicTagKey,
+  tagResultBelongsToTag,
+  toPublicTagPath,
+} from '../../src/core/utils/public-tag-path.mjs';
 
 export {
+  TAG_SITEMAP_MIN_POSTS,
   authorCanonicalRedirect,
   decodePublicAuthorCode,
   decodePublicPostCode,
+  decodePublicTagSegment,
   encodePublicAuthorId,
   encodePublicPostId,
   legacyAuthorSlug,
+  normalizeTagKey,
   parseAuthorRouteSegment,
   resolvePublicPostRouteSegment,
+  resolvePublicTagKey,
   slugifyAuthorName,
+  tagResultBelongsToTag,
   toPublicAuthorPath,
   toPublicPostPath,
+  toPublicTagPath,
 };
 
 const PRIVATE_PATHS = new Set([
@@ -41,6 +55,12 @@ const PRIVATE_PATHS = new Set([
   '/analytics',
   '/admin/access',
 ]);
+
+// The gateway's page sizes, one value each. The listing pages (server.mjs) and
+// the sitemap (feeds.mjs) both paginate by these, so a sitemap entry can never
+// point at a page the gateway would not serve.
+export const BLOG_PAGE_SIZE = 9;
+export const AUTHOR_PAGE_SIZE = 6;
 
 const STATIC_PATHS = new Set(['/about', '/contact', '/cv', '/write']);
 const TRACKING_QUERY = /^(utm_.+|fbclid|gclid|ref)$/i;
@@ -217,6 +237,40 @@ export const classifyRoute = (url) => {
       page,
       indexing: duplicate ? 'noindex-follow' : 'index-follow',
       canonicalPath: undefined,
+    };
+  }
+
+  // The tag segment is read from the path as sent, not from the decoded `pathname`
+  // above: a tag may contain an encoded slash (`a%2Fb`), which decoding first would
+  // turn into a second path segment. A malformed percent sequence never gets here,
+  // because the decode above already refused it.
+  const requestedTag = decodePublicTagSegment(url.pathname.match(/^\/tags\/([^/]+)\/?$/)?.[1]);
+  if (requestedTag !== undefined) {
+    // The tag is its key. A name with no key, a comma (the backend reads it as an
+    // OR list) or more than the backend's limit is not a tag at all.
+    const tag = resolvePublicTagKey(requestedTag);
+    const { page, valid } = parsePage(url.searchParams);
+    if (tag === undefined || !valid) {
+      return { kind: 'not-found', indexing: 'noindex-nofollow', canonicalPath: undefined };
+    }
+
+    if (tag !== requestedTag) {
+      // Built from the key, never from the request, so it stays a path on this site.
+      return {
+        kind: 'tag-redirect',
+        indexing: 'noindex-nofollow',
+        canonicalPath: `${toPublicTagPath(tag)}${url.search}`,
+      };
+    }
+
+    const duplicate = noindexForQuery(url.searchParams, new Set(['page']));
+    const tagPath = toPublicTagPath(tag);
+    return {
+      kind: 'tag',
+      tag,
+      page,
+      indexing: duplicate ? 'noindex-follow' : 'index-follow',
+      canonicalPath: duplicate ? tagPath : canonicalPagePath(tagPath, page),
     };
   }
 
