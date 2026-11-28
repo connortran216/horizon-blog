@@ -330,7 +330,7 @@ const Navbar = () => {
               {!isEditorPage ? (
                 <NavItem
                   to={writeTo}
-                  display={user && canWrite ? undefined : { base: 'none', sm: 'inline-flex' }}
+                  display={user && canWrite ? 'inline-flex' : { base: 'none', sm: 'inline-flex' }}
                 >
                   Write
                 </NavItem>
