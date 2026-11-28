@@ -38,6 +38,16 @@ describe('responsive media presentation', () => {
     })
   })
 
+  it('keeps a variant-less GIF on its original URL with no srcset or sizes', () => {
+    const gif = { ...source, url: 'https://media.test/loop.gif', variants: [] }
+
+    expect(getResponsiveImageAttributes(gif, '100vw')).toMatchObject({
+      src: 'https://media.test/loop.gif',
+      srcSet: undefined,
+      sizes: undefined,
+    })
+  })
+
   it('keeps the original URL as an eager hero fallback', () => {
     expect(getResponsiveImageAttributes({ ...source, variants: [] }, '100vw', true)).toEqual({
       src: source.url,

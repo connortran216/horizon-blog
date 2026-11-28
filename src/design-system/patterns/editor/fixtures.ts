@@ -141,6 +141,6 @@ export const sampleSeriesFormStates: ReadonlyArray<{
 
 /** MIME types and limit the gallery uses. The real ones come from the API. */
 export const sampleUploadLimits = {
-  acceptedTypes: ['image/jpeg', 'image/png', 'image/webp'] as const,
-  maxBytes: 5 * 1024 * 1024,
+  acceptedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const,
+  maxBytes: 10 * 1024 * 1024,
 }

@@ -128,6 +128,18 @@ describe('postCoverFrom', () => {
     )
   })
 
+  it('uses the original GIF as the cover src when there are no variants', () => {
+    const gif: ResolvedMediaSource = {
+      id: 'm6',
+      url: 'https://cdn.example.com/loop.gif',
+      variants: [],
+    }
+
+    const cover = postCoverFrom(gif, 'Indexes first')
+    expect(cover?.src).toBe('https://cdn.example.com/loop.gif')
+    expect(cover?.sources).toBeUndefined()
+  })
+
   it('is null when there is no artwork, so the absent state is reachable', () => {
     expect(postCoverFrom(undefined, 'Indexes first')).toBeNull()
     expect(postCoverFrom({ id: 'm3', url: '   ', variants: [] }, 'Indexes first')).toBeNull()
