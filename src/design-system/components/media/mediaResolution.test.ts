@@ -147,11 +147,33 @@ describe('the decode task', () => {
     expect(onDecoded).toHaveBeenCalledTimes(1)
   })
 
-  it('reports a decode failure', async () => {
+  it('waits for the element events when decode rejects before the image is available', async () => {
+    const onDecoded = vi.fn()
     const onFailed = vi.fn()
 
     createDecodeTask({
       image: {
+        complete: false,
+        decode: async () => {
+          throw new Error('EncodingError')
+        },
+      },
+      onDecoded,
+      onFailed,
+    })
+    await flush()
+
+    expect(onDecoded).not.toHaveBeenCalled()
+    expect(onFailed).not.toHaveBeenCalled()
+  })
+
+  it('treats a rejected decode on a complete image with no size as broken', async () => {
+    const onFailed = vi.fn()
+
+    createDecodeTask({
+      image: {
+        complete: true,
+        naturalWidth: 0,
         decode: async () => {
           throw new Error('corrupt image data')
         },
@@ -162,6 +184,46 @@ describe('the decode task', () => {
     await flush()
 
     expect(onFailed).toHaveBeenCalledWith('corrupt image data')
+  })
+
+  it('falls back to the default message when the decode rejection has no usable reason', async () => {
+    const onFailed = vi.fn()
+
+    createDecodeTask({
+      image: {
+        complete: true,
+        naturalWidth: 0,
+        decode: async () => {
+          throw new Error('')
+        },
+      },
+      onDecoded: () => {},
+      onFailed,
+    })
+    await flush()
+
+    expect(onFailed).toHaveBeenCalledWith('The image has no intrinsic size.')
+  })
+
+  it('reports decoded when decode rejects but the image is already complete with a size', async () => {
+    const onDecoded = vi.fn()
+    const onFailed = vi.fn()
+
+    createDecodeTask({
+      image: {
+        complete: true,
+        naturalWidth: 1200,
+        decode: async () => {
+          throw new Error('EncodingError')
+        },
+      },
+      onDecoded,
+      onFailed,
+    })
+    await flush()
+
+    expect(onDecoded).toHaveBeenCalledTimes(1)
+    expect(onFailed).not.toHaveBeenCalled()
   })
 
   it('never calls back after disposal', async () => {

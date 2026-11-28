@@ -23,7 +23,12 @@ import { Surface, type SurfaceProps } from '../../components/surface'
 import { Eyebrow, Heading, Metadata, Text } from '../../components/typography'
 import { cardLinkOverlayStyle } from '../posts'
 import { SeriesCover } from './SeriesCover'
-import { seriesFacts, seriesIdentityLabel, type SeriesSummary } from './series.logic'
+import {
+  seriesFacts,
+  seriesIdentityLabel,
+  seriesPresentation,
+  type SeriesSummary,
+} from './series.logic'
 
 export interface SeriesCardProps extends Omit<SurfaceProps, 'children' | 'depth' | 'as'> {
   series: SeriesSummary
@@ -32,6 +37,9 @@ export interface SeriesCardProps extends Omit<SurfaceProps, 'children' | 'depth'
    * source has no artwork to show and the plate would only be a placeholder.
    */
   showCover?: boolean
+  /** Home uses author-only metadata and a spine without an artwork plate. */
+  showUpdated?: boolean
+  withSpine?: boolean
   titleAs?: HeadingElement
   /** Lines the description is clamped to. */
   descriptionLines?: number
@@ -47,14 +55,27 @@ export interface SeriesCardProps extends Omit<SurfaceProps, 'children' | 'depth'
  * what a card says, never how big its box is, because the box is what the
  * shelf's own snap and peek arithmetic is measured against.
  */
-export type SeriesCardOptions = Pick<SeriesCardProps, 'showCover' | 'titleAs' | 'descriptionLines'>
+export type SeriesCardOptions = Pick<
+  SeriesCardProps,
+  'showCover' | 'titleAs' | 'descriptionLines' | 'showUpdated' | 'withSpine'
+>
 
 export const SeriesCard = forwardRef<HTMLElement, SeriesCardProps>(function SeriesCard(
-  { series, showCover = true, titleAs = 'h3', descriptionLines = 3, ...rest },
+  {
+    series,
+    showCover = true,
+    showUpdated = true,
+    withSpine = false,
+    titleAs = 'h3',
+    descriptionLines = 3,
+    ...rest
+  },
   ref,
 ) {
   const description = series.description?.trim() ?? ''
-  const facts = seriesFacts(series).filter((fact) => fact.kind !== 'parts')
+  const facts = seriesFacts(series).filter(
+    (fact) => fact.kind !== 'parts' && (showUpdated || fact.kind !== 'updated'),
+  )
 
   return (
     <Surface
@@ -68,6 +89,19 @@ export const SeriesCard = forwardRef<HTMLElement, SeriesCardProps>(function Seri
       height="100%"
       {...rest}
     >
+      {withSpine ? (
+        <Box
+          aria-hidden="true"
+          position="absolute"
+          insetInlineStart={0}
+          insetBlock={space[6]}
+          width={space[1]}
+          borderRadius="full"
+          bg={seriesPresentation().connectorActive}
+          opacity={0.35}
+          pointerEvents="none"
+        />
+      ) : null}
       <Box display="flex" flexDirection="column" gap={space[4]} height="100%">
         {showCover ? <SeriesCover cover={series.cover} title={series.title} /> : null}
 

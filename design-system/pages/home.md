@@ -20,7 +20,7 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
 
 - the first screen is the synapse field itself, edge to edge, with the message on it
 - the Signature below it is the real blog preview; the hero itself carries no post
-- place the compact Series shelf after the unchanged hero and before Recent Blogs
+- place the compact Series shelf after Recent Blogs
 - hide the entire Series shelf when the discovery request is empty or unavailable
 - below the hero, blog previews should tighten into a cleaner reading rhythm
 
@@ -49,8 +49,8 @@ Home speaks the _Dawn_ language (`MASTER.md` > Motion > Dawn):
 - scrolling fades the field away and reveals the runs below as they enter; "Latest writing ↓" is a
   real in-page link to them
 - the field writes the copy: the eyebrow (`SignalTarget`) and each headline word (`Typeset`) appear
-  as a signal lands on them, "curious readers." carries the drawn rule, and the lede and calls to
-  action follow a beat apart (`Stagger`)
+  as a signal lands on them, "curious readers." carries the drawn rule; the lede follows via `Stagger`, while the CTA
+  row reveals on mount with `normal` duration and no headline-dependent delay
 - the Signature cover carries the `PointerLight`
 - ambient fallback-cover motion is allowed
 - avoid feature-card stacks and novelty effects competing with content
@@ -67,3 +67,18 @@ Home speaks the _Dawn_ language (`MASTER.md` > Motion > Dawn):
 - call ordered groups `Series`; never `learning path` or `collection`
 - do not sell the product like a notebook/archive platform
 - avoid generic product-value blocks that repeat the same idea
+
+- On small screens, keep the primary CTA above the fold at 320x640 with default text size; allow natural scrolling at enlarged text sizes.
+- UI/UX polish preserves existing copy, headings, labels and sign-off verbatim unless the owner explicitly requests content edits.
+
+## Discovery polish
+
+- Home Signature uses a smaller existing title recipe and top alignment; the full title stays intact.
+- Signature artwork links to the article, with the same cover transition as its title and action.
+- Home cards show one topic below the title. Other PostCard consumers retain their normal topic layout.
+- Home Series controls sit above the rail. Compact shelves retain overlay controls; native scroll, drag and keyboard behavior stay unchanged.
+- The Series retry keeps its original label and wraps within the available width.
+
+- Home Signature preserves complete cover artwork with `contain` in the existing 16:10 frame.
+- Home Series cards retain author metadata, hide Updated dates, and use a quiet decorative spine.
+- Home Series shows current position / total and a scroll progress line below the rail.

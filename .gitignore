@@ -47,8 +47,10 @@ dist-ssr
 # Rewritten on every turn, and it carries session ids plus project-memory.json's
 # absolute path to whoever's machine last scanned - none of which survives a
 # clone. Local agent scratch, not project content. Sits beside .codex/ above for
-# the same reason.
-.omc/
+# the same reason. plans/ and specs/ are the exception: tracked as approved artifacts.
+.omc/*
+!.omc/plans/
+!.omc/specs/
 # Added by code-review-graph
 .code-review-graph/
 

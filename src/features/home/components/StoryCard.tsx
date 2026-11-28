@@ -31,6 +31,7 @@ const StoryCard = ({ post, sectionLabels = [] }: StoryCardProps) => {
   return (
     <PostCard
       post={summary}
+      topicPresentation="compact"
       sectionLabels={sectionLabels}
       coverSizes={COVER_SIZES}
       /*
