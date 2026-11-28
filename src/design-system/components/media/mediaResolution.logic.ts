@@ -91,14 +91,31 @@ export interface DecodeTaskInput {
   readonly onFailed: (reason: string) => void
 }
 
+const settleFromElement = (
+  image: DecodableImage,
+  onDecoded: () => void,
+  onFailed: (reason: string) => void,
+): void => {
+  if (image.complete === true) {
+    if ((image.naturalWidth ?? 0) > 0) {
+      onDecoded()
+    } else {
+      onFailed('The image has no intrinsic size.')
+    }
+  }
+}
+
 /**
  * Wait for the image to be decoded, not merely loaded. `decode()` is what makes
  * the fade honest: on a large photo, `load` fires while the browser still has
  * work to do, and fading in there shows a partially drawn image.
  *
- * Where `decode()` is missing, a cached image that is already `complete` counts
- * as decoded, a `complete` image with no intrinsic width is a failure, and
- * anything else waits for the element's own `load` and `error` events.
+ * A rejected `decode()` is not a failure. It can reject while the element is
+ * still waiting on, or about to receive, its image, and the element's own
+ * `load` and `error` events are what say the image failed. So a rejection falls
+ * back to the element itself, exactly as when `decode()` is missing: a cached
+ * image that is already `complete` counts as decoded, a `complete` image with
+ * no intrinsic width is a failure, and anything else waits for those events.
  */
 export function createDecodeTask({ image, onDecoded, onFailed }: DecodeTaskInput): Disposer {
   if (!image) {
@@ -108,17 +125,11 @@ export function createDecodeTask({ image, onDecoded, onFailed }: DecodeTaskInput
   if (typeof image.decode === 'function') {
     return guardAsync(Promise.resolve(image.decode()), {
       onResolved: () => onDecoded(),
-      onRejected: (reason) => onFailed(describeReason(reason)),
+      onRejected: () => settleFromElement(image, onDecoded, onFailed),
     })
   }
 
-  if (image.complete === true) {
-    if ((image.naturalWidth ?? 0) > 0) {
-      onDecoded()
-    } else {
-      onFailed('The image has no intrinsic size.')
-    }
-  }
+  settleFromElement(image, onDecoded, onFailed)
 
   return () => {}
 }
