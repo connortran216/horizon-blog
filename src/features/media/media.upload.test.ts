@@ -44,16 +44,20 @@ describe('media upload allowlist', () => {
     expect(validatePostMediaFile(fileOfSize('a.gif', 'image/gif', 10 * MB))).toBeNull()
   })
 
-  it('refuses a file over 10 MB with formats and limit in the message', () => {
-    const message = validatePostMediaFile(fileOfSize('a.png', 'image/png', 12.4 * MB))
-    expect(message).toBe(
-      "This image is 12.4 MB. This image can't be added. Use JPEG, PNG, WebP or GIF, up to 10 MB.",
+  it('refuses a file of 10 MB + 1 byte', () => {
+    expect(validatePostMediaFile(fileOfSize('a.gif', 'image/gif', 10 * MB + 1))).toBe(
+      'This image is 10.0 MB. Images can be up to 10 MB.',
     )
   })
 
-  it('refuses an unsupported type with formats and limit in the message', () => {
+  it('refuses a file over 10 MB with its size and the limit', () => {
+    const message = validatePostMediaFile(fileOfSize('a.png', 'image/png', 12.4 * MB))
+    expect(message).toBe('This image is 12.4 MB. Images can be up to 10 MB.')
+  })
+
+  it('refuses an unsupported type with the allowed formats', () => {
     expect(validatePostMediaFile(fileOfSize('a.svg', 'image/svg+xml', 1000))).toBe(
-      "This image can't be added. Use JPEG, PNG, WebP or GIF, up to 10 MB.",
+      "This file type can't be added. Use JPEG, PNG, WebP or GIF.",
     )
   })
 

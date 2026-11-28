@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { getResponsiveImageAttributes } from './media.presentation'
+import { applyResponsiveMediaAttributes, getResponsiveImageAttributes } from './media.presentation'
 
 describe('responsive media presentation', () => {
   const source = {
@@ -59,5 +60,16 @@ describe('responsive media presentation', () => {
       decoding: 'async',
       fetchPriority: 'high',
     })
+  })
+
+  it('removes a stale srcset and sizes when the item has no variants', () => {
+    const root = document.createElement('div')
+    root.innerHTML = `<img src="${source.url}" srcset="old.webp 320w" sizes="100vw" />`
+
+    applyResponsiveMediaAttributes(root, { '1': { ...source, variants: [] } })
+
+    const img = root.querySelector('img')
+    expect(img?.hasAttribute('srcset')).toBe(false)
+    expect(img?.hasAttribute('sizes')).toBe(false)
   })
 })

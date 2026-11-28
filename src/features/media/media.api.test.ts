@@ -170,20 +170,24 @@ describe('media resolver', () => {
 })
 
 describe('mapMediaApiError', () => {
-  it('maps 413 to the size refusal naming formats and 10 MB', () => {
+  it('maps a backend 413 to its own text without the file size limit', () => {
     const message = mapMediaApiError(new ApiError('too large', 413), 'fallback')
-    expect(message).toBe("This image can't be added. Use JPEG, PNG, WebP or GIF, up to 10 MB.")
-    expect(message).not.toContain('5MB')
+    expect(message).toBe('This image is too large to add.')
+    expect(message).not.toContain('MB')
   })
 
   it('maps 415 to the type refusal naming formats', () => {
     expect(mapMediaApiError(new ApiError('unsupported', 415), 'fallback')).toBe(
-      "This image can't be added. Use JPEG, PNG, WebP or GIF, up to 10 MB.",
+      "This file type can't be added. Use JPEG, PNG, WebP or GIF.",
     )
   })
 })
 
 describe('GIF without variants', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('resolves a GIF item with empty variants to its original URL', async () => {
     clearResolvedMediaCache()
     vi.spyOn(apiService, 'post').mockResolvedValue({
@@ -203,6 +207,5 @@ describe('GIF without variants', () => {
 
     expect(result['301'].url).toBe('https://media.test/loop.gif')
     expect(result['301'].variants).toEqual([])
-    vi.restoreAllMocks()
   })
 })
