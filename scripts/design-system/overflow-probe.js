@@ -3,27 +3,30 @@
  * /ui-kit.html (console, or a browser driver), once per width: set the window to
  * 320 and then 1440 px and pick the matching gallery viewport.
  *
- * It replaces the text of every h1-h6, a, p, span, li and td leaf with a
- * 120-character unbroken token, then reports each replaced leaf whose box ends
- * past the content box of its nearest block ancestor, or past the gallery's
- * preview frame. That is the defect itself: text that did not stay inside the
- * container it was written into.
+ * It replaces the text of every h1-h6, a, p, span, li, td, th, button, label
+ * and div leaf with a 120-character unbroken token, then reports each replaced
+ * leaf whose rendered text ends past the content box that holds it (the leaf's
+ * own for block-level elements, its nearest block ancestor for inline ones), or
+ * past the gallery's preview frame. The text extent is measured with a Range
+ * (a block's border box never grows with its text) and cross-checked against
+ * the leaf's scrollWidth and clientWidth. That is the defect itself: text that
+ * did not stay inside the container it was written into.
  *
  * Excluded, on purpose (each is a design decision, not a defect):
  *  - `pre` and anything inside it: code scrolls horizontally by design.
  *  - nowrap + text-overflow: ellipsis: a component that truncates keeps truncating.
  *  - line-clamp / -webkit-box: clamped text is cut by design.
  *  - the visually-hidden clip pattern (1px box, clip): not rendered.
- *  - data-bounded initials: avatar initials are capped by content.logic.
- *  - an ancestor that scrolls horizontally on purpose (overflow-x auto/scroll).
+ *  - the leaf, or an ancestor, that scrolls horizontally on purpose (overflow-x auto/scroll).
  *
  * Returns { token, replaced, frameRight, findings }; each finding names the
  * gallery entry, the element, and by how many pixels it overshoots.
  */
 ;(() => {
+  // Same token as `unbreakableCopy` in src/design-system/gallery/content.ts (a browser script cannot import it).
   const TOKEN =
     'https://example.com/a/very/long/unbroken/path/with/no/spaces/at/all-a-very-long-tag-name-with-no-breaks-pneumonoultramic';
-  const TEXT_SELECTOR = 'h1,h2,h3,h4,h5,h6,a,p,span,li,td';
+  const TEXT_SELECTOR = 'h1,h2,h3,h4,h5,h6,a,p,span,li,td,th,button,label,div';
 
   const leaves = [];
   for (const el of document.querySelectorAll(TEXT_SELECTOR)) {
@@ -50,7 +53,7 @@
     return document.body;
   };
   const scrollsOnPurpose = (el) => {
-    for (let node = el.parentElement; node; node = node.parentElement) {
+    for (let node = el; node; node = node.parentElement) {
       const overflowX = getComputedStyle(node).overflowX;
       if (overflowX === 'auto' || overflowX === 'scroll') return true;
     }
@@ -91,15 +94,21 @@
     const box = el.getBoundingClientRect();
     if (style.display === 'none' || isHiddenClip(style, box)) continue;
     if (isTruncating(style) || isClamped(style)) continue;
-    if (el.getAttribute('data-initials') !== null) continue;
     if (scrollsOnPurpose(el)) continue;
 
-    const limit = Math.min(contentRight(blockAncestor(el)), frameRight);
-    const overshoot = Math.round(box.right - limit);
+    // A block's border box never grows with its text, so measure the text itself.
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const textRight = range.getBoundingClientRect().right;
+    const isInline = style.display === 'inline';
+    const holder = isInline ? blockAncestor(el) : el;
+    const limit = Math.min(contentRight(holder), frameRight);
+    const scrollOvershoot = isInline || el.clientWidth === 0 ? 0 : el.scrollWidth - el.clientWidth;
+    const overshoot = Math.round(Math.max(textRight - limit, scrollOvershoot));
     if (overshoot > 1) {
-      const holder = el.closest('[id^="gallery-entry-"]');
+      const entryEl = el.closest('[id^="gallery-entry-"]');
       findings.push({
-        entry: holder ? holder.id.replace('gallery-entry-', '') : 'outside-entry',
+        entry: entryEl ? entryEl.id.replace('gallery-entry-', '') : 'outside-entry',
         path: path(el),
         whiteSpace: style.whiteSpace,
         overshoot,
