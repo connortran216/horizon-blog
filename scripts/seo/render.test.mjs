@@ -81,6 +81,8 @@ describe('SEO semantic rendering', () => {
     expect(renderStaticPage('about')).toContain('About Horizon');
     expect(renderStaticPage('contact')).toContain('canhtran210699@gmail.com');
     expect(renderStaticPage('cv')).toContain('Backend Engineer');
+    // Guards the About fallback for an unknown route key.
+    expect(renderStaticPage('write')).toContain('Write on Horizon');
     expect(renderPrivateShell()).toContain('JavaScript is required for this account page');
     expect(renderErrorPage(404)).toContain('Page not found');
     expect(renderErrorPage(503)).toContain('Temporarily unavailable');

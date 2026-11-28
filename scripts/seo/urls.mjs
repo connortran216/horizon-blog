@@ -26,7 +26,7 @@ const PRIVATE_PATHS = new Set([
   '/admin/access',
 ]);
 
-const STATIC_PATHS = new Set(['/about', '/contact', '/cv']);
+const STATIC_PATHS = new Set(['/about', '/contact', '/cv', '/write']);
 const TRACKING_QUERY = /^(utm_.+|fbclid|gclid|ref)$/i;
 const SERIES_PATH = /^\/series\/([\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*)\/?$/u;
 

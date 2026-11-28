@@ -6,7 +6,7 @@ export const SITE_LINKS = [
 ]
 
 /**
- * Where the footer's social icons actually go.
+ * Where the footer's icons actually go: the social profiles and the RSS feed.
  *
  * They had no destination at all: three `IconButton`s with an `aria-label` and
  * no `href`, so a reader clicking the GitHub mark got nothing and a screen
@@ -25,4 +25,6 @@ export const SOCIAL_LINKS = [
     name: 'LinkedIn',
     href: 'https://www.linkedin.com/in/c%E1%BA%A3nh-tr%E1%BA%A7n-tu%E1%BA%A5n-b57564162/',
   },
+  // The feed is served by the SEO gateway as a document, so it is an `href`, not a route.
+  { name: 'RSS feed', href: '/feed.xml' },
 ] as const

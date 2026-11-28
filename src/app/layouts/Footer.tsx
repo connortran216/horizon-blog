@@ -26,13 +26,13 @@
  */
 
 import { Box } from '@chakra-ui/react'
-import { FiGithub, FiLinkedin } from 'react-icons/fi'
+import { FiGithub, FiLinkedin, FiRss } from 'react-icons/fi'
 
 import { ActionLink, ContentContainer, Stack, Text } from '../../design-system'
 import { componentTokens, space } from '../../theme/tokens'
 import { SITE_LINKS, SOCIAL_LINKS } from './nav-links'
 
-const icons = { GitHub: FiGithub, LinkedIn: FiLinkedin } as const
+const icons = { GitHub: FiGithub, LinkedIn: FiLinkedin, 'RSS feed': FiRss } as const
 
 const Footer = () => {
   return (

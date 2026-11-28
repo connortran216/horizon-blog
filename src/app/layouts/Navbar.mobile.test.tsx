@@ -63,3 +63,8 @@ it('dismisses on an outside pointer click and on navigation', () => {
   act(() => panel()!.querySelector<HTMLAnchorElement>('a[href="/contact"]')!.click())
   expect(panel()).toBeNull()
 })
+
+it('lists Write in the mobile menu, leading to /write', () => {
+  act(() => trigger().click())
+  expect(panel()!.querySelector('a[href="/write"]')?.textContent).toBe('Write')
+})

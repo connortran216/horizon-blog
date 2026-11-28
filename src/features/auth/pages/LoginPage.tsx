@@ -35,6 +35,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { AuthError } from '../../../core/types/auth.types'
 import { playSuccessBurst } from '../successBurst'
 import { buildGoogleSsoStartUrl, getOAuthErrorMessage } from '../utils/googleSso'
+import { clearReturnDestination } from '../utils/returnDestination'
 
 type LoginLocationState = {
   from?: string
@@ -130,6 +131,7 @@ const LoginPage = () => {
         isClosable: true,
       })
 
+      clearReturnDestination()
       const destination = locationState?.from || '/'
       navigate(destination, { replace: true })
     } catch (error: unknown) {

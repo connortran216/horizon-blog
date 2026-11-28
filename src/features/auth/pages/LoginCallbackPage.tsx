@@ -21,6 +21,7 @@ import { AuthCallbackFeedback, AuthPanel } from '../../../design-system'
 import { useAuth } from '../../../context/AuthContext'
 import { AuthStatus } from '../../../core/types/auth.types'
 import { parseOAuthCallbackFragment } from '../utils/googleSso'
+import { clearReturnDestination } from '../utils/returnDestination'
 
 export type LoginCallbackOutcome =
   | { type: 'pending' }
@@ -62,6 +63,7 @@ const LoginCallbackPage = () => {
 
     handledRef.current = true
     if (outcome.type === 'success') {
+      clearReturnDestination()
       navigate(outcome.redirectTo, { replace: true })
       return
     }
