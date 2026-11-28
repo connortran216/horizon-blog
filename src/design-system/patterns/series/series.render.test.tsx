@@ -11,6 +11,7 @@ import { ChakraProvider } from '@chakra-ui/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import { JSDOM } from 'jsdom'
 
 import horizonTheme from '../../../theme/horizon'
 import { SeriesRail } from './SeriesRail'
@@ -94,5 +95,41 @@ describe('the rail keeps its own behaviour', () => {
     expect(markup).toContain('aria-live="polite"')
     expect(markup).toContain('Previous Series')
     expect(markup).toContain('Next Series')
+  })
+})
+
+describe('above-rail controls', () => {
+  it('places named controls before the scroll region without overlaying cards', () => {
+    const markup = renderToStaticMarkup(
+      <ChakraProvider theme={horizonTheme}>
+        <MemoryRouter>
+          <SeriesRail items={sampleSeriesShelf} label="Home Series" controlsPlacement="above" />
+        </MemoryRouter>
+      </ChakraProvider>,
+    ).replace(/<style[^>]*>[\s\S]*?<\/style>/g, '')
+    const doc = new JSDOM(markup).window.document
+    const controls = doc.querySelector('[role="group"][aria-label="Series navigation"]')!
+    expect(controls).not.toBeNull()
+    expect(controls.querySelector('button[aria-label="Previous Series"]')).not.toBeNull()
+    expect(controls.querySelector('button[aria-label="Next Series"]')).not.toBeNull()
+    expect(controls.nextElementSibling?.getAttribute('aria-label')).toBe('Home Series')
+    expect(doc.querySelectorAll('button[aria-label="Next Series"]')).toHaveLength(1)
+    expect(controls.textContent).toContain(
+      `01 / ${String(sampleSeriesShelf.length).padStart(2, '0')}`,
+    )
+    expect(doc.querySelector('[data-series-scroll-progress]')).not.toBeNull()
+  })
+})
+
+describe('Home Series presentation', () => {
+  it('hides update dates without removing authors, titles or links', () => {
+    const doc = new JSDOM(shelf({ showCover: false, showUpdated: false, withSpine: true })).window
+      .document
+    expect(doc.body.textContent).not.toContain('Updated ')
+    for (const series of sampleSeriesShelf) {
+      expect(doc.body.textContent).toContain(series.title)
+      if (series.author) expect(doc.body.textContent).toContain(series.author.name)
+    }
+    expect(shelf()).toContain('Updated ')
   })
 })

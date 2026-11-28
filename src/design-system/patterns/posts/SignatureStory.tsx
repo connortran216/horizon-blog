@@ -30,7 +30,7 @@ import { FiArrowRight } from 'react-icons/fi'
 import { space } from '../../../theme/tokens'
 import { ActionLink } from '../../components/actions'
 import type { HeadingElement } from '../../components/layout'
-import { ResponsiveImage } from '../../components/media'
+import { ResponsiveImage, type MediaFit } from '../../components/media'
 import { Chip } from '../../components/status'
 import { Surface } from '../../components/surface'
 import { Eyebrow, Heading, Text } from '../../components/typography'
@@ -59,6 +59,10 @@ export interface SignatureStoryProps extends Omit<BoxProps, 'children' | 'as'> {
    * behaves exactly as before.
    */
   coverTransitionName?: string
+  /** Home uses a tighter heading scale and top alignment for long article titles. */
+  compactTitle?: boolean
+  /** Preserve complete editorial artwork when it contains lettering. */
+  coverFit?: MediaFit
 }
 
 export const SignatureStory = forwardRef<HTMLElement, SignatureStoryProps>(function SignatureStory(
@@ -69,6 +73,8 @@ export const SignatureStory = forwardRef<HTMLElement, SignatureStoryProps>(funct
     actionLabel = 'Read the story',
     titleAs = 'h2',
     coverTransitionName,
+    compactTitle = false,
+    coverFit,
     ...rest
   },
   ref,
@@ -86,34 +92,43 @@ export const SignatureStory = forwardRef<HTMLElement, SignatureStoryProps>(funct
       display="grid"
       gridTemplateColumns={{ base: '1fr', lg: '1.17fr 1fr' }}
       gap={{ base: space[6], lg: space[12] }}
-      alignItems="center"
+      alignItems={compactTitle ? 'start' : 'center'}
       {...rest}
     >
       <Reveal duration="reveal">
         {/* The one place the system draws editorial depth on media. */}
-        <Surface depth="feature" padded={false}>
-          <PointerLight>
-            <ResponsiveImage
-              aspectRatio={presentation.coverAspectRatio}
-              radius="container"
-              src={post.cover?.src}
-              sources={post.cover?.sources}
-              sizes={post.cover?.sizes ?? '(min-width: 1001px) 55vw, 100vw'}
-              alt={post.cover?.alt ?? post.title}
-              task="the Signature artwork"
-              absentCaption={post.title}
-              loading="eager"
-              viewTransitionName={coverTransitionName}
-            />
-          </PointerLight>
-        </Surface>
+        <ActionLink
+          to={post.href}
+          aria-label={`Read ${post.title}`}
+          display="block"
+          underline="hover"
+          onClick={handleLinkClick}
+        >
+          <Surface depth="feature" padded={false}>
+            <PointerLight>
+              <ResponsiveImage
+                aspectRatio={presentation.coverAspectRatio}
+                fit={coverFit}
+                radius="container"
+                src={post.cover?.src}
+                sources={post.cover?.sources}
+                sizes={post.cover?.sizes ?? '(min-width: 1001px) 55vw, 100vw'}
+                alt={post.cover?.alt ?? post.title}
+                task="the Signature artwork"
+                absentCaption={post.title}
+                loading="eager"
+                viewTransitionName={coverTransitionName}
+              />
+            </PointerLight>
+          </Surface>
+        </ActionLink>
       </Reveal>
 
       <Reveal duration="reveal" delay={0.08}>
         <Box display="flex" flexDirection="column" gap={space[4]}>
           {resolvedLabel ? <Eyebrow as="p">{resolvedLabel}</Eyebrow> : null}
 
-          <Heading as={titleAs} recipe={presentation.titleRecipe}>
+          <Heading as={titleAs} recipe={compactTitle ? 'sectionTitle' : presentation.titleRecipe}>
             <ActionLink
               to={post.href}
               underline="hover"
@@ -149,11 +164,12 @@ export const SignatureStory = forwardRef<HTMLElement, SignatureStoryProps>(funct
               underline="hover"
               iconEnd={<FiArrowRight aria-hidden="true" />}
               /*
-               * The second link to the same place. It carries the post title in
+               * An explicit reading action alongside the cover and title links. It carries the post title in
                * its accessible name so a screen reader listing every link on
                * Home does not hear "Read the story" with no subject.
                */
               aria-label={`${actionLabel}: ${post.title}`}
+              standalone
               color="action.primary"
               fontWeight="semibold"
               onClick={handleLinkClick}

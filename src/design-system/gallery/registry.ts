@@ -546,7 +546,7 @@ export const galleryRegistry = [
   {
     name: 'SignatureStory',
     area: 'posts',
-    states: [{ name: 'ready', kind: 'ready' }],
+    states: [{ name: 'ready', kind: 'ready' }, { name: 'complete artwork' }],
   },
   {
     name: 'FeaturedStory',
@@ -605,6 +605,7 @@ export const galleryRegistry = [
       { name: 'ready', kind: 'ready' },
       /* `cardOptions={{ showCover: false }}` - the source carries no artwork. */
       { name: 'no artwork on the shelf' },
+      { name: 'Home shelf' },
       { name: 'loading more', kind: 'loading' },
       { name: 'load failed', kind: 'error' },
       { name: 'empty', kind: 'empty' },

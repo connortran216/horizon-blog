@@ -74,10 +74,8 @@ const HomePage = () => {
   const canWrite = can(user?.authorization, 'content:manage:own')
   const policy = useMotionPolicy()
   /*
-   * The rest of the hero waits for the sentence. Not for the last word to land
-   * - that would leave the call to action a full second behind the headline -
-   * but for the writing to be most of the way through, so the lede arrives as
-   * the last words do.
+   * The lede and reading anchor follow the sentence. The primary action
+   * reveals independently on mount so decorative timing never delays navigation.
    */
   const afterHeadline = sentenceWrittenAt(HERO_ANCHOR_COUNT, synapseTiming(policy)) * 0.7
 
@@ -143,10 +141,9 @@ const HomePage = () => {
         content frame on top of it, and the field dissolves along its bottom
         edge and fades as the reader scrolls it away. The network writes the
         copy: the eyebrow and every word of the headline are anchors it sends
-        a signal to, in order, and each appears when its signal lands; the two
-        words the page most wants read get the rule. The lede, the calls to
-        action and the sign-off come in a beat apart once the sentence is
-        nearly written. The field is weather, not content: hidden from
+        a signal to, in order, and each appears when its signal lands; the emphasized
+        phrase gets the rule. The lede follows the sentence; the CTA reveals
+        immediately on mount. The field is weather, not content: hidden from
         assistive technology, never carrying text of its own, faint in a
         hand's width around the copy and full everywhere else.
       */}
@@ -159,8 +156,8 @@ const HomePage = () => {
           sm: `calc(100svh - ${layout.header.desktop})`,
         }}
       >
-        <ContentContainer py={{ base: 10, md: 12 }}>
-          <Stack gap={6} maxW={{ base: 'none', lg: '58%' }} {...{ [COPY_MARKER]: '' }}>
+        <ContentContainer py={{ base: 6, md: 12 }}>
+          <Stack gap={4} maxW={{ base: 'none', lg: '58%' }} {...{ [COPY_MARKER]: '' }}>
             <SignalTarget>
               <Eyebrow as="p">Horizon blog</Eyebrow>
             </SignalTarget>
@@ -174,8 +171,16 @@ const HomePage = () => {
                 Horizon is a quiet place to slow down, read something thoughtful, and publish work
                 that feels intentional. Less noise, more clarity.
               </Text>
+            </Stagger>
 
-              <Stack direction="row" gap={6} collapseAt="sm" alignItems="center" flexWrap="wrap">
+            <Reveal trigger="mount" duration="normal">
+              <Stack
+                direction="row"
+                gap={3}
+                collapseAt="sm"
+                alignItems={{ base: 'flex-start', sm: 'center' }}
+                flexWrap="wrap"
+              >
                 {/*
                   The page's one primary call to action, at button weight. It is
                   still a link - a destination, copyable, openable in a new tab -
@@ -193,11 +198,12 @@ const HomePage = () => {
                   {writeLabel}
                 </ActionLink>
               </Stack>
+            </Reveal>
 
+            <Stagger trigger="mount" initialDelay={afterHeadline} maxDelay={afterHeadline + 0.6}>
               <Text recipe="metadata" textTransform="uppercase" letterSpacing="wider">
                 Read with focus. Publish with intent. Keep the blog human.
               </Text>
-
               {/*
                 The quiet invitation to keep going. A real in-page link to the
                 writing below, so it works without any script; the arrow moves
