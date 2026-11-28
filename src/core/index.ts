@@ -24,6 +24,7 @@ export * from './utils/error.utils'
 export * from './utils/heading.utils'
 export * from './utils/markdown-preview.utils'
 export * from './utils/public-post-code.mjs'
+export * from './utils/public-author-code.mjs'
 
 // Components
 export * from './components/ErrorBoundary'
