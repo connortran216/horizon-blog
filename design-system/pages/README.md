@@ -23,6 +23,7 @@ Override order:
 - `series.md`
 - `about.md`
 - `contact.md`
+- `write.md`
 
 ### Auth
 

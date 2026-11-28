@@ -49,6 +49,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `/authors/:authorName` -> Author archive.
 - `/contact` -> Contact.
 - `/about` -> About.
+- `/write` -> Public write invitation (sign-up lead-in; signed-in users go on to the editor).
 - `/login` -> Login.
 - `/login/callback` -> Login callback.
 - `/register` -> Register.

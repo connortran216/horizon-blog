@@ -19,6 +19,7 @@ Before changing UI, layout, theme usage, reusable components, or page compositio
    - Profile and owner blog management: `design-system/pages/profile.md`
    - About: `design-system/pages/about.md`
    - Contact: `design-system/pages/contact.md`
+   - Write: `design-system/pages/write.md`
    - CV: `design-system/pages/cv.md`
 
 Override order is:
