@@ -216,6 +216,17 @@ describe('SEO HTTP gateway', () => {
     expect(await author.text()).toContain('Backend engineer and writer.');
   });
 
+  it('serves /write with its own title, description and canonical', async () => {
+    const response = await fetch(`${baseUrl}/write`, { headers: crawlerHeaders });
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain('<title data-horizon-seo="true">Write on Horizon');
+    expect(html).toContain('Write long-form blogs and series on Horizon');
+    expect(html).toContain(`rel="canonical" href="${baseUrl}/write"`);
+    expect(html).toContain('<h1>Write on Horizon</h1>');
+  });
+
   it('serves valid robots, sitemap, and RSS instead of application HTML', async () => {
     const robots = await fetch(`${baseUrl}/robots.txt`);
     expect(robots.headers.get('content-type')).toContain('text/plain');

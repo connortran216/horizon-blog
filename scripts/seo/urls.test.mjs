@@ -103,6 +103,20 @@ describe('SEO URL policy', () => {
     });
   });
 
+  it('classifies /write as an indexable static page', () => {
+    expect(classifyRoute(new URL('https://example.com/write'))).toMatchObject({
+      kind: 'static',
+      route: 'write',
+      indexing: 'index-follow',
+      canonicalPath: '/write',
+    });
+    expect(classifyRoute(new URL('https://example.com/write?ref=nav'))).toMatchObject({
+      kind: 'static',
+      indexing: 'noindex-follow',
+      canonicalPath: '/write',
+    });
+  });
+
   it('marks private routes noindex and unknown or invalid routes missing', () => {
     for (const pathname of [
       '/login',

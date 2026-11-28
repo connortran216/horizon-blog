@@ -57,6 +57,7 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
     { location: toCanonicalUrl(origin, '/about') },
     { location: toCanonicalUrl(origin, '/cv') },
     { location: toCanonicalUrl(origin, '/contact') },
+    { location: toCanonicalUrl(origin, '/write') },
   ];
 
   addPaginatedUrls({

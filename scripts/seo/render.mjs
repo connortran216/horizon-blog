@@ -177,6 +177,12 @@ const STATIC_PAGES = {
     links:
       '<p>Email <a href="mailto:canhtran210699@gmail.com">canhtran210699@gmail.com</a> or browse the <a href="/blog">latest articles</a>.</p>',
   },
+  write: {
+    title: 'Write on Horizon',
+    body: 'Write long-form blogs and series on Horizon, see who reads them, and draft with your own AI agent.',
+    links:
+      '<p><a href="/register">Create an account</a> or <a href="/blog">read the blog</a>.</p>',
+  },
   cv: {
     title: 'Connor Tran - Backend Engineer',
     body: 'Professional experience, selected projects, and technical background for Connor Tran, a backend engineer based in Ho Chi Minh City.',

@@ -55,7 +55,7 @@ Sitemap: https://blog.connortran.io.vn/sitemap.xml
 
     expect(sitemap).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>/);
     expect(sitemap).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
-    for (const path of ['/', '/blog', '/about', '/cv', '/contact', '/authors/connor-tran']) {
+    for (const path of ['/', '/blog', '/about', '/cv', '/contact', '/write', '/authors/connor-tran']) {
       expect(sitemap).toContain(`<loc>${origin}${path}</loc>`);
     }
     expect(sitemap).toContain(`<loc>${origin}${toPublicPostPath(2)}</loc>`);
