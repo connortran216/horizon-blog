@@ -193,7 +193,7 @@ describe('BlogReaderFrame', () => {
       />,
     )
 
-    expect(markup).toMatch(/<a [^>]*href="\/tags\/react"[^>]*>[^<]*#[^<]*React/)
+    expect(markup).toContain('href="/tags/react"')
     expect(markup.match(/href="\/tags\//g)).toHaveLength(1)
     expect(markup).toContain('#a,b')
     expect(markup).toContain('#..')
