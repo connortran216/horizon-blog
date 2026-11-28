@@ -17,7 +17,7 @@
  *   throw does not open whatever card the pointer happened to land on;
  * - `ArrowLeft` / `ArrowRight` / `Home` / `End`.
  *
- * Position is announced but not printed. See `railRangeDisplay`.
+ * Overlay rails announce position; Home also displays it above the rail.
  */
 
 import {
@@ -35,6 +35,7 @@ import { space } from '../../../theme/tokens'
 import { Button } from '../../components/actions'
 import { EmptyState, InlineLoading, RetryAction } from '../../components/feedback'
 import { Text } from '../../components/typography'
+import { RailControl } from '../../components/navigation'
 import {
   createDisposerBag,
   scheduleFrame,
@@ -63,6 +64,7 @@ import {
   railPosition,
   railRangeDisplay,
   railScrollBehavior,
+  railScrollProgress,
   railScrollTarget,
   type RailMeasurements,
   type RailPosition,
@@ -76,6 +78,8 @@ export interface SeriesRailProps extends Omit<BoxProps, 'children' | 'onScroll'>
   label: string
   /** How many cards sit fully in view at each width. The rest is the peek. */
   visibleItems?: RailVisibleItems
+  /** Home keeps controls above the rail so they never cover card text. */
+  controlsPlacement?: 'overlay' | 'above'
   /**
    * What the cards on this shelf say - the card's own editorial options,
    * forwarded unchanged.
@@ -127,6 +131,7 @@ export function SeriesRail({
   label,
   visibleItems = defaultRailVisibleItems,
   cardOptions,
+  controlsPlacement = 'overlay',
   hasMore = false,
   isLoadingMore = false,
   loadMoreError = null,
@@ -138,6 +143,7 @@ export function SeriesRail({
   const railRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<DragState>(idleDragState)
   const [position, setPosition] = useState<RailPosition>(emptyPosition)
+  const [progress, setProgress] = useState(0)
 
   const measurements = useCallback((): RailMeasurements | null => {
     const element = railRef.current
@@ -159,6 +165,7 @@ export function SeriesRail({
 
     if (current) {
       setPosition(railPosition(current))
+      setProgress(railScrollProgress(current))
     }
   }, [measurements])
 
@@ -305,6 +312,41 @@ export function SeriesRail({
 
   return (
     <Box position="relative" {...rest}>
+      {controlsPlacement === 'above' ? (
+        <Box
+          role="group"
+          aria-label="Series navigation"
+          display="flex"
+          justifyContent="flex-end"
+          alignItems="center"
+          gap={space[2]}
+          mb={space[2]}
+        >
+          <Text
+            recipe="metadata"
+            marginInlineEnd="auto"
+            aria-hidden="true"
+            sx={{ fontVariantNumeric: 'tabular-nums' }}
+          >
+            {String(Math.min(position.activeIndex + 1, items.length)).padStart(2, '0')} /{' '}
+            {String(items.length).padStart(2, '0')}
+          </Text>
+          <RailControl
+            direction="previous"
+            onActivate={() => page('previous')}
+            isDisabled={!position.canScrollPrevious}
+            itemLabel="Series"
+            hideWithoutPointer={false}
+          />
+          <RailControl
+            direction="next"
+            onActivate={() => page('next')}
+            isDisabled={!position.canScrollNext}
+            itemLabel="Series"
+            hideWithoutPointer={false}
+          />
+        </Box>
+      ) : null}
       <Box
         ref={railRef}
         role="group"
@@ -374,13 +416,33 @@ export function SeriesRail({
         ) : null}
       </Box>
 
-      <RailOverlayControls
-        onPrevious={() => page('previous')}
-        onNext={() => page('next')}
-        canScrollPrevious={position.canScrollPrevious}
-        canScrollNext={position.canScrollNext}
-        itemLabel="Series"
-      />
+      {controlsPlacement === 'above' ? (
+        <Box
+          data-series-scroll-progress=""
+          aria-hidden="true"
+          height="2px"
+          bg="border.subtle"
+          mt={space[2]}
+          overflow="hidden"
+        >
+          <Box
+            height="100%"
+            bg="action.primary"
+            transformOrigin="left"
+            transform={`scaleX(${progress})`}
+          />
+        </Box>
+      ) : null}
+
+      {controlsPlacement === 'overlay' ? (
+        <RailOverlayControls
+          onPrevious={() => page('previous')}
+          onNext={() => page('next')}
+          canScrollPrevious={position.canScrollPrevious}
+          canScrollNext={position.canScrollNext}
+          itemLabel="Series"
+        />
+      ) : null}
 
       {/*
        * The position, for anyone who cannot see the arrows or the movement.

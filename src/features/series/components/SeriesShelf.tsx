@@ -105,6 +105,7 @@ const SeriesShelf = ({ compact = false }: SeriesShelfProps) => {
           </ErrorState>
         ) : (
           <SeriesRail
+            controlsPlacement={compact ? 'overlay' : 'above'}
             items={items.map(toSeriesSummary)}
             label={compact ? 'Series on the blog archive' : 'Series on the home page'}
             /*
@@ -112,7 +113,7 @@ const SeriesShelf = ({ compact = false }: SeriesShelfProps) => {
              * only draws the absent-media plate on every card. Say so rather
              * than letting the shelf look like every image failed to load.
              */
-            cardOptions={{ showCover: false }}
+            cardOptions={{ showCover: false, showUpdated: compact, withSpine: !compact }}
           />
         )}
       </Stack>

@@ -14,6 +14,7 @@ import {
   railPosition,
   railRangeDisplay,
   railScrollBehavior,
+  railScrollProgress,
   railScrollStep,
   railScrollTarget,
   shouldRequestMore,
@@ -263,5 +264,18 @@ describe('railLoadStatus', () => {
     expect(shouldRequestMore({ hasMore: true, isLoading: true })).toBe(false)
     expect(shouldRequestMore({ hasMore: true, error: 'boom' })).toBe(false)
     expect(shouldRequestMore({ hasMore: false })).toBe(false)
+  })
+})
+
+describe('visible scroll progress', () => {
+  it('includes the visible viewport and reaches full width at the end', () => {
+    expect(railScrollProgress(measurements())).toBeCloseTo(1 / 3)
+    expect(railScrollProgress(measurements({ scrollLeft: 1600 }))).toBe(1)
+  })
+  it('clamps overscroll and handles empty or non-scrolling rails', () => {
+    expect(railScrollProgress(measurements({ scrollLeft: -100 }))).toBeCloseTo(1 / 3)
+    expect(railScrollProgress(measurements({ scrollLeft: 5000 }))).toBe(1)
+    expect(railScrollProgress(measurements({ scrollWidth: 0, itemCount: 0 }))).toBe(0)
+    expect(railScrollProgress(measurements({ scrollWidth: 400 }))).toBe(1)
   })
 })

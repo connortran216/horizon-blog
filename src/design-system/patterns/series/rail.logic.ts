@@ -410,3 +410,15 @@ export function railLoadStatus({
 export function shouldRequestMore(input: RailLoadInput): boolean {
   return railLoadStatus(input) === 'idle'
 }
+
+/** Fraction of the strip already reached, including the current viewport. */
+export function railScrollProgress({
+  scrollLeft,
+  scrollWidth,
+  clientWidth,
+  itemCount,
+}: RailMeasurements): number {
+  if (itemCount === 0 || scrollWidth <= 0 || clientWidth <= 0) return 0
+  const left = Math.max(0, Math.min(scrollLeft, Math.max(0, scrollWidth - clientWidth)))
+  return Math.min(1, (left + clientWidth) / scrollWidth)
+}

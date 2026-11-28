@@ -33,6 +33,8 @@ const HeroArchivePreview = ({ post, sectionLabels = [] }: HeroArchivePreviewProp
   return (
     <SignatureStory
       post={summary}
+      compactTitle
+      coverFit="contain"
       sectionLabels={sectionLabels}
       titleAs="h2"
       coverTransitionName={postCoverTransitionName(summary.id) ?? undefined}
