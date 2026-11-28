@@ -94,7 +94,7 @@ const mapPostsError = (error: unknown): AuthorArchiveErrorState => {
 export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const { authorName } = useParams<{ authorName: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { search } = useLocation()
+  const { search, hash } = useLocation()
   const navigate = useNavigate()
   // The profile is kept with the id it was loaded for, so a profile fetched for
   // one author is never paired with the id of the author the route has moved to.
@@ -229,11 +229,11 @@ export const useAuthorArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
       return
     }
 
-    const target = authorCanonicalRedirect(authorName, authorId, profile.name, search)
+    const target = authorCanonicalRedirect(authorName, authorId, profile.name, `${search}${hash}`)
     if (target) {
       navigate(target, { replace: true })
     }
-  }, [authorId, authorName, navigate, profile, search])
+  }, [authorId, authorName, hash, navigate, profile, search])
 
   useEffect(() => {
     if (resolvingAuthor || !authorId) {

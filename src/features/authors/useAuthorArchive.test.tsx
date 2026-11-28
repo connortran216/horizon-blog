@@ -122,6 +122,12 @@ describe('useAuthorArchive routing', () => {
     expect(currentLocation).toBe('/authors/connor-tran-aa1K2Lroie')
   })
 
+  it('keeps the hash on redirect', async () => {
+    await open('/authors/1?page=2#posts')
+
+    expect(currentLocation).toBe('/authors/connor-tran-aa1K2Lroie?page=2#posts')
+  })
+
   it('never builds a path from one author name and another author code when the route changes', async () => {
     service.getPublicAuthorProfile.mockImplementation(async (id: string) => ({
       id: Number(id),
