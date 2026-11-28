@@ -59,7 +59,7 @@ export type ThemeChoice = 'light' | 'dark'
 export type ViewportChoice = (typeof reviewWidths)[number]
 
 export type MotionChoice = 'normal' | 'reduced'
-export type ContentChoice = 'normal' | 'long'
+export type ContentChoice = 'normal' | 'long' | 'unbreakable'
 export type MediaChoice = 'present' | 'missing' | 'broken'
 export type StateChoice = 'all' | GalleryStateKind
 

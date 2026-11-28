@@ -8,7 +8,14 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react'
 
-import { selectImage, selectPost, selectPosts, selectSeries, selectSeriesShelf } from './content'
+import {
+  selectImage,
+  selectPost,
+  selectPosts,
+  selectSeries,
+  selectSeriesShelf,
+  unbreakableCopy,
+} from './content'
 import type { GalleryControls } from './types'
 import type { PostSummary } from '../patterns/posts/content.logic'
 import type { SeriesSummary } from '../patterns/series/series.logic'
@@ -46,6 +53,7 @@ export interface GalleryProviderProps {
 export function GalleryProvider({ controls, children }: GalleryProviderProps) {
   const value = useMemo<GalleryContextValue>(() => {
     const isLong = controls.content === 'long'
+    const isUnbreakable = controls.content === 'unbreakable'
 
     return {
       ...controls,
@@ -55,7 +63,8 @@ export function GalleryProvider({ controls, children }: GalleryProviderProps) {
       series: selectSeries(controls.content, controls.media),
       seriesShelf: selectSeriesShelf(controls.content, controls.media),
       image: selectImage(controls.media),
-      copy: (normal: string, long: string) => (isLong ? long : normal),
+      copy: (normal: string, long: string) =>
+        isUnbreakable ? unbreakableCopy : isLong ? long : normal,
     }
   }, [controls])
 
