@@ -34,6 +34,25 @@ describe('returnDestination', () => {
     expect(readReturnDestination()).toBeNull()
   })
 
+  it.each(['/.//evil.com', '/..//evil.com', '/%2e//evil.com', '/./\\evil.com'])(
+    'does not store %s',
+    (destination) => {
+      rememberReturnDestination(destination)
+      expect(readReturnDestination()).toBeNull()
+    },
+  )
+
+  it('stores legitimate nested paths', () => {
+    rememberReturnDestination('/a/b/c?x=1')
+    expect(readReturnDestination()).toBe('/a/b/c?x=1')
+  })
+
+  it.each([undefined, null, '/'])('clears a remembered destination when called with %s', (value) => {
+    rememberReturnDestination('/blog-editor')
+    rememberReturnDestination(value)
+    expect(readReturnDestination()).toBeNull()
+  })
+
   it('returns null when storage throws', () => {
     const throwing = () => {
       throw new Error('blocked')

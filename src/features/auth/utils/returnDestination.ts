@@ -7,14 +7,17 @@ import { normalizeRedirectTo } from './googleSso'
  * that carried the destination through register -> verify is lost. Local
  * storage (not session storage) is used because a mail client may open that
  * link in a new tab; a link opened on another device still lands on Home.
- * Every value passes through `normalizeRedirectTo`, so the stored path can
- * never become an open redirect.
+ * Every value passes through `normalizeRedirectTo`, which only returns a
+ * path that does not start with `//` or `/\`, so a stored value is a
+ * same-origin path. It is cleared on sign-in, sign-out and when a new
+ * visit has no destination.
  */
 const STORAGE_KEY = 'horizon.auth.returnTo'
 
 export const rememberReturnDestination = (path?: string | null): void => {
   const destination = normalizeRedirectTo(path)
   if (destination === '/') {
+    clearReturnDestination()
     return
   }
   try {

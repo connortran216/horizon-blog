@@ -21,6 +21,7 @@ import { getProfileService } from '../core/di/container'
 import { ApiError } from '../core/services/api.service'
 import { authSessionService } from '../core/services/auth-session.service'
 import { isOAuthCallbackPath } from '../core/services/session-hint'
+import { clearReturnDestination } from '../features/auth/utils/returnDestination'
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
@@ -180,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       return await authService.logout()
     } finally {
+      clearReturnDestination()
       dispatch({ type: 'unauthenticated' })
     }
   }
