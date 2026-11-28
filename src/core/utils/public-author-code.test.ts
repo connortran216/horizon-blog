@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  MAX_AUTHOR_ID,
   authorCanonicalRedirect,
   decodePublicAuthorCode,
   encodePublicAuthorId,
@@ -135,16 +136,31 @@ describe('parseAuthorRouteSegment', () => {
     })
   })
 
-  it('keeps a fallback slug when the last word decodes by accident', () => {
-    // `abcdefghij` happens to be a valid author code, so this legacy slug first
-    // parses as a code; the caller falls back to `fallbackSlug` if the id is unknown.
-    expect(parseAuthorRouteSegment('john-abcdefghij')).toEqual({
-      form: 'code',
-      id: '1665208277128492',
-      nameSlug: 'john',
-      fallbackSlug: 'john-abcdefghij',
-    })
+  it('reads a decoded id above the database range as a legacy slug', () => {
+    // `abrahamsen` and `abramovich` decode to ids far above int4, which no user
+    // can have, so they are names and not codes.
+    for (const slug of ['peter-abrahamsen', 'x-abramovich', 'john-abcdefghij']) {
+      expect(parseAuthorRouteSegment(slug)).toEqual({ form: 'legacy-slug', slug })
+    }
     expect(isLegacyAuthorSlug('john-abcdefghij')).toBe(true)
+  })
+
+  it('accepts a legacy numeric id only up to the database range', () => {
+    expect(MAX_AUTHOR_ID).toBe(2147483647)
+    expect(parseAuthorRouteSegment('2147483647')).toEqual({ form: 'legacy-id', id: '2147483647' })
+    expect(parseAuthorRouteSegment('2147483648')).toBeUndefined()
+    expect(parseAuthorRouteSegment('3000000000')).toBeUndefined()
+  })
+
+  it('still round trips the first and the last id in range through a route', () => {
+    for (const id of [1, MAX_AUTHOR_ID]) {
+      const segment = toPublicAuthorPath(id, 'Connor Tran').slice('/authors/'.length)
+      expect(parseAuthorRouteSegment(segment)).toMatchObject({ form: 'code', id: String(id) })
+    }
+  })
+
+  it('refuses to build an author path for an id above the database range', () => {
+    expect(() => toPublicAuthorPath(MAX_AUTHOR_ID + 1, 'Connor Tran')).toThrow(RangeError)
   })
 
   it('does not accept a post code as the code part', () => {

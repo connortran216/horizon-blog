@@ -13,6 +13,15 @@ const MULTIPLIER = 5559060566555523n;
 const MULTIPLIER_INVERSE = 6342838788205355n;
 const OFFSET = 2305843009213693n;
 
+/**
+ * The largest user id the database can hold. It mirrors the id column type
+ * (Postgres int4), so a larger number can never be an author: the backend answers
+ * 500, not 404, for a profile lookup with one. Routes and paths above it are not
+ * author routes; the codec itself stays general because the post codec shares it.
+ */
+export const MAX_AUTHOR_ID = 2147483647;
+const MAX_AUTHOR_ID_BIG = BigInt(MAX_AUTHOR_ID);
+
 const authorCodec = createPublicIdCodec({
   prefix: CODE_PREFIX,
   label: 'Author ID',
@@ -78,8 +87,13 @@ export const isLegacyAuthorSlug = (value) =>
  * @param {unknown} [name]
  * @returns {string}
  */
-export const toPublicAuthorPath = (authorId, name) =>
-  `/authors/${slugifyAuthorName(name) || FALLBACK_NAME_SLUG}-${encodePublicAuthorId(authorId)}`;
+export const toPublicAuthorPath = (authorId, name) => {
+  const code = encodePublicAuthorId(authorId);
+  if (BigInt(authorId) > MAX_AUTHOR_ID_BIG) {
+    throw new RangeError(`Author ID must not exceed ${MAX_AUTHOR_ID}`);
+  }
+  return `/authors/${slugifyAuthorName(name) || FALLBACK_NAME_SLUG}-${code}`;
+};
 
 /**
  * @typedef {{ form: 'legacy-id', id: string }
@@ -95,9 +109,10 @@ export const toPublicAuthorPath = (authorId, name) =>
  *  3. otherwise a lowercase slug is a legacy name slug;
  *  4. anything else is not an author route.
  *
- * A decoded id is a candidate only. Any lowercase 10-letter word starting with
- * `a` decodes about two times in three, so a legacy slug such as
- * `john-alexanders` can look like a code. Callers must treat a 400/404 for the
+ * A decoded id is a candidate only. About one lowercase 10-letter word in five
+ * starting with `a` decodes, so a legacy slug such as `john-alexanders` can look
+ * like a code. Every such accidental id is above MAX_AUTHOR_ID in practice and is
+ * read as a legacy slug here. Callers must still treat a 400/404 for an in-range
  * decoded id as "try `fallbackSlug` as a legacy slug". The residual risk is that
  * the accidental id belongs to a real user, about users / 2^53, and is accepted.
  *
@@ -109,11 +124,7 @@ export const parseAuthorRouteSegment = (rawSegment) => {
   const segment = rawSegment.replace(/\/+$/, '');
 
   if (LEGACY_ID_PATTERN.test(segment)) {
-    try {
-      encodePublicAuthorId(segment);
-    } catch {
-      return undefined;
-    }
+    if (BigInt(segment) > MAX_AUTHOR_ID_BIG) return undefined;
     return { form: 'legacy-id', id: segment };
   }
 
@@ -123,7 +134,9 @@ export const parseAuthorRouteSegment = (rawSegment) => {
     const id = NAME_SLUG_PATTERN.test(nameSlug)
       ? decodePublicAuthorCode(segment.slice(split + 1))
       : undefined;
-    if (id) return { form: 'code', id, nameSlug, fallbackSlug: segment };
+    // A decoded id outside the database range is not a code, so the segment is
+    // read as a legacy slug below.
+    if (id && BigInt(id) <= MAX_AUTHOR_ID_BIG) return { form: 'code', id, nameSlug, fallbackSlug: segment };
   }
 
   if (isLegacyAuthorSlug(segment)) return { form: 'legacy-slug', slug: segment };

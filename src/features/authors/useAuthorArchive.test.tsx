@@ -25,9 +25,10 @@ vi.mock('../../core', async (importOriginal) => {
   return { ...actual, getBlogService: () => service }
 })
 
-// `abcdefghij` is a valid author code by accident: `john-abcdefghij` is a legacy
-// slug whose last word decodes to this id.
-const ACCIDENTAL_ID = '1665208277128492'
+// `abrahamsen` decodes as an author code by accident, to an id far above the
+// database's int4 range. The backend answers 500 for such an id, so it must never
+// be requested.
+const OUT_OF_RANGE_ID = '62897548942388'
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
@@ -123,24 +124,25 @@ describe('useAuthorArchive routing', () => {
     expect(service.getPublicAuthorPosts).toHaveBeenCalledWith('1', 2, 6)
   })
 
-  it('falls back to slug resolution when the decoded id is unknown', async () => {
-    service.getPublicAuthorProfile.mockImplementation(async (id: string) => {
-      if (id === ACCIDENTAL_ID) throw new ApiError('Not found', 404)
-      return { id: Number(id), name: 'John Abcdefghij' }
-    })
-    service.getPublicAuthorPosts.mockImplementation(async (id: string) => {
-      if (id === ACCIDENTAL_ID) throw new ApiError('Not found', 404)
-      return postsPage
-    })
+  it('resolves a legacy slug whose last word decodes out of range through the slug path', async () => {
     service.resolveAuthorIdBySlug.mockResolvedValue('5')
+    service.getPublicAuthorProfile.mockImplementation(async (id: string) => {
+      if (id === OUT_OF_RANGE_ID) throw new ApiError('Server error', 500)
+      return { id: Number(id), name: 'Peter Abrahamsen' }
+    })
 
-    await open('/authors/john-abcdefghij')
+    await open('/authors/peter-abrahamsen')
 
-    expect(service.getPublicAuthorProfile).toHaveBeenCalledWith(ACCIDENTAL_ID)
-    expect(service.resolveAuthorIdBySlug).toHaveBeenCalledWith('john-abcdefghij')
+    expect(service.getPublicAuthorProfile).not.toHaveBeenCalledWith(OUT_OF_RANGE_ID)
+    expect(service.getPublicAuthorPosts).not.toHaveBeenCalledWith(
+      OUT_OF_RANGE_ID,
+      expect.anything(),
+      expect.anything(),
+    )
+    expect(service.resolveAuthorIdBySlug).toHaveBeenCalledWith('peter-abrahamsen')
     expect(latest.pageErrorState).toBeNull()
     expect(latest.archive?.user.id).toBe(5)
-    expect(currentLocation).toMatch(/^\/authors\/john-abcdefghij-a[0-9A-Za-z]{9}$/)
+    expect(currentLocation).toMatch(/^\/authors\/peter-abrahamsen-a[0-9A-Za-z]{9}$/)
   })
 
   it('shows not found for an unknown author', async () => {

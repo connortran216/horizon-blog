@@ -144,6 +144,17 @@ describe('SEO URL policy', () => {
     });
   });
 
+  it('classifies an out-of-range numeric author id as not found and a decoding legacy slug as a slug', () => {
+    expect(classifyRoute(new URL('https://example.com/authors/3000000000'))).toMatchObject({
+      kind: 'not-found',
+    });
+    expect(classifyRoute(new URL('https://example.com/authors/peter-abrahamsen'))).toMatchObject({
+      kind: 'author',
+      form: 'legacy-slug',
+      slug: 'peter-abrahamsen',
+    });
+  });
+
   it('rejects malformed author segments', () => {
     for (const pathname of [
       '/authors/Bad Slug',

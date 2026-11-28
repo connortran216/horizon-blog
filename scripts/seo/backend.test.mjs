@@ -322,20 +322,27 @@ describe('SEO backend adapter', () => {
     await expect(backend.resolveAuthor(route('cnh-trn'))).resolves.toMatchObject({ id: '2' });
   });
 
-  it('falls back to the slug scan when the coded id is unknown', async () => {
-    const john = { id: 5, name: 'John Abcdefghij' };
-    for (const status of ['missing', 'bad-request']) {
-      const fetchImpl = authorFetch({
-        profiles: { 5: john, 1665208277128492: status === 'missing' ? undefined : 'bad-request' },
-        posts: [post({ id: 9, owner: john })],
-      });
-      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+  it('reads a legacy slug whose last word decodes out of range as a slug, with no profile request', async () => {
+    const peter = { id: 5, name: 'Peter Abrahamsen' };
+    const fetchImpl = authorFetch({
+      profiles: { 5: peter },
+      posts: [post({ id: 9, owner: peter })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
 
-      await expect(backend.resolveAuthor(route('john-abcdefghij'))).resolves.toMatchObject({
-        id: '5',
-        path: expect.stringMatching(/^\/authors\/john-abcdefghij-a[0-9A-Za-z]{9}$/),
-      });
-    }
+    await expect(backend.resolveAuthor(route('peter-abrahamsen'))).resolves.toMatchObject({
+      id: '5',
+      path: expect.stringMatching(/^\/authors\/peter-abrahamsen-a[0-9A-Za-z]{9}$/),
+    });
+    const profileCalls = fetchImpl.mock.calls.filter(([url]) => url.includes('/public-profile'));
+    expect(profileCalls.map(([url]) => url)).not.toContainEqual(
+      expect.stringContaining('62897548942388'),
+    );
+  });
+
+  it('has no author route for a numeric id above the database range', () => {
+    expect(route('3000000000')).toBeUndefined();
+    expect(route('2147483647')).toMatchObject({ form: 'legacy-id', id: '2147483647' });
   });
 
   it('answers 404, not a backend error, for an unknown author code', async () => {
