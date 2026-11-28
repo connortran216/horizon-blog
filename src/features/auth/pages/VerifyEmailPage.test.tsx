@@ -15,6 +15,15 @@ import { renderToString } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('../../../design-system', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../design-system')>()),
+  ActionLink: ({ to, state, children }: { to: string; state?: unknown; children: unknown }) => (
+    <a href={to} data-state={JSON.stringify(state ?? null)}>
+      {children as string}
+    </a>
+  ),
+}))
+
 import horizonTheme from '../../../theme/horizon'
 import VerifyEmailPage from './VerifyEmailPage'
 
@@ -63,6 +72,17 @@ describe('VerifyEmailPage', () => {
     // The destination travels as router state, so it is not visible in the href; the
     // remembered value must not leak into the markup and the footer link must render.
     expect(html).toContain('href="/login"')
+    expect(html).toContain('data-state="{&quot;from&quot;:&quot;/blog-editor&quot;}"')
+  })
+
+  it('gives Sign in no return state when nothing valid is remembered', () => {
+    vi.stubGlobal('window', {
+      localStorage: { getItem: () => '//evil.example', setItem: vi.fn(), removeItem: vi.fn() },
+    })
+
+    const html = renderPage('/verify-email')
+
+    expect(html).toContain('data-state="null"')
   })
 
   afterEach(() => vi.unstubAllGlobals())

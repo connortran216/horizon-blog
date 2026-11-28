@@ -44,3 +44,21 @@ export const clearReturnDestination = (): void => {
     // Nothing to clear.
   }
 }
+
+/**
+ * The router state "Sign in" should carry after email verification: the
+ * destination from router state when it is valid, else the remembered one,
+ * else nothing (the reader lands on Home).
+ */
+export const resolveSignInState = (
+  fromState?: string | null,
+  remembered?: string | null,
+): { from: string } | undefined => {
+  for (const candidate of [fromState, remembered]) {
+    const destination = normalizeRedirectTo(candidate)
+    if (destination !== '/') {
+      return { from: destination }
+    }
+  }
+  return undefined
+}

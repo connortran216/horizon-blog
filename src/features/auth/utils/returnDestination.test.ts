@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearReturnDestination,
   readReturnDestination,
+  resolveSignInState,
   rememberReturnDestination,
 } from './returnDestination'
 
@@ -64,5 +65,27 @@ describe('returnDestination', () => {
     expect(() => rememberReturnDestination('/blog-editor')).not.toThrow()
     expect(readReturnDestination()).toBeNull()
     expect(() => clearReturnDestination()).not.toThrow()
+  })
+})
+
+describe('resolveSignInState', () => {
+  it('prefers the router-state destination', () => {
+    expect(resolveSignInState('/blog-editor', '/profile')).toEqual({ from: '/blog-editor' })
+  })
+
+  it('falls back to the remembered destination when there is no router state', () => {
+    expect(resolveSignInState(undefined, '/blog-editor')).toEqual({ from: '/blog-editor' })
+    expect(resolveSignInState(null, '/blog-editor')).toEqual({ from: '/blog-editor' })
+  })
+
+  it('is undefined when nothing is remembered', () => {
+    expect(resolveSignInState(undefined, null)).toBeUndefined()
+    expect(resolveSignInState('/', null)).toBeUndefined()
+  })
+
+  it('ignores invalid destinations from either source', () => {
+    expect(resolveSignInState('//evil.example', '/blog-editor')).toEqual({ from: '/blog-editor' })
+    expect(resolveSignInState('/.//evil.example', '//evil.example')).toBeUndefined()
+    expect(resolveSignInState(undefined, 'https://evil.example')).toBeUndefined()
   })
 })
