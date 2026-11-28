@@ -3,6 +3,7 @@ import type { IconType } from 'react-icons'
 import { FiBarChart2, FiCpu, FiFeather } from 'react-icons/fi'
 
 import { useAuth } from '../../../context/AuthContext'
+import { can } from '../../../core/authorization/authorization'
 import {
   ActionLink,
   ContentContainer,
@@ -32,6 +33,7 @@ const RETURN_STATE = { from: '/blog-editor' } as const
 
 const WritePage = () => {
   const { user } = useAuth()
+  const canWrite = can(user?.authorization, 'content:manage:own')
 
   return (
     <ContentContainer>
@@ -50,9 +52,11 @@ const WritePage = () => {
 
           <Flex gap={space[6]} alignItems="center" flexWrap="wrap">
             {user ? (
-              <ActionLink to="/blog-editor" weight="primary">
-                {WRITE_COPY.actions.start}
-              </ActionLink>
+              canWrite ? (
+                <ActionLink to="/blog-editor" weight="primary">
+                  {WRITE_COPY.actions.start}
+                </ActionLink>
+              ) : null
             ) : (
               <>
                 <ActionLink to="/register" state={RETURN_STATE} weight="primary">
