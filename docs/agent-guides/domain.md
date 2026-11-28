@@ -51,7 +51,7 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Authors: `GET /users/:id/public-profile`, `GET /users/:id/posts`.
 - Authorization admin: `GET /admin/users`, `PATCH /admin/users/:user_id/role`.
 - Media/images: `POST /images/upload` and media endpoints in `src/features/media/media.api.ts`.
-- Public author links render as `/authors/:authorName` and carry `authorId` in router state because backend still resolves public author data by id.
+- Public author links render as `/authors/{name-slug}-{code}`; the code is a reversible encoding of the numeric user id (`toPublicAuthorPath`), so the URL alone identifies the author while the backend keeps resolving public author data by id.
 
 ## Auth
 

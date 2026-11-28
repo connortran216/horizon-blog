@@ -1,5 +1,5 @@
 import { buildExcerpt } from './content.mjs';
-import { slugify } from './urls.mjs';
+import { legacyAuthorSlug, slugifyAuthorName, toPublicAuthorPath } from './urls.mjs';
 
 export class BackendError extends Error {
   constructor(message, { status = 503, transient = true, cause } = {}) {
@@ -35,6 +35,14 @@ const canResolveImage = (imageUrl, config) => {
   }
 };
 
+const toAuthorPath = (authorId, authorName) => {
+  try {
+    return toPublicAuthorPath(authorId, authorName);
+  } catch {
+    throw new BackendError('Published post author not found', { status: 404, transient: false });
+  }
+};
+
 const normalizePost = (record, config) => {
   if (!record || record.status !== 'published' || !record.title || !record.id) {
     throw new BackendError('Published post not found', { status: 404, transient: false });
@@ -60,7 +68,8 @@ const normalizePost = (record, config) => {
     author: {
       id: authorId,
       name: authorName,
-      slug: slugify(authorName),
+      slug: slugifyAuthorName(authorName),
+      path: toAuthorPath(authorId, authorName),
       avatarUrl: normalizeOptionalText(sourceAuthor?.avatar_url),
     },
     tags: Array.isArray(record.tags)
@@ -102,7 +111,8 @@ const normalizePostSummary = (record, config) => {
     author: {
       id: authorId,
       name: authorName,
-      slug: slugify(authorName),
+      slug: slugifyAuthorName(authorName),
+      path: toAuthorPath(authorId, authorName),
       avatarUrl: normalizeOptionalText(sourceAuthor?.avatar_url),
     },
     tags: Array.isArray(record.tags)
@@ -379,20 +389,60 @@ export const createBackendClient = (
       return normalizeSeries(payload?.data ?? payload);
     });
 
-  const getAuthorBySlug = (slug, { page = 1, limit = 6 } = {}) =>
-    cache.load(`author:${slug}:${page}:${limit}`, async () => {
+  const getAuthorProfile = (id) =>
+    cache.load(`author-profile:${id}`, async () => {
+      try {
+        const payload = await requestJson(`/users/${encodeURIComponent(id)}/public-profile`);
+        return payload?.data ?? payload;
+      } catch (error) {
+        if (
+          error instanceof BackendError &&
+          !error.transient &&
+          (error.status === 400 || error.status === 404)
+        ) {
+          throw new BackendError('Author not found', { status: 404, transient: false });
+        }
+        throw error;
+      }
+    });
+
+  const isAuthorNotFound = (error) => error instanceof BackendError && error.status === 404;
+
+  // An author's id from the requested route. A decoded id is only a candidate: a
+  // legacy slug whose last word happens to decode is resolved as a slug when the
+  // backend has no such user.
+  const resolveAuthorId = async (route) => {
+    if (route.form === 'legacy-id') return route.id;
+    if (route.form === 'code') {
+      try {
+        await getAuthorProfile(route.id);
+        return route.id;
+      } catch (error) {
+        if (!isAuthorNotFound(error)) throw error;
+      }
+    }
+
+    const slug = route.form === 'code' ? route.fallbackSlug : route.slug;
+    const allPosts = await listAllPublishedPosts();
+    const matchingPost = allPosts.find(
+      (item) => item.author.slug === slug || legacyAuthorSlug(item.author.name) === slug,
+    );
+    if (!matchingPost) {
+      throw new BackendError('Author not found', { status: 404, transient: false });
+    }
+    return String(matchingPost.author.id);
+  };
+
+  const getAuthorById = (id, { page = 1, limit = 6 } = {}) =>
+    cache.load(`author:${id}:${page}:${limit}`, async () => {
+      const profile = await getAuthorProfile(id);
       const allPosts = await listAllPublishedPosts();
-      const matchingPost = allPosts.find((item) => item.author.slug === slug);
-      if (!matchingPost) {
+      const authorPosts = allPosts.filter((item) => String(item.author.id) === String(id));
+      const name = normalizeOptionalText(profile?.name) || authorPosts[0]?.author.name;
+      if (!name) {
         throw new BackendError('Author not found', { status: 404, transient: false });
       }
 
-      const authorId = matchingPost.author.id;
-      const profilePayload = await requestJson(
-        `/users/${encodeURIComponent(authorId)}/public-profile`,
-      );
-      const profile = profilePayload?.data ?? profilePayload;
-      const authorPosts = allPosts.filter((item) => String(item.author.id) === String(authorId));
       const total = authorPosts.length;
       const pageCount = Math.max(1, Math.ceil(total / limit));
       if (page > pageCount) {
@@ -400,9 +450,10 @@ export const createBackendClient = (
       }
 
       return {
-        id: authorId,
-        name: normalizeOptionalText(profile?.name) || matchingPost.author.name,
-        slug,
+        id: String(id),
+        name,
+        slug: slugifyAuthorName(name),
+        path: toPublicAuthorPath(id, name),
         bio: normalizeOptionalText(profile?.bio),
         avatarUrl: normalizeOptionalText(profile?.avatar_url),
         posts: authorPosts.slice((page - 1) * limit, page * limit),
@@ -411,6 +462,9 @@ export const createBackendClient = (
         total,
       };
     });
+
+  const resolveAuthor = async (route, options) =>
+    getAuthorById(await resolveAuthorId(route), options);
 
   const resolvePostImageSource = (id) =>
     cache.load(`image:${id}`, async () => {
@@ -460,7 +514,8 @@ export const createBackendClient = (
     listPublicSeries,
     listAllPublicSeries,
     getPublicSeries,
-    getAuthorBySlug,
+    getAuthorById,
+    resolveAuthor,
     resolvePostImageSource,
   };
 };

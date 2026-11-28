@@ -27,7 +27,12 @@ import {
   renderSeriesIndex,
   renderStaticPage,
 } from './render.mjs';
-import { classifyRoute, getRequestOrigin, getSafeAssetPath } from './urls.mjs';
+import {
+  authorCanonicalRedirect,
+  classifyRoute,
+  getRequestOrigin,
+  getSafeAssetPath,
+} from './urls.mjs';
 
 const moduleDir = fileURLToPath(new URL('.', import.meta.url));
 const defaultRootDir = resolve(moduleDir, '../..');
@@ -342,10 +347,21 @@ export const createSeoServer = ({
           jsonLd: createArticleSchemas({ config, origin, post }),
         };
       } else if (policy.kind === 'author') {
-        const author = await backend.getAuthorBySlug(policy.slug, {
+        const author = await backend.resolveAuthor(policy, {
           page: policy.page,
           limit: 6,
         });
+        const canonicalAuthorUrl = authorCanonicalRedirect(
+          policy.segment,
+          author.id,
+          author.name,
+          policy.search,
+        );
+        if (canonicalAuthorUrl) {
+          redirectResponse(request, response, canonicalAuthorUrl, config, 301);
+          return;
+        }
+        const duplicateAuthorUrl = policy.indexing === 'noindex-follow';
         author.posts = withDescriptions(author.posts);
         const totalPages = Math.max(1, Math.ceil(author.total / author.limit));
         bodyHtml = renderAuthor(author);
@@ -355,17 +371,12 @@ export const createSeoServer = ({
               ? `${author.name} - Author - Page ${policy.page}`
               : `${author.name} - Author`,
           description: author.bio || `Published writing by ${author.name} on Horizon.`,
-          canonicalPath: policy.canonicalPath,
+          canonicalPath: duplicateAuthorUrl ? author.path : pagePath(author.path, policy.page),
           indexing: policy.indexing,
           type: 'profile',
           previousUrl:
-            policy.page > 1
-              ? pagePath(`/authors/${author.slug}`, Math.max(1, policy.page - 1))
-              : undefined,
-          nextUrl:
-            policy.page < totalPages
-              ? pagePath(`/authors/${author.slug}`, policy.page + 1)
-              : undefined,
+            policy.page > 1 ? pagePath(author.path, Math.max(1, policy.page - 1)) : undefined,
+          nextUrl: policy.page < totalPages ? pagePath(author.path, policy.page + 1) : undefined,
           jsonLd: [
             ...createSiteSchemas({ config, origin }),
             ...createAuthorSchemas({ config, origin, author }),

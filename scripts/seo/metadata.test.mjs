@@ -83,7 +83,7 @@ describe('SEO metadata', () => {
         createdAt: '2026-05-31T15:35:12.405931Z',
         updatedAt: '2026-05-31T15:57:35.464126Z',
         hasImage: true,
-        author: { name: 'Connor Tran', slug: 'connor-tran' },
+        author: { name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
         tags: ['api'],
       },
     });
@@ -94,6 +94,7 @@ describe('SEO metadata', () => {
         id: 1,
         name: 'Connor Tran',
         slug: 'connor-tran',
+        path: '/authors/connor-tran-aa1K2Lroie',
         bio: 'Backend engineer and writer.',
         total: 1,
         posts: [
@@ -108,7 +109,7 @@ describe('SEO metadata', () => {
 
     expect(siteSchemas.map((schema) => schema['@type'])).toEqual(['WebSite', 'Person']);
     expect(siteSchemas[1]).toMatchObject({
-      '@id': 'https://blog.connortran.io.vn/authors/connor-tran#person',
+      '@id': 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie#person',
       name: 'Connor Tran',
       alternateName: 'Tran Tuan Canh',
       image: 'https://minio.connortran.io.vn/horizon-blog-public-bucket/connortran-avatar.jpg',
@@ -127,15 +128,15 @@ describe('SEO metadata', () => {
       image: 'https://blog.connortran.io.vn/seo/post-image/76',
       author: {
         '@type': 'Person',
-        '@id': 'https://blog.connortran.io.vn/authors/connor-tran#person',
+        '@id': 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie#person',
         name: 'Connor Tran',
-        url: 'https://blog.connortran.io.vn/authors/connor-tran',
+        url: 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie',
       },
       publisher: {
         '@type': 'Person',
-        '@id': 'https://blog.connortran.io.vn/authors/connor-tran#person',
+        '@id': 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie#person',
         name: 'Connor Tran',
-        url: 'https://blog.connortran.io.vn/authors/connor-tran',
+        url: 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie',
         image:
           'https://minio.connortran.io.vn/horizon-blog-public-bucket/connortran-avatar.jpg',
       },
@@ -176,7 +177,7 @@ describe('SEO metadata', () => {
         createdAt: '2026-06-01T00:00:00Z',
         updatedAt: '2026-06-01T00:00:00Z',
         hasImage: false,
-        author: { name: 'Connor Tran', slug: 'connor-tran' },
+        author: { name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
         tags: [],
       },
     });

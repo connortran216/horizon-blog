@@ -8,10 +8,10 @@ It should feel editorial and personal, not like the protected profile workspace.
 
 ## Covered Routes
 
-- `/authors/:authorName`
+- `/authors/:authorName` (canonical `/authors/{name-slug}-{code}`)
 
 The page resolves the backend id from internal navigation state and a same-session slug cache.
-Legacy numeric links like `/authors/:id` should still resolve through the page hook fallback.
+Legacy links (`/authors/:id`, `/authors/{name-slug}`) and a wrong name part redirect to the canonical path.
 
 ## Primary Actions
 

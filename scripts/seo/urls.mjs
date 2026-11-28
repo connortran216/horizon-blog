@@ -5,11 +5,27 @@ import {
   resolvePublicPostRouteSegment,
   toPublicPostPath,
 } from '../../src/core/utils/public-post-code.mjs';
+import {
+  authorCanonicalRedirect,
+  decodePublicAuthorCode,
+  encodePublicAuthorId,
+  legacyAuthorSlug,
+  parseAuthorRouteSegment,
+  slugifyAuthorName,
+  toPublicAuthorPath,
+} from '../../src/core/utils/public-author-code.mjs';
 
 export {
+  authorCanonicalRedirect,
+  decodePublicAuthorCode,
   decodePublicPostCode,
+  encodePublicAuthorId,
   encodePublicPostId,
+  legacyAuthorSlug,
+  parseAuthorRouteSegment,
   resolvePublicPostRouteSegment,
+  slugifyAuthorName,
+  toPublicAuthorPath,
   toPublicPostPath,
 };
 
@@ -183,21 +199,24 @@ export const classifyRoute = (url) => {
     };
   }
 
-  const authorMatch = pathname.match(/^\/authors\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
-  if (authorMatch) {
+  const authorMatch = pathname.match(/^\/authors\/([^/]+)\/?$/);
+  const authorRoute = authorMatch ? parseAuthorRouteSegment(authorMatch[1]) : undefined;
+  if (authorRoute) {
     const { page, valid } = parsePage(url.searchParams);
     if (!valid) {
       return { kind: 'not-found', indexing: 'noindex-nofollow', canonicalPath: undefined };
     }
 
-    const basePath = `/authors/${authorMatch[1]}`;
     const duplicate = noindexForQuery(url.searchParams, new Set(['page']));
+    // The canonical path is known only once the author's name has been fetched.
     return {
       kind: 'author',
-      slug: authorMatch[1],
+      ...authorRoute,
+      segment: authorMatch[1].replace(/\/+$/, ''),
+      search: url.search,
       page,
       indexing: duplicate ? 'noindex-follow' : 'index-follow',
-      canonicalPath: duplicate ? basePath : canonicalPagePath(basePath, page),
+      canonicalPath: undefined,
     };
   }
 

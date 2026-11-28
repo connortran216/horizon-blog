@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBackendClient, BackendError } from './backend.mjs';
 import { createSeoConfig } from './config.mjs';
+import { parseAuthorRouteSegment } from './urls.mjs';
 
 const jsonResponse = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -246,34 +247,111 @@ describe('SEO backend adapter', () => {
     });
   });
 
-  it('resolves direct author slugs from public ownership and paginates posts', async () => {
-    const fetchImpl = vi.fn(async (url) => {
-      if (url.includes('/users/1/public-profile')) {
-        return jsonResponse({
-          data: { id: 1, name: 'Connor Tran', bio: 'Backend engineer and writer.' },
-        });
+  const authorFetch = ({ profiles, posts }) =>
+    vi.fn(async (url) => {
+      const profile = url.match(/\/users\/([^/]+)\/public-profile/);
+      if (profile) {
+        const data = profiles[profile[1]];
+        if (data === 'bad-request') return jsonResponse({ error: 'Invalid user ID' }, 400);
+        if (!data) return jsonResponse({ error: 'not found' }, 404);
+        return jsonResponse({ data });
       }
-      return jsonResponse({
-        data: [post({ id: 2 }), post({ id: 1 })],
-        page: 1,
-        limit: 100,
-        total: 2,
-      });
+      return jsonResponse({ data: posts, page: 1, limit: 100, total: posts.length });
+    });
+
+  const connor = { id: 1, name: 'Connor Tran', bio: 'Backend engineer and writer.' };
+  const route = (segment) => parseAuthorRouteSegment(segment);
+
+  it('resolves an author by code and paginates posts', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [post({ id: 2 }), post({ id: 1 })],
     });
     const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
 
     await expect(
-      backend.getAuthorBySlug('connor-tran', { page: 2, limit: 1 }),
+      backend.resolveAuthor(route('connor-tran-aa1K2Lroie'), { page: 2, limit: 1 }),
     ).resolves.toMatchObject({
-      id: 1,
+      id: '1',
       name: 'Connor Tran',
       slug: 'connor-tran',
+      path: '/authors/connor-tran-aa1K2Lroie',
       bio: 'Backend engineer and writer.',
       page: 2,
       limit: 1,
       total: 2,
-      posts: [{ id: 1 }],
+      posts: [{ id: 1, author: { path: '/authors/connor-tran-aa1K2Lroie' } }],
     });
+  });
+
+  it('resolves a legacy slug and a legacy numeric id to the same author', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [post({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.resolveAuthor(route('connor-tran'))).resolves.toMatchObject({
+      id: '1',
+      path: '/authors/connor-tran-aa1K2Lroie',
+    });
+    await expect(backend.resolveAuthor(route('1'))).resolves.toMatchObject({ id: '1' });
+  });
+
+  it('resolves an accented legacy slug in both spellings', async () => {
+    const accented = { id: 2, name: 'Cảnh Trần' };
+    const fetchImpl = authorFetch({
+      profiles: { 2: accented },
+      posts: [post({ id: 5, owner: accented })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.resolveAuthor(route('canh-tran'))).resolves.toMatchObject({ id: '2' });
+    await expect(backend.resolveAuthor(route('cnh-trn'))).resolves.toMatchObject({ id: '2' });
+  });
+
+  it('falls back to the slug scan when the coded id is unknown', async () => {
+    const john = { id: 5, name: 'John Abcdefghij' };
+    for (const status of ['missing', 'bad-request']) {
+      const fetchImpl = authorFetch({
+        profiles: { 5: john, 1665208277128492: status === 'missing' ? undefined : 'bad-request' },
+        posts: [post({ id: 9, owner: john })],
+      });
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      await expect(backend.resolveAuthor(route('john-abcdefghij'))).resolves.toMatchObject({
+        id: '5',
+        path: expect.stringMatching(/^\/authors\/john-abcdefghij-a[0-9A-Za-z]{9}$/),
+      });
+    }
+  });
+
+  it('answers 404, not a backend error, for an unknown author code', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: 'bad-request' },
+      posts: [post({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.resolveAuthor(route('nobody-aa1K2Lroie'))).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('separates two authors with the same name', async () => {
+    const second = { id: 2, name: 'Connor Tran' };
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor, 2: second },
+      posts: [post({ id: 3, owner: second }), post({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const first = await backend.resolveAuthor(route('connor-tran-aa1K2Lroie'));
+    const other = await backend.resolveAuthor(route('connor-tran-aKEBcbbuWx'));
+
+    expect(first).toMatchObject({ id: '1', total: 1, posts: [{ id: 1 }] });
+    expect(other).toMatchObject({ id: '2', total: 1, posts: [{ id: 3 }] });
+    expect(first.path).not.toBe(other.path);
   });
 
   it('resolves protected image tokens but never returns a disallowed host', async () => {

@@ -25,7 +25,7 @@ ${posts
     <article>
       <h2><a href="${toPublicPostPath(post.id)}">${escapeHtml(post.title)}</a></h2>
       ${post.description ? `<p>${escapeHtml(post.description)}</p>` : ''}
-      <p>By <a href="/authors/${escapeHtml(post.author.slug)}">${escapeHtml(post.author.name)}</a>${date ? ` on <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(date)}</time>` : ''}</p>
+      <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a>${date ? ` on <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(date)}</time>` : ''}</p>
       ${post.tags.length ? `<ul>${post.tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul>` : ''}
     </article>
   </li>`;
@@ -137,7 +137,7 @@ export const renderArticle = (post) => {
 <article>
   <header>
     <h1>${escapeHtml(post.title)}</h1>
-    <p>By <a href="/authors/${escapeHtml(post.author.slug)}">${escapeHtml(post.author.name)}</a></p>
+    <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a></p>
     <p>${publishedDate ? `Published <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(publishedDate)}</time>. ` : ''}${modifiedDate && modifiedDate !== publishedDate ? `Updated <time datetime="${escapeHtml(post.updatedAt)}">${escapeHtml(modifiedDate)}</time>. ` : ''}${escapeHtml(readingTime)} min read.</p>
     ${post.tags.length ? `<ul>${post.tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul>` : ''}
   </header>
@@ -160,7 +160,7 @@ export const renderAuthor = (author) => {
   <h2 id="author-writing">Published writing</h2>
   ${renderPostList(author.posts)}
 </section>
-${renderPagination(`/authors/${author.slug}`, author.page, pageCount)}
+${renderPagination(author.path, author.page, pageCount)}
 <p><a href="/blog">Browse the complete Horizon archive</a></p>`);
 };
 

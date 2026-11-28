@@ -46,7 +46,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `/blog/:id` -> Blog detail.
 - `/series` -> Public Series discovery index.
 - `/series/:slug` -> Public ordered Series containing published blogs.
-- `/authors/:authorName` -> Author archive.
+- `/authors/:authorName` -> Author archive. Canonical form is `/authors/{name-slug}-{code}` (`src/core/utils/public-author-code.mjs`, shared with `scripts/seo`); the code alone identifies the author. `/authors/{name-slug}`, `/authors/{id}` and a wrong name part redirect to it (app: replace navigation; gateway: 301).
 - `/contact` -> Contact.
 - `/about` -> About.
 - `/write` -> Public write invitation (sign-up lead-in; signed-in users go on to the editor).

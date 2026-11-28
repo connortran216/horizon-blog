@@ -24,7 +24,7 @@ export const createSeoConfig = (env = process.env) => {
     language: 'en',
     authorName: 'Connor Tran',
     authorAlternateName: 'Tran Tuan Canh',
-    authorSlug: 'connor-tran',
+    authorUserId: 1,
     authorImageUrl:
       'https://minio.connortran.io.vn/horizon-blog-public-bucket/connortran-avatar.jpg',
     authorSameAs: [
