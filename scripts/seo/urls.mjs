@@ -14,11 +14,18 @@ import {
   slugifyAuthorName,
   toPublicAuthorPath,
 } from '../../src/core/utils/public-author-code.mjs';
+import {
+  TAG_SITEMAP_MIN_POSTS,
+  decodePublicTagSegment,
+  toPublicTagPath,
+} from '../../src/core/utils/public-tag-path.mjs';
 
 export {
+  TAG_SITEMAP_MIN_POSTS,
   authorCanonicalRedirect,
   decodePublicAuthorCode,
   decodePublicPostCode,
+  decodePublicTagSegment,
   encodePublicAuthorId,
   encodePublicPostId,
   legacyAuthorSlug,
@@ -27,6 +34,7 @@ export {
   slugifyAuthorName,
   toPublicAuthorPath,
   toPublicPostPath,
+  toPublicTagPath,
 };
 
 const PRIVATE_PATHS = new Set([
