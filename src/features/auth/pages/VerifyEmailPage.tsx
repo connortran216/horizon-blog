@@ -31,6 +31,7 @@ import {
 } from '../../../design-system'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { authService } from '../../../core/services/auth.service'
+import { readReturnDestination } from '../utils/returnDestination'
 
 type VerifyLocationState = {
   email?: string
@@ -98,7 +99,9 @@ const VerifyEmailPage = () => {
     }
   }
 
-  const signInState = locationState?.from ? { from: locationState.from } : undefined
+  // The emailed link is a fresh document with no router state; fall back to the remembered one.
+  const returnTo = locationState?.from ?? readReturnDestination()
+  const signInState = returnTo ? { from: returnTo } : undefined
   const copy = verificationCopy(status)
 
   return (

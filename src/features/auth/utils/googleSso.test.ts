@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { getOAuthErrorMessage, normalizeRedirectTo, parseOAuthCallbackFragment } from './googleSso'
+import {
+  buildGoogleSsoStartUrl,
+  getOAuthErrorMessage,
+  normalizeRedirectTo,
+  parseOAuthCallbackFragment,
+} from './googleSso'
 
 describe('Google SSO redirect handling', () => {
   it.each(['https://evil.example/path', '//evil.example/path', 'javascript:alert(1)', 'profile'])(
@@ -24,5 +29,11 @@ describe('Google SSO redirect handling', () => {
 
     expect(message).toBe('An account already uses this email. Sign in with your existing method.')
     expect(message).not.toContain('Google account')
+  })
+
+  it('keeps /blog-editor as the SSO redirect_to', () => {
+    const url = new URL(buildGoogleSsoStartUrl('/blog-editor'))
+
+    expect(url.searchParams.get('redirect_to')).toBe('/blog-editor')
   })
 })

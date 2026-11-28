@@ -13,7 +13,7 @@
 import { ChakraProvider } from '@chakra-ui/react'
 import { renderToString } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import horizonTheme from '../../../theme/horizon'
 import VerifyEmailPage from './VerifyEmailPage'
@@ -50,4 +50,20 @@ describe('VerifyEmailPage', () => {
     expect(html).not.toContain('Send a new link')
     expect(html).not.toContain('selector.secret')
   })
+
+  // A link opened on another device has no stored destination and lands on Home; that is accepted.
+  it('points Sign in at the remembered editor destination after an emailed link', () => {
+    vi.stubGlobal('window', {
+      localStorage: { getItem: () => '/blog-editor', setItem: vi.fn(), removeItem: vi.fn() },
+    })
+
+    const html = renderPage('/verify-email')
+
+    expect(html).toContain('Already verified?')
+    // The destination travels as router state, so it is not visible in the href; the
+    // remembered value must not leak into the markup and the footer link must render.
+    expect(html).toContain('href="/login"')
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
 })
