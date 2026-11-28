@@ -48,11 +48,14 @@ describe('returnDestination', () => {
     expect(readReturnDestination()).toBe('/a/b/c?x=1')
   })
 
-  it.each([undefined, null, '/'])('clears a remembered destination when called with %s', (value) => {
-    rememberReturnDestination('/blog-editor')
-    rememberReturnDestination(value)
-    expect(readReturnDestination()).toBeNull()
-  })
+  it.each([undefined, null, '/'])(
+    'clears a remembered destination when called with %s',
+    (value) => {
+      rememberReturnDestination('/blog-editor')
+      rememberReturnDestination(value)
+      expect(readReturnDestination()).toBeNull()
+    },
+  )
 
   it('returns null when storage throws', () => {
     const throwing = () => {

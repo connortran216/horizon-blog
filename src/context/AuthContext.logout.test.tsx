@@ -36,7 +36,13 @@ const mountLogout = async () => {
   }
   const container = document.createElement('div')
   const root = createRoot(container)
-  await act(async () => root.render(<AuthProvider><Probe /></AuthProvider>))
+  await act(async () =>
+    root.render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    ),
+  )
   return { logout: () => logout(), unmount: () => act(() => root.unmount()) }
 }
 
