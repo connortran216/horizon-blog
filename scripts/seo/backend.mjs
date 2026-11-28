@@ -210,19 +210,36 @@ const extractFirstImageUrl = (markdown) => {
   return htmlMatch?.[1];
 };
 
+/**
+ * A listing page the backend answered with no posts although the listing has some,
+ * or beyond its last page. Such pages are unbounded in number (`?page=99999`), so
+ * they are not worth a cache slot.
+ */
+const isPastTheEnd = ({ posts, page, limit, total }) =>
+  total > 0 && (posts.length === 0 || (limit > 0 && page > Math.ceil(total / limit)));
+
 export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENTRIES }) => {
   const values = new Map();
   const pending = new Map();
 
-  const load = async (key, loader) => {
+  // `cacheable` lets a caller keep a value out of the cache (a page past the end of
+  // a listing) while still returning it and still sharing the in-flight load.
+  const load = async (key, loader, { cacheable = () => true } = {}) => {
     const cached = values.get(key);
     const age = cached ? now() - cached.timestamp : Infinity;
-    if (cached && age < ttlMs) return cached.value;
+    if (cached && age < ttlMs) {
+      // A fresh hit moves to the back of the eviction order, so a hot entry (home,
+      // archive) is not evicted by a flood of distinct keys.
+      values.delete(key);
+      values.set(key, cached);
+      return cached.value;
+    }
     if (pending.has(key)) return pending.get(key);
 
     const promise = Promise.resolve()
       .then(loader)
       .then((value) => {
+        if (!cacheable(value)) return value;
         // Deleted first so a refreshed key moves to the back of the eviction order.
         values.delete(key);
         values.set(key, { value, timestamp: now() });
@@ -352,7 +369,7 @@ export const createBackendClient = (
         limit: Number(payload?.limit || limit),
         total: Number(payload?.total ?? posts.length),
       };
-    });
+    }, { cacheable: (result) => !isPastTheEnd(result) });
 
   const listAuthorPostSummaries = (id, { page = 1, limit = 6 } = {}) =>
     cache.load(`author-summaries:${id}:${page}:${limit}`, async () => {
@@ -379,7 +396,7 @@ export const createBackendClient = (
         limit: Number(payload?.limit || limit),
         total: Number(payload?.total ?? posts.length),
       };
-    });
+    }, { cacheable: (result) => !isPastTheEnd(result) });
 
   const listTagPostSummaries = (tag, { page = 1, limit = 9 } = {}) =>
     cache.load(`tag-summaries:${tag}:${page}:${limit}`, async () => {
@@ -402,16 +419,19 @@ export const createBackendClient = (
 
       // The backend ignores a tag it cannot resolve and returns the whole archive.
       // Throwing leaves nothing in the cache for a name a visitor made up.
-      if (!tagResultBelongsToTag(normalizeTagKey(tag), posts)) {
-        throw new BackendError('Tag page not found', { status: 404, transient: false });
-      }
-
-      return {
+      const result = {
         posts,
         page: Number(payload?.page || page),
         limit: Number(payload?.limit || limit),
         total: Number(payload?.total ?? posts.length),
       };
+      // A page past the tag's last page is not a page either, and there are as many
+      // of them as a visitor cares to ask for.
+      if (!tagResultBelongsToTag(normalizeTagKey(tag), posts) || isPastTheEnd(result)) {
+        throw new BackendError('Tag page not found', { status: 404, transient: false });
+      }
+
+      return result;
     });
 
   const listAllPublishedPosts = ({ limit = 100 } = {}) =>

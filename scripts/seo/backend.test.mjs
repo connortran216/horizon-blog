@@ -255,6 +255,51 @@ describe('SEO backend adapter', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it('does not cache an archive page past the end', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 4, limit: 9, total: 20 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(backend.listPublishedPostSummaries({ page: 4, limit: 9 })).resolves.toMatchObject({
+        posts: [],
+        total: 20,
+      });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('still caches an archive page that is in range', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [postSummary()], page: 1, limit: 9, total: 1 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await backend.listPublishedPostSummaries({ page: 1, limit: 9 });
+    await backend.listPublishedPostSummaries({ page: 1, limit: 9 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses, and does not cache, a tag page past the end', async () => {
+    // An empty page of a real tag, and a page number beyond the last page.
+    for (const body of [
+      { data: [], page: 5, limit: 9, total: 12 },
+      { data: [postSummary({ tags: [{ name: 'react' }] })], page: 5, limit: 9, total: 12 },
+    ]) {
+      const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(body));
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await expect(backend.listTagPostSummaries('react', { page: 5, limit: 9 })).rejects.toMatchObject({
+          status: 404,
+          transient: false,
+        });
+      }
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    }
+  });
+
   it('refuses a result with no posts for the tag', async () => {
     const fetchImpl = vi
       .fn()
@@ -437,6 +482,26 @@ describe('SEO backend adapter', () => {
     expect(route('2147483647')).toMatchObject({ form: 'legacy-id', id: '2147483647' });
   });
 
+  it('does not cache a past-the-end author listing page', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [postSummary({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(backend.listAuthorPostSummaries('1', { page: 7, limit: 6 })).resolves.toMatchObject({
+        posts: [],
+        total: 1,
+      });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    await backend.listAuthorPostSummaries('1', { page: 1, limit: 6 });
+    await backend.listAuthorPostSummaries('1', { page: 1, limit: 6 });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
   it('answers 404, not a backend error, for an unknown author code', async () => {
     const fetchImpl = authorFetch({
       profiles: { 1: 'bad-request' },
@@ -581,6 +646,41 @@ describe('createCache', () => {
 
     await small.load('a', loader);
     expect(loader).toHaveBeenCalledTimes(5);
+  });
+
+  it('keeps an entry that is read fresh from being the next one evicted', async () => {
+    const small = cache(3);
+    const loader = vi.fn(async () => 'value');
+
+    for (const key of ['home', 'a', 'b']) await small.load(key, loader);
+    await small.load('home', loader);
+    await small.load('d', loader);
+    expect(loader).toHaveBeenCalledTimes(4);
+
+    await small.load('home', loader);
+    expect(loader).toHaveBeenCalledTimes(4);
+
+    await small.load('a', loader);
+    expect(loader).toHaveBeenCalledTimes(5);
+  });
+
+  it('does not store a value its caller marks as not cacheable, and still shares the in-flight load', async () => {
+    const small = cache(3);
+    let release;
+    const loader = vi.fn(() => new Promise((resolve) => (release = () => resolve('empty'))));
+
+    const first = small.load('k', loader, { cacheable: () => false });
+    const second = small.load('k', loader, { cacheable: () => false });
+    await Promise.resolve();
+    release();
+    await expect(Promise.all([first, second])).resolves.toEqual(['empty', 'empty']);
+    expect(loader).toHaveBeenCalledTimes(1);
+
+    const again = small.load('k', loader, { cacheable: () => false });
+    await Promise.resolve();
+    release();
+    await again;
+    expect(loader).toHaveBeenCalledTimes(2);
   });
 
   it('holds at most 500 entries by default', async () => {
