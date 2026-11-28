@@ -55,10 +55,16 @@ function PostMetadataEntry({ state }: { readonly state: string }) {
   return <PostMetadata metadata={post.metadata} withAuthorAvatar showSeries />
 }
 
-function SignatureStoryEntry() {
+function SignatureStoryEntry({ state }: { readonly state: string }) {
   const gallery = useGallery()
 
-  return <SignatureStory post={gallery.post} label="Latest" />
+  return (
+    <SignatureStory
+      post={gallery.post}
+      label="Latest"
+      coverFit={state === 'complete artwork' ? 'contain' : undefined}
+    />
+  )
 }
 
 function FeaturedStoryEntry() {

@@ -67,3 +67,10 @@ Home speaks the _Dawn_ language (`MASTER.md` > Motion > Dawn):
 - call ordered groups `Series`; never `learning path` or `collection`
 - do not sell the product like a notebook/archive platform
 - avoid generic product-value blocks that repeat the same idea
+
+## Signature and Series on Home
+
+- Signature uses a compact title and fits the complete cover into the existing 16:10 frame.
+- The cover, title, and reading action link to the same article.
+- Series cards retain author metadata, hide update dates, and show a decorative spine.
+- Home Series controls sit above the rail with a position counter. A progress line follows scrolling.
