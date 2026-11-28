@@ -13,7 +13,12 @@
  * this file testable without a DOM - the only kind of test this repository has.
  */
 
-import { toPublicPostPath, toPublicTagPath, type BlogPostSummary } from '../../core'
+import {
+  resolvePublicTagKey,
+  toPublicPostPath,
+  toPublicTagPath,
+  type BlogPostSummary,
+} from '../../core'
 import { extractPreviewText } from '../../core'
 import type { ImageSource, PostCoverImage, PostSummary } from '../../design-system'
 import type { ResolvedMediaSource } from '../media/media.api'
@@ -116,12 +121,16 @@ export function postExcerptFrom(
   return preview.length > 0 ? preview : null
 }
 
-/** Each non-blank tag mapped to its tag page, keyed by the trimmed name the cards print. */
+/**
+ * Each tag that can be a tag page mapped to it, keyed by the trimmed name the cards
+ * print. The path is built from the tag's key; a name with no key gets no link.
+ */
 function tagHrefsFrom(tags: readonly string[]): Record<string, string> {
   const hrefs: Record<string, string> = {}
   for (const tag of tags) {
     const name = tag.trim()
-    if (name) hrefs[name] = toPublicTagPath(name)
+    const key = resolvePublicTagKey(name)
+    if (name && key !== undefined) hrefs[name] = toPublicTagPath(key)
   }
 
   return hrefs

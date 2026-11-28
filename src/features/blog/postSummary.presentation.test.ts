@@ -209,6 +209,15 @@ describe('toPostSummary', () => {
     expect(summary.tagHrefs).toEqual({ react: '/tags/react' })
   })
 
+  it('links a tag by its key and gives a name with no key no link', () => {
+    const summary = toPostSummary(
+      { ...post, tags: ['React', '\u200b', 'a,b', '..', 'x'.repeat(51)] },
+      undefined,
+    )
+
+    expect(summary.tagHrefs).toEqual({ React: '/tags/react' })
+  })
+
   it('drops the author where the surrounding page has already named them', () => {
     expect(toPostSummary(post, undefined, { withAuthor: false }).metadata.author).toBeNull()
   })

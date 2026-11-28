@@ -58,7 +58,7 @@ import {
 } from '../../../design-system'
 import { componentTokens, space, transitionFor } from '../../../theme/tokens'
 import { ErrorBoundary } from '../../../core/components/ErrorBoundary'
-import { toPublicTagPath } from '../../../core/utils/public-tag-path.mjs'
+import { resolvePublicTagKey, toPublicTagPath } from '../../../core/utils/public-tag-path.mjs'
 import { BlogArchivePost } from '../blog.types'
 import { getPostAuthorAvatar, getPostAuthorName } from '../blog.utils'
 import type { ResolveMediaSourceResult } from '../../media/media.api'
@@ -372,13 +372,16 @@ const BlogReaderFrame = ({
                   margin={0}
                   padding={0}
                 >
-                  {tags.map((tag) => (
-                    <Box as="li" key={tag.id}>
-                      <Chip href={tag.name.trim() ? toPublicTagPath(tag.name) : undefined}>
-                        #{tag.name}
-                      </Chip>
-                    </Box>
-                  ))}
+                  {tags.map((tag) => {
+                    const key = resolvePublicTagKey(tag.name)
+                    return (
+                      <Box as="li" key={tag.id}>
+                        <Chip href={key === undefined ? undefined : toPublicTagPath(key)}>
+                          #{tag.name}
+                        </Chip>
+                      </Box>
+                    )
+                  })}
                 </Box>
               ) : null}
 
