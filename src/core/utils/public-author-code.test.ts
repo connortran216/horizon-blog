@@ -227,10 +227,16 @@ const walk = (directory: string): string[] =>
   })
 
 describe('author path construction', () => {
-  it('no source file builds an author path by hand', () => {
+  it('no source file builds an author path by hand, by template or concatenation', () => {
     const offenders = walk('src')
       .filter((file) => /\.(ts|tsx)$/.test(file) && !/\.test\.(ts|tsx)$/.test(file))
-      .filter((file) => readFileSync(file, 'utf8').includes('`/authors/${'))
+      .filter((file) => {
+        const source = readFileSync(file, 'utf8')
+        return (
+          source.includes('`/authors/${') ||
+          /(['"])\/authors\/\1\s*\+/.test(source)
+        )
+      })
 
     expect(offenders).toEqual([])
   })
