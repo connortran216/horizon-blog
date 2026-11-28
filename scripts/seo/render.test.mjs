@@ -54,7 +54,7 @@ describe('SEO semantic rendering', () => {
     expect(html).toContain('Connor Tran');
     expect(html).toContain('May 31, 2026');
     expect(html).toContain('1 min read');
-    expect(html).toContain('<li><a href="/tags/system%20design">system design</a></li>');
+    expect(html).toContain('<li><a href="/tags/system-design">system design</a></li>');
     expect(html).toContain('href="/blog"');
   });
 
