@@ -174,6 +174,59 @@ describe('SEO backend adapter', () => {
     );
   });
 
+  it('loads one tag from summaries filtered by tags', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [postSummary({ tags: [{ name: 'c++' }] })],
+        page: 2,
+        limit: 9,
+        total: 12,
+      }),
+    );
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.listTagPostSummaries('c++', { page: 2, limit: 9 })).resolves.toMatchObject({
+      page: 2,
+      limit: 9,
+      total: 12,
+      posts: [{ id: 76, tags: ['c++'] }],
+    });
+
+    const requested = new URL(fetchImpl.mock.calls[0][0]);
+    expect(requested.pathname).toBe('/posts/summaries');
+    expect(requested.searchParams.get('tags')).toBe('c++');
+    expect(requested.searchParams.get('page')).toBe('2');
+    expect(requested.searchParams.get('limit')).toBe('9');
+    expect(requested.searchParams.get('status')).toBe('published');
+  });
+
+  it('sends a tag that needs encoding as one intact query value', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (const tag of ['khoa-học', 'c#', 'a/b', '100%', 'a&b=c']) {
+      await backend.listTagPostSummaries(tag, { page: 1, limit: 9 });
+      const requested = new URL(fetchImpl.mock.calls.at(-1)[0]);
+      expect(requested.searchParams.get('tags')).toBe(tag);
+      expect([...requested.searchParams.keys()]).toEqual(['tags', 'page', 'limit', 'status']);
+    }
+  });
+
+  it('keeps two tags apart in the cache', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await backend.listTagPostSummaries('react', { page: 1, limit: 9 });
+    await backend.listTagPostSummaries('vue', { page: 1, limit: 9 });
+    await backend.listTagPostSummaries('react', { page: 1, limit: 9 });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('loads public Series summaries and enriched detail', async () => {
     const fetchImpl = vi.fn(async (url) => {
       if (url.includes('/series?')) {

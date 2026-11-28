@@ -13,6 +13,7 @@ import {
   createBlogSchemas,
   createPageMetadata,
   createSiteSchemas,
+  createTagSchemas,
   renderHead,
 } from './metadata.mjs';
 import {
@@ -26,12 +27,17 @@ import {
   renderSeries,
   renderSeriesIndex,
   renderStaticPage,
+  renderTag,
 } from './render.mjs';
 import {
+  AUTHOR_PAGE_SIZE,
+  BLOG_PAGE_SIZE,
+  TAG_SITEMAP_MIN_POSTS,
   authorCanonicalRedirect,
   classifyRoute,
   getRequestOrigin,
   getSafeAssetPath,
+  toPublicTagPath,
 } from './urls.mjs';
 
 const moduleDir = fileURLToPath(new URL('.', import.meta.url));
@@ -262,7 +268,7 @@ export const createSeoServer = ({
       } else if (policy.kind === 'archive') {
         const result = await backend.listPublishedPostSummaries({
           page: policy.page,
-          limit: 9,
+          limit: BLOG_PAGE_SIZE,
         });
         const totalPages = Math.max(1, Math.ceil(result.total / result.limit));
         if (policy.page > totalPages) {
@@ -349,7 +355,7 @@ export const createSeoServer = ({
       } else if (policy.kind === 'author') {
         const author = await backend.resolveAuthor(policy, {
           page: policy.page,
-          limit: 6,
+          limit: AUTHOR_PAGE_SIZE,
         });
         const canonicalAuthorUrl = authorCanonicalRedirect(
           policy.segment,
@@ -381,6 +387,50 @@ export const createSeoServer = ({
             ...createSiteSchemas({ config, origin }),
             ...createAuthorSchemas({ config, origin, author }),
           ],
+        };
+      } else if (policy.kind === 'tag') {
+        const result = await backend.listTagPostSummaries(policy.tag, {
+          page: policy.page,
+          limit: BLOG_PAGE_SIZE,
+        });
+        // The summaries `total` decides, never the tag list's `usage_count`, which
+        // can be a week stale. A tag with no published post is not a page.
+        const totalPages = Math.ceil(result.total / result.limit);
+        if (result.total === 0 || policy.page > totalPages) {
+          throw new BackendError('Tag page not found', { status: 404, transient: false });
+        }
+        const tagPath = toPublicTagPath(policy.tag);
+        const posts = withDescriptions(result.posts);
+        bodyHtml = renderTag({
+          tag: policy.tag,
+          posts,
+          page: policy.page,
+          total: result.total,
+          totalPages,
+        });
+        metadataInput = {
+          title:
+            policy.page > 1
+              ? `#${policy.tag} - Topic - Page ${policy.page}`
+              : `#${policy.tag} - Topic`,
+          description: `${result.total} blog${result.total === 1 ? '' : 's'} tagged ${policy.tag} on Horizon.`,
+          canonicalPath: policy.canonicalPath,
+          // A thin tag stays out of the index; the sitemap lists the same threshold.
+          indexing:
+            policy.indexing === 'index-follow' && result.total < TAG_SITEMAP_MIN_POSTS
+              ? 'noindex-follow'
+              : policy.indexing,
+          type: 'website',
+          previousUrl:
+            policy.page > 1 ? pagePath(tagPath, Math.max(1, policy.page - 1)) : undefined,
+          nextUrl: policy.page < totalPages ? pagePath(tagPath, policy.page + 1) : undefined,
+          jsonLd: createTagSchemas({
+            config,
+            origin,
+            tag: policy.tag,
+            total: result.total,
+            posts,
+          }),
         };
       } else if (policy.kind === 'static') {
         const page = STATIC_METADATA[policy.route];

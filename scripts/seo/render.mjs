@@ -1,6 +1,6 @@
 import { getReadingTime, renderMarkdown } from './content.mjs';
 import { escapeHtml } from './metadata.mjs';
-import { toPublicPostPath, toPublicSeriesPath } from './urls.mjs';
+import { toPublicPostPath, toPublicSeriesPath, toPublicTagPath } from './urls.mjs';
 
 const formatDate = (value) => {
   if (!value) return undefined;
@@ -14,6 +14,11 @@ const formatDate = (value) => {
   }).format(date);
 };
 
+const renderTagList = (tags) =>
+  tags.length
+    ? `<ul>${tags.map((tag) => `<li><a href="${escapeHtml(toPublicTagPath(tag))}">${escapeHtml(tag)}</a></li>`).join('')}</ul>`
+    : '';
+
 const renderPostList = (posts) => {
   if (!posts.length) return '<p>No published articles are available yet.</p>';
 
@@ -26,7 +31,7 @@ ${posts
       <h2><a href="${toPublicPostPath(post.id)}">${escapeHtml(post.title)}</a></h2>
       ${post.description ? `<p>${escapeHtml(post.description)}</p>` : ''}
       <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a>${date ? ` on <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(date)}</time>` : ''}</p>
-      ${post.tags.length ? `<ul>${post.tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul>` : ''}
+      ${renderTagList(post.tags)}
     </article>
   </li>`;
     })
@@ -139,7 +144,7 @@ export const renderArticle = (post) => {
     <h1>${escapeHtml(post.title)}</h1>
     <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a></p>
     <p>${publishedDate ? `Published <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(publishedDate)}</time>. ` : ''}${modifiedDate && modifiedDate !== publishedDate ? `Updated <time datetime="${escapeHtml(post.updatedAt)}">${escapeHtml(modifiedDate)}</time>. ` : ''}${escapeHtml(readingTime)} min read.</p>
-    ${post.tags.length ? `<ul>${post.tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul>` : ''}
+    ${renderTagList(post.tags)}
   </header>
   <div>
 ${renderMarkdown(post.contentMarkdown)}
@@ -163,6 +168,19 @@ export const renderAuthor = (author) => {
 ${renderPagination(author.path, author.page, pageCount)}
 <p><a href="/blog">Browse the complete Horizon archive</a></p>`);
 };
+
+export const renderTag = ({ tag, posts, page, total, totalPages }) =>
+  fallbackMain(`<nav aria-label="Breadcrumb">
+  <a href="/">Home</a> / <a href="/blog">Blog</a> / <span aria-current="page">#${escapeHtml(tag)}</span>
+</nav>
+<header>
+  <p>Topic</p>
+  <h1>#${escapeHtml(tag)}</h1>
+  <p>${escapeHtml(total)} published article${total === 1 ? '' : 's'}. Page ${escapeHtml(page)} of ${escapeHtml(Math.max(totalPages, 1))}.</p>
+</header>
+${renderPostList(posts)}
+${renderPagination(toPublicTagPath(tag), page, totalPages)}
+<p><a href="/blog">Browse the complete Horizon archive</a></p>`);
 
 const STATIC_PAGES = {
   about: {

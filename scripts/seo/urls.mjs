@@ -50,6 +50,12 @@ const PRIVATE_PATHS = new Set([
   '/admin/access',
 ]);
 
+// The gateway's page sizes, one value each. The listing pages (server.mjs) and
+// the sitemap (feeds.mjs) both paginate by these, so a sitemap entry can never
+// point at a page the gateway would not serve.
+export const BLOG_PAGE_SIZE = 9;
+export const AUTHOR_PAGE_SIZE = 6;
+
 const STATIC_PATHS = new Set(['/about', '/contact', '/cv', '/write']);
 const TRACKING_QUERY = /^(utm_.+|fbclid|gclid|ref)$/i;
 const SERIES_PATH = /^\/series\/([\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*)\/?$/u;

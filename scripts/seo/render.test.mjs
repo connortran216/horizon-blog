@@ -8,6 +8,7 @@ import {
   renderHome,
   renderPrivateShell,
   renderStaticPage,
+  renderTag,
 } from './render.mjs';
 import { toPublicPostPath } from './urls.mjs';
 
@@ -53,7 +54,7 @@ describe('SEO semantic rendering', () => {
     expect(html).toContain('Connor Tran');
     expect(html).toContain('May 31, 2026');
     expect(html).toContain('1 min read');
-    expect(html).toContain('<li>system design</li>');
+    expect(html).toContain('<li><a href="/tags/system%20design">system design</a></li>');
     expect(html).toContain('href="/blog"');
   });
 
@@ -159,5 +160,42 @@ describe('SEO semantic rendering', () => {
     expect(result).not.toContain('src="/assets/app.js"');
     expect(result).not.toContain('data-horizon-entry-loader');
     expect(result).not.toContain('data-horizon-fallback-style');
+  });
+
+  it('links article tags to tag pages', () => {
+    const tagged = [{ ...posts[0], tags: ['api', 'c++', 'khoa-học', '<b>'] }];
+    const html = [
+      renderHome({ posts: tagged }),
+      renderArchive({ posts: tagged, page: 1, total: 1, totalPages: 1 }),
+      renderArticle(tagged[0]),
+    ];
+
+    for (const markup of html) {
+      expect(markup).toContain('<li><a href="/tags/api">api</a></li>');
+      expect(markup).toContain('<li><a href="/tags/c%2B%2B">c++</a></li>');
+      expect(markup).toContain('<li><a href="/tags/khoa-h%E1%BB%8Dc">khoa-học</a></li>');
+      expect(markup).toContain('<li><a href="/tags/%3Cb%3E">&lt;b&gt;</a></li>');
+      expect(markup).not.toContain('<b>');
+    }
+  });
+
+  it('renders a tag page with its count, posts, breadcrumb and pagination', () => {
+    const html = renderTag({ tag: 'c++', posts, page: 2, total: 25, totalPages: 3 });
+
+    expect(html).toContain('<main data-seo-fallback="true">');
+    expect(html).toContain('<h1>#c++</h1>');
+    expect(html).toContain('25 published articles. Page 2 of 3.');
+    expect(html).toContain(`href="${articlePath}"`);
+    expect(html).toContain('<a href="/blog">Blog</a>');
+    expect(html).toContain('rel="prev" href="/tags/c%2B%2B"');
+    expect(html).toContain('rel="next" href="/tags/c%2B%2B?page=3"');
+  });
+
+  it('escapes the tag name in a tag page', () => {
+    const html = renderTag({ tag: '<script>', posts, page: 1, total: 1, totalPages: 1 });
+
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('<h1>#&lt;script&gt;</h1>');
+    expect(html).toContain('1 published article.');
   });
 });

@@ -366,6 +366,33 @@ export const createBackendClient = (
       };
     });
 
+  const listTagPostSummaries = (tag, { page = 1, limit = 9 } = {}) =>
+    cache.load(`tag-summaries:${tag}:${page}:${limit}`, async () => {
+      const query = new URLSearchParams({
+        tags: String(tag),
+        page: String(page),
+        limit: String(limit),
+        status: 'published',
+      });
+      const payload = await requestJson(`/posts/summaries?${query}`);
+      const records = Array.isArray(payload?.data) ? payload.data : [];
+      const posts = records.flatMap((record) => {
+        try {
+          return [normalizePostSummary(record, config)];
+        } catch (error) {
+          if (error instanceof BackendError && error.status === 404) return [];
+          throw error;
+        }
+      });
+
+      return {
+        posts,
+        page: Number(payload?.page || page),
+        limit: Number(payload?.limit || limit),
+        total: Number(payload?.total ?? posts.length),
+      };
+    });
+
   const listAllPublishedPosts = ({ limit = 100 } = {}) =>
     cache.load(`posts:all:${limit}`, async () => {
       const first = await listPublishedPosts({ page: 1, limit });
@@ -538,6 +565,7 @@ export const createBackendClient = (
     listPublishedPostSummaries,
     listAllPublishedPosts,
     listAuthorPostSummaries,
+    listTagPostSummaries,
     listPublicSeries,
     listAllPublicSeries,
     getPublicSeries,

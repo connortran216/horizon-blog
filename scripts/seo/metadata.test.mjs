@@ -5,6 +5,7 @@ import {
   createAuthorSchemas,
   createPageMetadata,
   createSiteSchemas,
+  createTagSchemas,
   renderHead,
   serializeJsonLd,
 } from './metadata.mjs';
@@ -199,5 +200,45 @@ describe('SEO metadata', () => {
 
     expect(head).not.toContain('rel="canonical"');
     expect(head).toContain('content="noindex,nofollow,noarchive"');
+  });
+
+  it('builds CollectionPage and BreadcrumbList for a tag', () => {
+    const schemas = createTagSchemas({
+      config,
+      origin,
+      tag: 'c++',
+      total: 12,
+      page: 2,
+      posts: [
+        { id: 76, title: 'Measure APIs', createdAt: '2026-05-31T15:35:12.405931Z' },
+        { id: 77, title: 'Then optimise', createdAt: '2026-06-01T10:00:00Z' },
+      ],
+    });
+
+    expect(schemas.map((schema) => schema['@type'])).toEqual([
+      'WebSite',
+      'Person',
+      'CollectionPage',
+      'BreadcrumbList',
+    ]);
+
+    const collection = schemas[2];
+    expect(collection).toMatchObject({
+      '@id': `${origin}/tags/c%2B%2B#collection`,
+      url: `${origin}/tags/c%2B%2B`,
+      name: '#c++',
+      numberOfItems: 12,
+      isPartOf: { '@id': `${origin}/blog#blog` },
+    });
+    expect(collection.hasPart).toEqual([
+      expect.objectContaining({ headline: 'Measure APIs', url: `${origin}${articlePath}` }),
+      expect.objectContaining({ headline: 'Then optimise' }),
+    ]);
+
+    expect(schemas[3].itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: `${origin}/blog` },
+      { '@type': 'ListItem', position: 3, name: '#c++', item: `${origin}/tags/c%2B%2B` },
+    ]);
   });
 });
