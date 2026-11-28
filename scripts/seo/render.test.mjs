@@ -179,6 +179,17 @@ describe('SEO semantic rendering', () => {
     }
   });
 
+  it('links article tags by their key and leaves a name with no key as plain text', () => {
+    const tagged = [{ ...posts[0], tags: ['React', '\u200b', 'a,b', '..'] }];
+
+    for (const markup of [renderHome({ posts: tagged }), renderArticle(tagged[0])]) {
+      expect(markup).toContain('<li><a href="/tags/react">React</a></li>');
+      expect(markup).toContain('<li>a,b</li>');
+      expect(markup).toContain('<li>..</li>');
+      expect(markup.match(/href="\/tags\//g)).toHaveLength(1);
+    }
+  });
+
   it('renders a tag page with its count, posts, breadcrumb and pagination', () => {
     const html = renderTag({ tag: 'c++', posts, page: 2, total: 25, totalPages: 3 });
 

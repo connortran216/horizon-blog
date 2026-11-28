@@ -1,6 +1,11 @@
 import { getReadingTime, renderMarkdown } from './content.mjs';
 import { escapeHtml } from './metadata.mjs';
-import { toPublicPostPath, toPublicSeriesPath, toPublicTagPath } from './urls.mjs';
+import {
+  resolvePublicTagKey,
+  toPublicPostPath,
+  toPublicSeriesPath,
+  toPublicTagPath,
+} from './urls.mjs';
 
 const formatDate = (value) => {
   if (!value) return undefined;
@@ -14,10 +19,15 @@ const formatDate = (value) => {
   }).format(date);
 };
 
-const renderTagList = (tags) =>
-  tags.length
-    ? `<ul>${tags.map((tag) => `<li><a href="${escapeHtml(toPublicTagPath(tag))}">${escapeHtml(tag)}</a></li>`).join('')}</ul>`
-    : '';
+// A tag links to its page by its key; a name with no key is plain text.
+const renderTagItem = (tag) => {
+  const key = resolvePublicTagKey(tag);
+  return key === undefined
+    ? `<li>${escapeHtml(tag)}</li>`
+    : `<li><a href="${escapeHtml(toPublicTagPath(key))}">${escapeHtml(tag)}</a></li>`;
+};
+
+const renderTagList = (tags) => (tags.length ? `<ul>${tags.map(renderTagItem).join('')}</ul>` : '');
 
 const renderPostList = (posts) => {
   if (!posts.length) return '<p>No published articles are available yet.</p>';
