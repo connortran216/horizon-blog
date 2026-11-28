@@ -31,7 +31,11 @@ const setImageState = (complete: boolean, naturalWidth: number) => {
   })
 }
 
+const proto = HTMLImageElement.prototype as { decode?: () => Promise<void> }
+const STUBBED = ['complete', 'naturalWidth', 'decode'] as const
+
 describe('ResponsiveImage decode handling', () => {
+  const originals = new Map<string, PropertyDescriptor | undefined>()
   let container: HTMLDivElement
   let root: Root
 
@@ -52,6 +56,9 @@ describe('ResponsiveImage decode handling', () => {
 
   beforeEach(() => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    STUBBED.forEach((key) =>
+      originals.set(key, Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, key)),
+    )
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -61,16 +68,23 @@ describe('ResponsiveImage decode handling', () => {
     act(() => root.unmount())
     container.remove()
     vi.restoreAllMocks()
-    // @ts-expect-error - drop the instance-level stubs so the jsdom defaults return
-    delete HTMLImageElement.prototype.complete
-    // @ts-expect-error - same
-    delete HTMLImageElement.prototype.naturalWidth
+    // Put back exactly what was on the prototype before each test: restore the
+    // saved descriptor, and delete only a property that did not exist before.
+    STUBBED.forEach((key) => {
+      const original = originals.get(key)
+
+      if (original) {
+        Object.defineProperty(HTMLImageElement.prototype, key, original)
+      } else {
+        delete (HTMLImageElement.prototype as Record<string, unknown>)[key]
+      }
+    })
+    originals.clear()
   })
 
   it('keeps waiting when decode rejects before a lazy image loads, then shows it', async () => {
     setImageState(false, 0)
-    ;(HTMLImageElement.prototype as { decode?: () => Promise<void> }).decode = () =>
-      Promise.reject(new DOMException('', 'EncodingError'))
+    proto.decode = () => Promise.reject(new DOMException('', 'EncodingError'))
 
     await mount()
 
@@ -91,8 +105,18 @@ describe('ResponsiveImage decode handling', () => {
 
   it('reaches ready for a cached image with no load event', async () => {
     setImageState(true, 1200)
-    ;(HTMLImageElement.prototype as { decode?: () => Promise<void> }).decode = () =>
-      Promise.resolve()
+    proto.decode = () => Promise.resolve()
+
+    await mount()
+
+    expect(container.querySelector('img')).not.toBeNull()
+    expect(hasError()).toBe(false)
+    expect(loadingPlaceholder()).toBeNull()
+  })
+
+  it('reaches ready when decode rejects but the image is already complete with a size', async () => {
+    setImageState(true, 1200)
+    proto.decode = () => Promise.reject(new DOMException('', 'EncodingError'))
 
     await mount()
 
@@ -103,8 +127,7 @@ describe('ResponsiveImage decode handling', () => {
 
   it('still shows the error message and retry after a real load error', async () => {
     setImageState(false, 0)
-    ;(HTMLImageElement.prototype as { decode?: () => Promise<void> }).decode = () =>
-      new Promise<void>(() => {})
+    proto.decode = () => new Promise<void>(() => {})
 
     await mount()
 
