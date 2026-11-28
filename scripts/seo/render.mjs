@@ -174,7 +174,7 @@ export const renderTag = ({ tag, posts, page, total, totalPages }) =>
   <a href="/">Home</a> / <a href="/blog">Blog</a> / <span aria-current="page">#${escapeHtml(tag)}</span>
 </nav>
 <header>
-  <p>Topic</p>
+  <p>Tag</p>
   <h1>#${escapeHtml(tag)}</h1>
   <p>${escapeHtml(total)} published article${total === 1 ? '' : 's'}. Page ${escapeHtml(page)} of ${escapeHtml(Math.max(totalPages, 1))}.</p>
 </header>

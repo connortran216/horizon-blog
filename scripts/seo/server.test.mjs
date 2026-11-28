@@ -325,7 +325,7 @@ describe('SEO HTTP gateway', () => {
     expect(html).toContain(`rel="prev" href="${baseUrl}/tags/c%2B%2B"`);
     expect(html).toContain(`rel="next" href="${baseUrl}/tags/c%2B%2B?page=3"`);
     expect(html).toContain('content="index,follow,max-image-preview:large"');
-    expect(html).toContain('<title data-horizon-seo="true">#c++ - Topic - Page 2 | Horizon</title>');
+    expect(html).toContain('<title data-horizon-seo="true">#c++ - Tag - Page 2 | Horizon</title>');
     expect(html).toContain('25 blogs tagged c++ on Horizon.');
     expect(html).toContain('"@type":"CollectionPage"');
     expect(html).toContain('"@type":"BreadcrumbList"');
@@ -433,7 +433,7 @@ describe('SEO HTTP gateway', () => {
     const html = await response.text();
 
     expect(backend.listTagPostSummaries).toHaveBeenCalledWith('react', { page: 1, limit: 9 });
-    expect(html).toContain('<title data-horizon-seo="true">#react - Topic | Horizon</title>');
+    expect(html).toContain('<title data-horizon-seo="true">#react - Tag | Horizon</title>');
     expect(html).toContain('<h1>#react</h1>');
     expect(html).toContain('"name":"#react"');
   });

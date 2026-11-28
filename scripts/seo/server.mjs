@@ -417,8 +417,8 @@ export const createSeoServer = ({
         metadataInput = {
           title:
             policy.page > 1
-              ? `#${policy.tag} - Topic - Page ${policy.page}`
-              : `#${policy.tag} - Topic`,
+              ? `#${policy.tag} - Tag - Page ${policy.page}`
+              : `#${policy.tag} - Tag`,
           description: `${result.total} blog${result.total === 1 ? '' : 's'} tagged ${policy.tag} on Horizon.`,
           canonicalPath: policy.canonicalPath,
           // A thin tag stays out of the index; the sitemap lists the same threshold.

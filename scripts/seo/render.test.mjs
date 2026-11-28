@@ -184,6 +184,8 @@ describe('SEO semantic rendering', () => {
 
     expect(html).toContain('<main data-seo-fallback="true">');
     expect(html).toContain('<h1>#c++</h1>');
+    expect(html).toContain('<p>Tag</p>');
+    expect(html).not.toMatch(/topic/i);
     expect(html).toContain('25 published articles. Page 2 of 3.');
     expect(html).toContain(`href="${articlePath}"`);
     expect(html).toContain('<a href="/blog">Blog</a>');
