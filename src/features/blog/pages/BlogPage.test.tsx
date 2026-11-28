@@ -49,9 +49,8 @@ describe('BlogPage topic chips', () => {
     )
 
   it('topic chips still toggle the filter in place and are buttons', () => {
-    const doc = new JSDOM(
-      renderToolbar(['python']).replace(/<style[^>]*>[\s\S]*?<\/style>/g, ''),
-    ).window.document
+    const doc = new JSDOM(renderToolbar(['python']).replace(/<style[^>]*>[\s\S]*?<\/style>/g, ''))
+      .window.document
     const chip = (name: string) =>
       Array.from(doc.querySelectorAll('button')).find((el) => el.textContent?.includes(name))
 

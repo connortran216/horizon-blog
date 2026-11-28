@@ -7,7 +7,17 @@ import {
   toPublicTagPath,
 } from './public-tag-path.mjs'
 
-const NASTY_TAGS = ['khoa-học-máy-tính', 'c++', 'c#', 'a/b', '100%', 'a b', '%41', 'hello?x=1&y=2', 'tiếng-việt']
+const NASTY_TAGS = [
+  'khoa-học-máy-tính',
+  'c++',
+  'c#',
+  'a/b',
+  '100%',
+  'a b',
+  '%41',
+  'hello?x=1&y=2',
+  'tiếng-việt',
+]
 
 describe('toPublicTagPath', () => {
   it('encodes spaces, slashes and non-ASCII', () => {

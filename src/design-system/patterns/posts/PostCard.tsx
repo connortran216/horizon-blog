@@ -152,8 +152,8 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
           <Box display="flex" flexWrap="wrap" gap={space[2]} position="relative" zIndex={1}>
             {tags.visible.map((tag) => (
               <Chip key={tag} href={post.tagHrefs?.[tag]}>
-                  {tag}
-                </Chip>
+                {tag}
+              </Chip>
             ))}
             {tags.overflowLabel ? (
               <Chip aria-label={tags.overflowSrLabel ?? undefined}>{tags.overflowLabel}</Chip>

@@ -17,7 +17,12 @@ describe('getPublishedTagPosts', () => {
 
     expect(get).toHaveBeenCalledTimes(1)
     expect(get.mock.calls[0][0]).toBe('/posts/summaries')
-    expect(get.mock.calls[0][1]).toMatchObject({ tags: 'c++', page: 2, limit: 10, status: 'published' })
+    expect(get.mock.calls[0][1]).toMatchObject({
+      tags: 'c++',
+      page: 2,
+      limit: 10,
+      status: 'published',
+    })
     expect(page).toMatchObject({ page: 2, limit: 10, total: 25 })
   })
 

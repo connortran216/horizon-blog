@@ -374,7 +374,9 @@ const BlogReaderFrame = ({
                 >
                   {tags.map((tag) => (
                     <Box as="li" key={tag.id}>
-                      <Chip href={tag.name.trim() ? toPublicTagPath(tag.name) : undefined}>#{tag.name}</Chip>
+                      <Chip href={tag.name.trim() ? toPublicTagPath(tag.name) : undefined}>
+                        #{tag.name}
+                      </Chip>
                     </Box>
                   ))}
                 </Box>
