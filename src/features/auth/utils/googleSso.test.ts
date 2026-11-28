@@ -15,6 +15,20 @@ describe('Google SSO redirect handling', () => {
     },
   )
 
+  it.each(['/.//evil.com', '/..//evil.com', '/%2e//evil.com', '/./\\evil.com'])(
+    'rejects a destination that normalises to another origin: %s',
+    (destination) => {
+      expect(normalizeRedirectTo(destination)).toBe('/')
+    },
+  )
+
+  it.each(['/a/b/c', '/profile/example?tab=1#top', '/blog/a//b'])(
+    'keeps the legitimate nested path %s',
+    (destination) => {
+      expect(normalizeRedirectTo(destination)).toBe(destination)
+    },
+  )
+
   it('keeps a safe relative destination and never exposes a token field', () => {
     const result = parseOAuthCallbackFragment(
       '#redirect_to=%2Fprofile%2Fexample&token=must-not-be-consumed',

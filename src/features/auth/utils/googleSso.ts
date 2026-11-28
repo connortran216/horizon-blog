@@ -8,9 +8,12 @@ export const normalizeRedirectTo = (value?: string | null) => {
 
   try {
     const parsed = new URL(candidate, 'https://horizon.invalid')
-    return parsed.origin === 'https://horizon.invalid'
-      ? `${parsed.pathname}${parsed.search}${parsed.hash}`
-      : '/'
+    if (parsed.origin !== 'https://horizon.invalid') {
+      return '/'
+    }
+    const path = `${parsed.pathname}${parsed.search}${parsed.hash}`
+    // Dot segments can collapse to a protocol-relative path (`/.//evil.com`).
+    return path.startsWith('//') || path.startsWith('/\\') ? '/' : path
   } catch {
     return '/'
   }
