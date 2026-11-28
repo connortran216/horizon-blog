@@ -47,7 +47,13 @@ import '../../features/editor/editor.window'
 import UserMenu from './UserMenu'
 import { SITE_LINKS } from './nav-links'
 import { can } from '../../core/authorization/authorization'
-import { headerSurface, isAtTop, opensOnField, shouldCloseOnKey } from './navbar.logic'
+import {
+  headerSurface,
+  isAtTop,
+  opensOnField,
+  shouldCloseOnKey,
+  writeEntryPath,
+} from './navbar.logic'
 
 const Navbar = () => {
   const { isOpen, onToggle, onClose } = useDisclosure()
@@ -97,6 +103,7 @@ const Navbar = () => {
   }>({ title: '', content_markdown: '' })
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const canWrite = can(user?.authorization, 'content:manage:own')
+  const writeTo = writeEntryPath({ signedIn: Boolean(user), canWrite })
 
   useEffect(() => {
     const checkEditorState = () => {
@@ -315,8 +322,18 @@ const Navbar = () => {
             <Flex alignItems="center" gap={space[3]}>
               <ThemeToggle />
 
-              {user && canWrite && !isEditorPage ? (
-                <NavItem to="/blog-editor">Write</NavItem>
+              {/*
+                Everyone is offered "Write". Writers keep it in the bar at every
+                width; for anyone else it hides below `sm` (it is in the mobile
+                menu) so "Sign in" keeps its room at 320px (B-1 above).
+              */}
+              {!isEditorPage ? (
+                <NavItem
+                  to={writeTo}
+                  display={user && canWrite ? undefined : { base: 'none', sm: 'inline-flex' }}
+                >
+                  Write
+                </NavItem>
               ) : null}
 
               {user && canWrite && isEditorPage ? (
@@ -358,6 +375,9 @@ const Navbar = () => {
                   {link.name}
                 </NavItem>
               ))}
+              <NavItem to={writeTo} onClick={onClose} justifyContent="start">
+                Write
+              </NavItem>
             </Stack>
           </Box>
         ) : null}

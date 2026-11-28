@@ -30,12 +30,19 @@ import type { User } from '../../core'
 import Footer from './Footer'
 import Navbar from './Navbar'
 import { SITE_LINKS, SOCIAL_LINKS } from './nav-links'
-import { shouldCloseOnKey } from './navbar.logic'
+import { shouldCloseOnKey, writeEntryPath } from './navbar.logic'
 
 const render = (node: React.ReactNode) =>
   renderToStaticMarkup(
     <ChakraProvider theme={theme}>
       <MemoryRouter>{node}</MemoryRouter>
+    </ChakraProvider>,
+  )
+
+const renderWithRoute = (node: React.ReactNode, path: string) =>
+  renderToStaticMarkup(
+    <ChakraProvider theme={theme}>
+      <MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>
     </ChakraProvider>,
   )
 
@@ -201,6 +208,30 @@ describe('the site header (Navbar)', () => {
     expect(rules).toContain('min-height:44px')
   })
 
+  it('offers Write to a signed-out reader, leading to /write', () => {
+    const html = render(<Navbar />)
+
+    expect(html).toContain('href="/write">Write')
+    expect(html).toContain('href="/login">Sign in')
+  })
+
+  it('keeps Publish on the editor page for writers', () => {
+    authState.user = {
+      id: 1,
+      username: 'writer',
+      authorization: { role: 'member', permissions: ['content:manage:own'] },
+    } as unknown as User
+
+    try {
+      const html = renderWithRoute(<Navbar />, '/blog-editor')
+
+      expect(html).toContain('Publish')
+      expect(html).not.toContain('>Write<')
+    } finally {
+      authState.user = null
+    }
+  })
+
   it('drops Sign in and exposes the account menu once a user is signed in', () => {
     authState.user = {
       id: 1,
@@ -244,7 +275,11 @@ describe('the site header (Navbar)', () => {
     try {
       const html = render(<Navbar />)
 
-      expect(html.includes('href="/blog-editor">Write')).toBe(expected.write)
+      // Everyone is offered Write; only a granted writer goes straight to the editor.
+      expect(html).toContain(expected.write ? 'href="/blog-editor">Write' : 'href="/write">Write')
+      expect(
+        html.includes(expected.write ? 'href="/write">Write' : 'href="/blog-editor">Write'),
+      ).toBe(false)
       expect(html.includes('href="/analytics"')).toBe(expected.analytics)
       expect(html.includes('Access management')).toBe(expected.access)
       // The one account control that is nobody's privilege.
@@ -273,5 +308,14 @@ describe('mobile menu Escape handling (navbar.logic)', () => {
     expect(shouldCloseOnKey('Enter', true)).toBe(false)
     expect(shouldCloseOnKey('Tab', true)).toBe(false)
     expect(shouldCloseOnKey('a', false)).toBe(false)
+  })
+})
+
+describe('writeEntryPath', () => {
+  it('sends writers to the editor and everyone else to /write', () => {
+    expect(writeEntryPath({ signedIn: true, canWrite: true })).toBe('/blog-editor')
+    expect(writeEntryPath({ signedIn: true, canWrite: false })).toBe('/write')
+    expect(writeEntryPath({ signedIn: false, canWrite: false })).toBe('/write')
+    expect(writeEntryPath({ signedIn: false, canWrite: true })).toBe('/write')
   })
 })
