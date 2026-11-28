@@ -232,10 +232,7 @@ describe('author path construction', () => {
       .filter((file) => /\.(ts|tsx)$/.test(file) && !/\.test\.(ts|tsx)$/.test(file))
       .filter((file) => {
         const source = readFileSync(file, 'utf8')
-        return (
-          source.includes('`/authors/${') ||
-          /(['"])\/authors\/\1\s*\+/.test(source)
-        )
+        return source.includes('`/authors/${') || /(['"])\/authors\/\1\s*\+/.test(source)
       })
 
     expect(offenders).toEqual([])
