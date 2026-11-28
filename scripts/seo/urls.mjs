@@ -228,6 +228,28 @@ export const classifyRoute = (url) => {
     };
   }
 
+  // The tag segment is read from the path as sent, not from the decoded `pathname`
+  // above: a tag may contain an encoded slash (`a%2Fb`), which decoding first would
+  // turn into a second path segment. A malformed percent sequence never gets here,
+  // because the decode above already refused it.
+  const tag = decodePublicTagSegment(url.pathname.match(/^\/tags\/([^/]+)\/?$/)?.[1]);
+  if (tag !== undefined) {
+    const { page, valid } = parsePage(url.searchParams);
+    if (!valid) {
+      return { kind: 'not-found', indexing: 'noindex-nofollow', canonicalPath: undefined };
+    }
+
+    const duplicate = noindexForQuery(url.searchParams, new Set(['page']));
+    const tagPath = toPublicTagPath(tag);
+    return {
+      kind: 'tag',
+      tag,
+      page,
+      indexing: duplicate ? 'noindex-follow' : 'index-follow',
+      canonicalPath: duplicate ? tagPath : canonicalPagePath(tagPath, page),
+    };
+  }
+
   if (STATIC_PATHS.has(pathname)) {
     return {
       kind: 'static',

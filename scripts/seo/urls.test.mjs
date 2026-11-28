@@ -8,6 +8,7 @@ import {
   slugify,
   toCanonicalUrl,
   toPublicPostPath,
+  toPublicTagPath,
 } from './urls.mjs';
 
 const articlePath = toPublicPostPath(76);
@@ -169,6 +170,83 @@ describe('SEO URL policy', () => {
     expect(classifyRoute(new URL('https://example.com/authors/connor-tran?page=0'))).toMatchObject({
       kind: 'not-found',
     });
+  });
+
+  it('classifies a tag page and its pages', () => {
+    expect(classifyRoute(new URL('https://example.com/tags/react'))).toEqual({
+      kind: 'tag',
+      tag: 'react',
+      page: 1,
+      indexing: 'index-follow',
+      canonicalPath: '/tags/react',
+    });
+    expect(classifyRoute(new URL('https://example.com/tags/react/?page=2'))).toMatchObject({
+      kind: 'tag',
+      tag: 'react',
+      page: 2,
+      indexing: 'index-follow',
+      canonicalPath: '/tags/react?page=2',
+    });
+  });
+
+  it('classifies a tag that needs encoding by its decoded name', () => {
+    for (const tag of ['khoa-học-máy-tính', 'c++', 'c#', 'a/b', '100%', '%41', 'a b', 'q?x=1']) {
+      expect(classifyRoute(new URL(`https://example.com${toPublicTagPath(tag)}?page=3`))).toMatchObject({
+        kind: 'tag',
+        tag,
+        page: 3,
+        canonicalPath: `${toPublicTagPath(tag)}?page=3`,
+      });
+    }
+  });
+
+  it('canonicalises a differently encoded spelling of the same tag', () => {
+    expect(classifyRoute(new URL('https://example.com/tags/%72eact'))).toMatchObject({
+      tag: 'react',
+      canonicalPath: '/tags/react',
+    });
+    expect(classifyRoute(new URL('https://example.com/tags/c%2b%2b'))).toMatchObject({
+      tag: 'c++',
+      canonicalPath: '/tags/c%2B%2B',
+    });
+  });
+
+  it('noindexes tag pages with extra query', () => {
+    expect(classifyRoute(new URL('https://example.com/tags/react?utm_source=x'))).toMatchObject({
+      kind: 'tag',
+      indexing: 'noindex-follow',
+      canonicalPath: '/tags/react',
+    });
+    expect(classifyRoute(new URL('https://example.com/tags/react?page=2&q=x'))).toMatchObject({
+      kind: 'tag',
+      indexing: 'noindex-follow',
+      canonicalPath: '/tags/react',
+    });
+  });
+
+  it('rejects an invalid tag page number', () => {
+    for (const search of ['?page=0', '?page=abc', '?page=1&page=2', '?page=-1']) {
+      expect(classifyRoute(new URL(`https://example.com/tags/react${search}`))).toMatchObject({
+        kind: 'not-found',
+      });
+    }
+  });
+
+  it('treats a malformed percent sequence in a tag URL as not found, not a crash', () => {
+    for (const pathname of ['/tags/100%', '/tags/%E0%A4%A', '/tags/%ZZ', '/tags/a%2']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`))).toMatchObject({
+        kind: 'not-found',
+        indexing: 'noindex-nofollow',
+      });
+    }
+  });
+
+  it('does not classify empty, nested or NUL tag paths as tag pages', () => {
+    for (const pathname of ['/tags', '/tags/', '/tags/a/b', '/tags/%20', '/tags/a%00b']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`))).toMatchObject({
+        kind: 'not-found',
+      });
+    }
   });
 
   it('marks private routes noindex and unknown or invalid routes missing', () => {
