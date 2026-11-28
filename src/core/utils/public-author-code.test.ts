@@ -98,6 +98,14 @@ describe('slugifyAuthorName', () => {
     expect(legacyAuthorSlug('Cảnh Trần Tuấn')).toBe('cnh-trn-tun')
   })
 
+  it('keeps the Vietnamese d with stroke, which NFD does not decompose', () => {
+    expect(slugifyAuthorName('Đức')).toBe('duc')
+    expect(slugifyAuthorName('Nguyễn Văn Đạt')).toBe('nguyen-van-dat')
+    expect(slugifyAuthorName('Trần Tuấn Cảnh')).toBe('tran-tuan-canh')
+    expect(slugifyAuthorName('Connor Tran')).toBe('connor-tran')
+    expect(slugifyAuthorName('José Müller')).toBe('jose-muller')
+  })
+
   it('is empty for a name with no usable characters', () => {
     expect(slugifyAuthorName('???')).toBe('')
   })

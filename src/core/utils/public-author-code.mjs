@@ -52,6 +52,9 @@ export const decodePublicAuthorCode = (code) => authorCodec.decode(code);
  */
 export const slugifyAuthorName = (name) =>
   String(name || '')
+    // NFD does not decompose the Vietnamese d with stroke, so map it first.
+    .replace(/Đ/g, 'D')
+    .replace(/đ/g, 'd')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
