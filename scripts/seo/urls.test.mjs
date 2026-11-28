@@ -55,13 +55,6 @@ describe('SEO URL policy', () => {
       indexing: 'noindex-nofollow',
       canonicalPath: articlePath,
     });
-    expect(classifyRoute(new URL('https://example.com/authors/connor-tran?page=2'))).toMatchObject({
-      kind: 'author',
-      slug: 'connor-tran',
-      page: 2,
-      indexing: 'index-follow',
-      canonicalPath: '/authors/connor-tran?page=2',
-    });
     expect(classifyRoute(new URL('https://example.com/sitemap.xml'))).toMatchObject({
       kind: 'sitemap',
       indexing: 'noindex-nofollow',
@@ -114,6 +107,67 @@ describe('SEO URL policy', () => {
       kind: 'static',
       indexing: 'noindex-follow',
       canonicalPath: '/write',
+    });
+  });
+
+  it('classifies a coded author route', () => {
+    expect(
+      classifyRoute(new URL('https://example.com/authors/connor-tran-aa1K2Lroie?page=2')),
+    ).toMatchObject({
+      kind: 'author',
+      form: 'code',
+      id: '1',
+      nameSlug: 'connor-tran',
+      segment: 'connor-tran-aa1K2Lroie',
+      search: '?page=2',
+      page: 2,
+      indexing: 'index-follow',
+      canonicalPath: undefined,
+    });
+    expect(
+      classifyRoute(new URL('https://example.com/authors/connor-tran-aa1K2Lroie?utm_source=x')),
+    ).toMatchObject({ kind: 'author', indexing: 'noindex-follow' });
+  });
+
+  it('classifies legacy slug and numeric author routes', () => {
+    expect(classifyRoute(new URL('https://example.com/authors/connor-tran'))).toMatchObject({
+      kind: 'author',
+      form: 'legacy-slug',
+      slug: 'connor-tran',
+      segment: 'connor-tran',
+    });
+    expect(classifyRoute(new URL('https://example.com/authors/12/'))).toMatchObject({
+      kind: 'author',
+      form: 'legacy-id',
+      id: '12',
+      segment: '12',
+    });
+  });
+
+  it('classifies an out-of-range numeric author id as not found and a decoding legacy slug as a slug', () => {
+    expect(classifyRoute(new URL('https://example.com/authors/3000000000'))).toMatchObject({
+      kind: 'not-found',
+    });
+    expect(classifyRoute(new URL('https://example.com/authors/peter-abrahamsen'))).toMatchObject({
+      kind: 'author',
+      form: 'legacy-slug',
+      slug: 'peter-abrahamsen',
+    });
+  });
+
+  it('rejects malformed author segments', () => {
+    for (const pathname of [
+      '/authors/Bad Slug',
+      '/authors/Connor-Tran',
+      '/authors/connor--tran',
+      '/authors/a/b',
+    ]) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`))).toMatchObject({
+        kind: 'not-found',
+      });
+    }
+    expect(classifyRoute(new URL('https://example.com/authors/connor-tran?page=0'))).toMatchObject({
+      kind: 'not-found',
     });
   });
 

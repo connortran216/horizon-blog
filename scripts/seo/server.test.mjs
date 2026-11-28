@@ -18,7 +18,7 @@ const post = {
   createdAt: '2026-05-31T15:35:12.405931Z',
   updatedAt: '2026-05-31T15:57:35.464126Z',
   status: 'published',
-  author: { id: 1, name: 'Connor Tran', slug: 'connor-tran' },
+  author: { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
   tags: ['api'],
 };
 
@@ -103,10 +103,11 @@ const createBackend = () => ({
   }),
   listAllPublicSeries: vi.fn().mockResolvedValue([series]),
   getPublicSeries: vi.fn().mockResolvedValue(series),
-  getAuthorBySlug: vi.fn().mockResolvedValue({
-    id: 1,
+  resolveAuthor: vi.fn().mockResolvedValue({
+    id: '1',
     name: 'Connor Tran',
     slug: 'connor-tran',
+    path: '/authors/connor-tran-aa1K2Lroie',
     bio: 'Backend engineer and writer.',
     posts: [post],
     page: 1,
@@ -212,8 +213,92 @@ describe('SEO HTTP gateway', () => {
     expect(articleHtml).not.toContain('X-Amz-');
     expect(articleHtml).toContain('"@type":"BlogPosting"');
 
-    const author = await fetch(`${baseUrl}/authors/connor-tran`, { headers: crawlerHeaders });
+    const author = await fetch(`${baseUrl}/authors/connor-tran-aa1K2Lroie`, {
+      headers: crawlerHeaders,
+    });
     expect(await author.text()).toContain('Backend engineer and writer.');
+  });
+
+  it('serves the coded author page with its canonical link', async () => {
+    const response = await fetch(`${baseUrl}/authors/connor-tran-aa1K2Lroie?page=2`, {
+      headers: crawlerHeaders,
+    });
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain(
+      `rel="canonical" href="${baseUrl}/authors/connor-tran-aa1K2Lroie?page=2"`,
+    );
+    expect(html).toContain('"@type":"ProfilePage"');
+    expect(html).toContain(`"url":"${baseUrl}/authors/connor-tran-aa1K2Lroie"`);
+    expect(backend.resolveAuthor).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'author', form: 'code', id: '1' }),
+      { page: 2, limit: 6 },
+    );
+  });
+
+  it('author page shows the API excerpt', async () => {
+    backend.resolveAuthor.mockResolvedValueOnce({
+      id: '1',
+      name: 'Connor Tran',
+      slug: 'connor-tran',
+      path: '/authors/connor-tran-aa1K2Lroie',
+      posts: [{ ...post, description: 'An excerpt written by the API.' }],
+      page: 1,
+      limit: 6,
+      total: 1,
+    });
+
+    const response = await fetch(`${baseUrl}/authors/connor-tran-aa1K2Lroie`, {
+      headers: crawlerHeaders,
+    });
+
+    expect(await response.text()).toContain('An excerpt written by the API.');
+  });
+
+  it('301s a wrong name part and keeps the query string', async () => {
+    const response = await fetch(`${baseUrl}/authors/old-name-aa1K2Lroie?page=2&utm_source=x`, {
+      redirect: 'manual',
+      headers: crawlerHeaders,
+    });
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get('location')).toBe(
+      '/authors/connor-tran-aa1K2Lroie?page=2&utm_source=x',
+    );
+  });
+
+  it('301s legacy slug and numeric author URLs', async () => {
+    for (const legacy of ['connor-tran', '1']) {
+      const response = await fetch(`${baseUrl}/authors/${legacy}`, {
+        redirect: 'manual',
+        headers: crawlerHeaders,
+      });
+
+      expect(response.status).toBe(301);
+      expect(response.headers.get('location')).toBe('/authors/connor-tran-aa1K2Lroie');
+    }
+  });
+
+  it('does not redirect the canonical author URL again', async () => {
+    const response = await fetch(`${baseUrl}/authors/connor-tran-aa1K2Lroie`, {
+      redirect: 'manual',
+      headers: crawlerHeaders,
+    });
+
+    expect(response.status).toBe(200);
+  });
+
+  it('404s an unknown author code', async () => {
+    backend.resolveAuthor.mockRejectedValueOnce(
+      new BackendError('Author not found', { status: 404, transient: false }),
+    );
+
+    const response = await fetch(`${baseUrl}/authors/nobody-aa1K2Lroie`, {
+      headers: crawlerHeaders,
+    });
+
+    expect(response.status).toBe(404);
   });
 
   it('serves /write with its own title, description and canonical', async () => {

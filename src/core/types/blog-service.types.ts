@@ -10,7 +10,6 @@ import {
   BlogPostSummary,
   BlogSearchOptions,
   PublicAuthor,
-  PublicAuthorPostsPage,
   PublicPostTag,
   PublicPostRecord,
   PublicPostSummaryRecord,
@@ -55,13 +54,6 @@ export interface ApiPublicAuthorProfileResponse {
   data: PublicAuthor
 }
 
-export interface ApiPublicAuthorPostsResponse {
-  data: ApiBlogPost[]
-  page: number
-  limit: number
-  total: number
-}
-
 /**
  * Blog service interface - defines business logic operations for blogs
  * Follows Interface Segregation Principle by focusing on blog-specific operations
@@ -85,7 +77,7 @@ export interface IBlogService {
     authorId: string,
     page?: number,
     limit?: number,
-  ): Promise<PublicAuthorPostsPage>
+  ): Promise<BlogPostSummariesPage>
   searchPosts(query: string): Promise<BlogPostSummary[]>
   getCurrentUserPostsPage(
     status: 'draft' | 'published',

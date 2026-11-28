@@ -1,46 +1,30 @@
 /**
- * The one definition of what `/authors/<slug>` means.
+ * Legacy author-slug resolution.
  *
- * An author archive URL is built from the author's display name and nothing
- * else - there is no author slug in the database and no endpoint that takes one.
- * `GET /users/{id}` and `GET /users/{id}/public-profile` accept an integer id
- * and answer `400 Invalid user ID` to anything else.
+ * The canonical author URL is `/authors/{name-slug}-{code}` and the code alone
+ * identifies the author (`public-author-code.mjs`). The older forms,
+ * `/authors/{name-slug}` and `/authors/{id}`, keep working and redirect to the
+ * canonical URL.
  *
- * The production server already resolves the gap the same way: the SEO gateway's
- * `getAuthorBySlug` (`scripts/seo/backend.mjs`) reads the published post list and
- * takes the id off the first post whose author name slugifies to the requested
- * slug. That is what a crawler gets today at `/authors/connor-tran`, so it is
- * what the application has to agree with. This module is that rule, written once,
- * so the link builder and the resolver cannot disagree about it.
+ * An old name slug has no endpoint behind it - there is no author slug in the
+ * database and `GET /users/{id}` takes an integer id only - so it is resolved by
+ * scanning the published post list and taking the id off the first post whose
+ * author name slugifies to it. The SEO gateway resolves old links the same way.
+ * Two authors whose names slugify alike are indistinguishable here, which is
+ * exactly why new links carry the code.
  *
- * The honest fix is still a backend one - an endpoint that resolves an author by
- * slug or username - because a scan cannot find an author who has not published,
- * and because two authors whose names slugify alike are indistinguishable here.
- * Until that exists, the alternative is not a better resolution but a route that
- * carries the id, which would invalidate every canonical URL, sitemap entry and
- * feed link the gateway has already published.
+ * Old links for accented names were built without stripping diacritics, so both
+ * the current slug and the old spelling are accepted.
  */
 
-export const slugifyAuthorName = (name: string): string =>
-  name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, '')
-    .replace(/[\s_-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+import { legacyAuthorSlug, slugifyAuthorName } from './public-author-code.mjs'
+
+export { slugifyAuthorName }
 
 export interface AuthorSlugCandidate {
   readonly id?: number
   readonly name?: string
 }
-
-/**
- * An author id written directly into the route - `/authors/12`. The link builder
- * falls back to this when an author has no usable name, and it is the shape the
- * archive has always accepted, so it stays recognised.
- */
-export const authorIdFromRouteParam = (routeValue: string | undefined): string =>
-  typeof routeValue === 'string' && /^\d+$/.test(routeValue) ? routeValue : ''
 
 /**
  * The id of the first candidate whose name slugifies to `slug`, or `''`.
@@ -63,7 +47,7 @@ export const matchAuthorIdBySlug = (
       Number.isInteger(candidate.id) &&
       candidate.id > 0 &&
       Boolean(candidate.name) &&
-      slugifyAuthorName(candidate.name as string) === slug,
+      (slugifyAuthorName(candidate.name) === slug || legacyAuthorSlug(candidate.name) === slug),
   )
 
   return match ? String(match.id) : ''

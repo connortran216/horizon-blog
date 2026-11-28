@@ -85,9 +85,9 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
 
   const postsByAuthor = new Map();
   for (const post of published) {
-    const authorPosts = postsByAuthor.get(post.author.slug) || [];
-    authorPosts.push(post);
-    postsByAuthor.set(post.author.slug, authorPosts);
+    const group = postsByAuthor.get(String(post.author.id)) || { path: post.author.path, posts: [] };
+    group.posts.push(post);
+    postsByAuthor.set(String(post.author.id), group);
     urls.push({
       location: toCanonicalUrl(origin, toPublicPostPath(post.id)),
       lastModified: toIsoDate(post.updatedAt || post.createdAt),
@@ -97,13 +97,13 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
     });
   }
 
-  for (const [slug, authorPosts] of [...postsByAuthor.entries()].sort(([left], [right]) =>
-    left.localeCompare(right),
+  for (const { path, posts: authorPosts } of [...postsByAuthor.values()].sort((left, right) =>
+    left.path.localeCompare(right.path),
   )) {
     addPaginatedUrls({
       urls,
       origin,
-      basePath: `/authors/${slug}`,
+      basePath: path,
       posts: authorPosts,
       pageSize: AUTHOR_PAGE_SIZE,
     });

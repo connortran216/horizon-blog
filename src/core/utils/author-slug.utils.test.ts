@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { authorIdFromRouteParam, matchAuthorIdBySlug, slugifyAuthorName } from './author-slug.utils'
+import { matchAuthorIdBySlug, slugifyAuthorName } from './author-slug.utils'
+import { toPublicAuthorPath } from './public-author-code.mjs'
 import { getAuthorArchivePath } from '../../features/blog/blog.utils'
 
 describe('slugifyAuthorName', () => {
@@ -7,28 +8,21 @@ describe('slugifyAuthorName', () => {
     expect(slugifyAuthorName('Connor Tran')).toBe('connor-tran')
   })
 
+  it('strips diacritics like the gateway', () => {
+    expect(slugifyAuthorName('Cảnh Trần Tuấn')).toBe('canh-tran-tuan')
+  })
+
   it('is the same function the archive path is built from', () => {
-    // If these two ever disagree, every author link in the app points at a slug
-    // the resolver cannot resolve - which is the class of bug uix.6 was.
+    // If these two ever disagree, every author link in the app points at a name
+    // part the gateway would redirect away from.
     const name = 'Cảnh  Trần_Tuấn (Editor)'
 
-    expect(getAuthorArchivePath(7, name)).toBe(`/authors/${slugifyAuthorName(name)}`)
+    expect(getAuthorArchivePath(7, name)).toBe(toPublicAuthorPath(7, name))
+    expect(getAuthorArchivePath(7, name)).toContain(`/authors/${slugifyAuthorName(name)}-`)
   })
 
-  it('falls back to the bare id when a name slugifies to nothing', () => {
-    expect(getAuthorArchivePath(7, '???')).toBe('/authors/7')
-  })
-})
-
-describe('authorIdFromRouteParam', () => {
-  it('accepts a route that is already an id', () => {
-    expect(authorIdFromRouteParam('12')).toBe('12')
-  })
-
-  it('rejects anything that is not one, including a slug that starts with digits', () => {
-    expect(authorIdFromRouteParam('connor-tran')).toBe('')
-    expect(authorIdFromRouteParam('12-connor')).toBe('')
-    expect(authorIdFromRouteParam(undefined)).toBe('')
+  it('falls back to the fixed word when a name slugifies to nothing', () => {
+    expect(getAuthorArchivePath(7, '???')).toMatch(/^\/authors\/author-a[0-9A-Za-z]{9}$/)
   })
 })
 
@@ -61,5 +55,12 @@ describe('matchAuthorIdBySlug', () => {
         { id: 9, name: 'connor tran' },
       ]),
     ).toBe('1')
+  })
+
+  it('resolves an accented legacy slug in both spellings', () => {
+    const accented = [{ id: 2, name: 'Cảnh Trần Tuấn' }]
+
+    expect(matchAuthorIdBySlug('canh-tran-tuan', accented)).toBe('2')
+    expect(matchAuthorIdBySlug('cnh-trn-tun', accented)).toBe('2')
   })
 })

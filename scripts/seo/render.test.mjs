@@ -22,7 +22,7 @@ const posts = [
     createdAt: '2026-05-31T15:35:12.405931Z',
     updatedAt: '2026-05-31T15:57:35.464126Z',
     status: 'published',
-    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran' },
+    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
     tags: ['api', 'system design'],
   },
 ];
@@ -35,7 +35,7 @@ describe('SEO semantic rendering', () => {
     for (const html of [home, archive]) {
       expect(html).toContain('<main data-seo-fallback="true">');
       expect(html).toContain(`href="${articlePath}"`);
-      expect(html).toContain('href="/authors/connor-tran"');
+      expect(html).toContain('href="/authors/connor-tran-aa1K2Lroie"');
       expect(html).toContain('API &lt;Performance&gt;');
       expect(html).not.toContain('<script>');
     }
@@ -62,6 +62,7 @@ describe('SEO semantic rendering', () => {
       id: 1,
       name: 'Connor <Tran>',
       slug: 'connor-tran',
+      path: '/authors/connor-tran-aa1K2Lroie',
       bio: 'Backend engineer & writer.',
       posts,
       page: 2,
@@ -73,8 +74,8 @@ describe('SEO semantic rendering', () => {
     expect(html).toContain('Backend engineer &amp; writer.');
     expect(html).toContain('3 published articles');
     expect(html).toContain(`href="${articlePath}"`);
-    expect(html).toContain('href="/authors/connor-tran"');
-    expect(html).toContain('href="/authors/connor-tran?page=3"');
+    expect(html).toContain('href="/authors/connor-tran-aa1K2Lroie"');
+    expect(html).toContain('href="/authors/connor-tran-aa1K2Lroie?page=3"');
   });
 
   it('renders static, private, and error fallback documents', () => {

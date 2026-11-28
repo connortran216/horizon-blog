@@ -17,7 +17,6 @@ import {
   BlogPostSummary,
   BlogSearchOptions,
   PublicAuthor,
-  PublicAuthorPostsPage,
   PublicPostTag,
   PublicPostsPage,
   PublicPostRecord,
@@ -29,7 +28,6 @@ import {
   ApiListPostSummariesResponse,
   ApiListPostsResponse,
   ApiPublicAuthorProfileResponse,
-  ApiPublicAuthorPostsResponse,
   ApiRelatedPostsResponse,
 } from '../types/blog-service.types'
 import { ApiError, apiService } from '../services/api.service'
@@ -167,17 +165,6 @@ export class ApiBlogRepository implements IBlogRepository {
     }
   }
 
-  private normalizePublicAuthorPosts(
-    response: ApiPublicAuthorPostsResponse,
-  ): PublicAuthorPostsPage {
-    return {
-      posts: response.data.map((post) => this.normalizePublicPost(post)),
-      page: response.page,
-      limit: response.limit,
-      total: response.total,
-    }
-  }
-
   private normalizePublicPostsPage(response: ApiListPostsResponse): PublicPostsPage {
     return {
       posts: response.data.map((post) => this.normalizePublicPost(post)),
@@ -311,6 +298,8 @@ export class ApiBlogRepository implements IBlogRepository {
           page: options.page,
           limit: options.limit,
           status: 'published',
+          ...(options.userId !== undefined ? { user_id: options.userId } : {}),
+          ...(options.tags?.length ? { tags: options.tags.join(',') } : {}),
         },
         PUBLIC_OPTIONAL_AUTH,
       )
@@ -819,63 +808,14 @@ export class ApiBlogRepository implements IBlogRepository {
   }
 
   /**
-   * Get paginated public posts for a specific author.
+   * Get paginated published post summaries for a specific author.
    */
   async getPublicAuthorPosts(
     authorId: string,
     page: number = 1,
     limit: number = 6,
-  ): Promise<RepositoryResult<PublicAuthorPostsPage>> {
-    try {
-      const cacheKey = this.generateCacheKey('public-author-posts', { authorId, page, limit })
-      const cached = this.getFromCache(cacheKey) as PublicAuthorPostsPage | null
-
-      if (cached) {
-        return {
-          success: true,
-          data: cached,
-          metadata: {
-            page: cached.page,
-            limit: cached.limit,
-            total: cached.total,
-            hasNext: cached.page * cached.limit < cached.total,
-            hasPrev: cached.page > 1,
-          },
-        }
-      }
-
-      const response = await apiService.get<ApiPublicAuthorPostsResponse>(
-        `/users/${authorId}/posts`,
-        {
-          page,
-          limit,
-        },
-        PUBLIC_OPTIONAL_AUTH,
-      )
-      const postsPage = this.normalizePublicAuthorPosts(response)
-
-      this.setCache(cacheKey, postsPage)
-      this.lastUpdate = new Date()
-
-      return {
-        success: true,
-        data: postsPage,
-        metadata: {
-          page: postsPage.page,
-          limit: postsPage.limit,
-          total: postsPage.total,
-          hasNext: postsPage.page * postsPage.limit < postsPage.total,
-          hasPrev: postsPage.page > 1,
-        },
-      }
-    } catch (error: unknown) {
-      console.error(`Failed to fetch public posts for author ${authorId}:`, error)
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve public author posts',
-        statusCode: this.getStatusCode(error),
-      }
-    }
+  ): Promise<RepositoryResult<BlogPostSummariesPage>> {
+    return this.getPublishedPostSummaries({ userId: authorId, page, limit })
   }
 
   /**

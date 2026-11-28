@@ -14,7 +14,7 @@ const posts = [
     createdAt: '2026-06-10T10:00:00Z',
     updatedAt: '2026-06-11T10:00:00Z',
     status: 'published',
-    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran' },
+    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
     tags: ['api', 'reliability'],
   },
   {
@@ -25,7 +25,7 @@ const posts = [
     createdAt: '2026-05-01T10:00:00Z',
     updatedAt: '2026-05-01T10:00:00Z',
     status: 'published',
-    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran' },
+    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
     tags: [],
   },
 ];
@@ -55,7 +55,7 @@ Sitemap: https://blog.connortran.io.vn/sitemap.xml
 
     expect(sitemap).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>/);
     expect(sitemap).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
-    for (const path of ['/', '/blog', '/about', '/cv', '/contact', '/write', '/authors/connor-tran']) {
+    for (const path of ['/', '/blog', '/about', '/cv', '/contact', '/write', '/authors/connor-tran-aa1K2Lroie']) {
       expect(sitemap).toContain(`<loc>${origin}${path}</loc>`);
     }
     expect(sitemap).toContain(`<loc>${origin}${toPublicPostPath(2)}</loc>`);
@@ -83,23 +83,45 @@ Sitemap: https://blog.connortran.io.vn/sitemap.xml
           : `2026-06-${String((index % 9) + 1).padStart(2, '0')}T10:00:00Z`,
       author:
         index < 13
-          ? { id: 1, name: 'Connor Tran', slug: 'connor-tran' }
-          : { id: 2, name: 'Ada Lovelace', slug: 'ada-lovelace' },
+          ? { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' }
+          : { id: 2, name: 'Ada Lovelace', slug: 'ada-lovelace', path: '/authors/ada-lovelace-aKEBcbbuWx' },
     }));
 
     const sitemap = renderSitemap({ origin, posts: paginatedPosts });
 
     expect(sitemap).toContain(`<loc>${origin}/blog?page=2</loc>`);
     expect(sitemap).toContain(`<loc>${origin}/blog?page=3</loc>`);
-    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran?page=2</loc>`);
-    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran?page=3</loc>`);
-    expect(sitemap).not.toContain(`${origin}/authors/ada-lovelace?page=2`);
+    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran-aa1K2Lroie?page=2</loc>`);
+    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran-aa1K2Lroie?page=3</loc>`);
+    expect(sitemap).not.toContain(`${origin}/authors/ada-lovelace-aKEBcbbuWx?page=2`);
     expect(sitemap).toContain(
       `<loc>${origin}/blog?page=2</loc>\n    <lastmod>2026-06-30T10:00:00.000Z</lastmod>`,
     );
     expect(sitemap).toContain(
-      `<loc>${origin}/authors/connor-tran?page=3</loc>\n    <lastmod>2026-06-30T10:00:00.000Z</lastmod>`,
+      `<loc>${origin}/authors/connor-tran-aa1K2Lroie?page=3</loc>\n    <lastmod>2026-06-30T10:00:00.000Z</lastmod>`,
     );
+  });
+
+  it('lists same-name authors as two canonical author URLs', () => {
+    const sameName = [
+      { ...posts[0], id: 11, author: { ...posts[0].author, id: 1 } },
+      {
+        ...posts[0],
+        id: 12,
+        author: {
+          id: 2,
+          name: 'Connor Tran',
+          slug: 'connor-tran',
+          path: '/authors/connor-tran-aKEBcbbuWx',
+        },
+      },
+    ];
+
+    const sitemap = renderSitemap({ origin, posts: sameName });
+
+    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran-aa1K2Lroie</loc>`);
+    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran-aKEBcbbuWx</loc>`);
+    expect(sitemap).not.toContain(`<loc>${origin}/authors/connor-tran</loc>`);
   });
 
   it('renders newest-first RSS entries with stable canonical links and escaped text', () => {
