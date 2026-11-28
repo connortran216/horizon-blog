@@ -339,6 +339,33 @@ export const createBackendClient = (
       };
     });
 
+  const listAuthorPostSummaries = (id, { page = 1, limit = 6 } = {}) =>
+    cache.load(`author-summaries:${id}:${page}:${limit}`, async () => {
+      const query = new URLSearchParams({
+        user_id: String(id),
+        page: String(page),
+        limit: String(limit),
+        status: 'published',
+      });
+      const payload = await requestJson(`/posts/summaries?${query}`);
+      const records = Array.isArray(payload?.data) ? payload.data : [];
+      const posts = records.flatMap((record) => {
+        try {
+          return [normalizePostSummary(record, config)];
+        } catch (error) {
+          if (error instanceof BackendError && error.status === 404) return [];
+          throw error;
+        }
+      });
+
+      return {
+        posts,
+        page: Number(payload?.page || page),
+        limit: Number(payload?.limit || limit),
+        total: Number(payload?.total ?? posts.length),
+      };
+    });
+
   const listAllPublishedPosts = ({ limit = 100 } = {}) =>
     cache.load(`posts:all:${limit}`, async () => {
       const first = await listPublishedPosts({ page: 1, limit });
@@ -436,14 +463,13 @@ export const createBackendClient = (
   const getAuthorById = (id, { page = 1, limit = 6 } = {}) =>
     cache.load(`author:${id}:${page}:${limit}`, async () => {
       const profile = await getAuthorProfile(id);
-      const allPosts = await listAllPublishedPosts();
-      const authorPosts = allPosts.filter((item) => String(item.author.id) === String(id));
-      const name = normalizeOptionalText(profile?.name) || authorPosts[0]?.author.name;
+      const authorPosts = await listAuthorPostSummaries(id, { page, limit });
+      const name = normalizeOptionalText(profile?.name) || authorPosts.posts[0]?.author.name;
       if (!name) {
         throw new BackendError('Author not found', { status: 404, transient: false });
       }
 
-      const total = authorPosts.length;
+      const total = authorPosts.total;
       const pageCount = Math.max(1, Math.ceil(total / limit));
       if (page > pageCount) {
         throw new BackendError('Author page not found', { status: 404, transient: false });
@@ -456,7 +482,7 @@ export const createBackendClient = (
         path: toPublicAuthorPath(id, name),
         bio: normalizeOptionalText(profile?.bio),
         avatarUrl: normalizeOptionalText(profile?.avatar_url),
-        posts: authorPosts.slice((page - 1) * limit, page * limit),
+        posts: authorPosts.posts,
         page,
         limit,
         total,
@@ -511,6 +537,7 @@ export const createBackendClient = (
     listPublishedPosts,
     listPublishedPostSummaries,
     listAllPublishedPosts,
+    listAuthorPostSummaries,
     listPublicSeries,
     listAllPublicSeries,
     getPublicSeries,

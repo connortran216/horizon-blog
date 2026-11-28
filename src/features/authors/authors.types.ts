@@ -1,12 +1,14 @@
-import {
-  PublicAuthor,
-  PublicAuthorArchive,
-  PublicAuthorPostsPage,
-} from '../../core/types/blog.types'
+import { BlogPostSummariesPage, BlogPostSummary, PublicAuthor } from '../../core/types/blog.types'
 
-export type AuthorArchiveData = PublicAuthorArchive
+export interface AuthorArchiveData {
+  user: PublicAuthor
+  posts: BlogPostSummary[]
+  page: number
+  limit: number
+  total: number
+}
 export type AuthorArchiveUser = PublicAuthor
-export type AuthorPostsPage = PublicAuthorPostsPage
+export type AuthorPostsPage = BlogPostSummariesPage
 
 export interface AuthorArchiveErrorState {
   statusCode?: number

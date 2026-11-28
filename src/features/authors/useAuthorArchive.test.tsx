@@ -171,6 +171,12 @@ describe('useAuthorArchive routing', () => {
     expect(latest.profileLoading).toBe(false)
   })
 
+  it('requests summaries for the resolved id and page', async () => {
+    await open('/authors/connor-tran-aa1K2Lroie?page=3')
+
+    expect(service.getPublicAuthorPosts).toHaveBeenCalledWith('1', 3, 6)
+  })
+
   it('opens each of two same-name authors by code', async () => {
     await open('/authors/connor-tran-aa1K2Lroie')
     expect(latest.archive?.user.id).toBe(1)

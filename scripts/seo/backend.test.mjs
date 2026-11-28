@@ -256,6 +256,18 @@ describe('SEO backend adapter', () => {
         if (!data) return jsonResponse({ error: 'not found' }, 404);
         return jsonResponse({ data });
       }
+      if (url.includes('/posts/summaries')) {
+        const params = new URL(url).searchParams;
+        const limit = Number(params.get('limit'));
+        const page = Number(params.get('page'));
+        const owned = posts.filter((item) => String(item.owner.id) === params.get('user_id'));
+        return jsonResponse({
+          data: owned.slice((page - 1) * limit, page * limit),
+          page,
+          limit,
+          total: owned.length,
+        });
+      }
       return jsonResponse({ data: posts, page: 1, limit: 100, total: posts.length });
     });
 
@@ -336,6 +348,59 @@ describe('SEO backend adapter', () => {
     await expect(backend.resolveAuthor(route('nobody-aa1K2Lroie'))).rejects.toMatchObject({
       status: 404,
     });
+  });
+
+  it('loads author posts from summaries filtered by user_id', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [
+        postSummary({ id: 2, excerpt: 'Second excerpt.' }),
+        postSummary({ id: 1 }),
+        postSummary({ id: 3, owner: { id: 2, name: 'Someone Else' } }),
+      ],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const author = await backend.resolveAuthor(route('connor-tran-aa1K2Lroie'), {
+      page: 1,
+      limit: 6,
+    });
+
+    expect(author).toMatchObject({
+      total: 2,
+      posts: [{ id: 2, description: 'Second excerpt.' }, { id: 1 }],
+    });
+    const requested = fetchImpl.mock.calls.map(([url]) => {
+      const { pathname, search } = new URL(url);
+      return `${pathname}${search}`;
+    });
+    expect(requested).toContain('/posts/summaries?user_id=1&page=1&limit=6&status=published');
+  });
+
+  it('does not fetch /posts for a coded author page', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [postSummary({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await backend.resolveAuthor(route('connor-tran-aa1K2Lroie'));
+
+    const requested = fetchImpl.mock.calls.map(([url]) => new URL(url).pathname);
+    expect(requested).not.toContain('/posts');
+    expect(requested).toContain('/posts/summaries');
+  });
+
+  it('404s an author page past the last page', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [postSummary({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(
+      backend.resolveAuthor(route('connor-tran-aa1K2Lroie'), { page: 2, limit: 6 }),
+    ).rejects.toMatchObject({ status: 404 });
   });
 
   it('separates two authors with the same name', async () => {

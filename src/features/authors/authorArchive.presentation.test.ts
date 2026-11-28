@@ -1,52 +1,43 @@
 import { describe, expect, it } from 'vitest'
 
-import { toPublicPostPath } from '../../core'
-import type { BlogArchivePost } from '../blog/blog.types'
+import { toPublicPostPath, type BlogPostSummary } from '../../core'
 import {
   authorArchiveFacts,
-  authorPostExcerpt,
   toAuthorIdentity,
   toAuthorPostSummary,
 } from './authorArchive.presentation'
 
-const post: BlogArchivePost = {
-  id: 42,
+const post: BlogPostSummary = {
+  id: '42',
   title: 'Indexes first',
-  content_markdown: '# Indexes first\n\nStart with the read path.',
-  content_json: '',
+  excerpt: 'Start with the read path.',
+  author: { id: 7, username: 'Connor Tran' },
+  createdAt: '2026-06-01T00:00:00Z',
+  updatedAt: '2026-06-02T00:00:00Z',
+  publishedAt: '2026-06-01T00:00:00Z',
+  readingTime: 4,
+  tags: ['database'],
   status: 'published',
-  user_id: 7,
-  created_at: '2026-06-01T00:00:00Z',
-  updated_at: '2026-06-02T00:00:00Z',
-  published_at: '2026-06-01T00:00:00Z',
-  tags: [{ id: 1, name: 'database' }],
+  slug: '42',
 }
 
-describe('authorPostExcerpt', () => {
-  it('derives the excerpt from the markdown body', () => {
-    expect(authorPostExcerpt(post)).toContain('Start with the read path.')
-  })
-
-  it('invents nothing for an empty post', () => {
-    expect(authorPostExcerpt({ content_markdown: '' })).toBeNull()
-    expect(authorPostExcerpt({ content_markdown: '   ' })).toBeNull()
-  })
-
-  it('clamps a long Vietnamese body without mangling diacritics', () => {
-    const vietnameseParagraph =
-      'Việc tối ưu hóa cơ sở dữ liệu quan hệ đòi hỏi người kỹ sư phải hiểu rõ cách chỉ mục ' +
-      'hoạt động, cách trình lập kế hoạch truy vấn lựa chọn đường dẫn đọc, và cách từng ràng ' +
-      'buộc khóa ngoại ảnh hưởng đến hiệu năng ghi trong một hệ thống sản xuất có lưu lượng lớn.'
-    const excerpt = authorPostExcerpt({ content_markdown: vietnameseParagraph })
-
-    expect(excerpt).not.toBeNull()
-    expect(excerpt).toMatch(/^Việc tối ưu hóa/)
-    expect(excerpt).not.toContain('�')
-    expect(excerpt?.length).toBeLessThanOrEqual(184)
-  })
-})
-
 describe('toAuthorPostSummary', () => {
+  it('shows the API excerpt as the excerpt', () => {
+    expect(toAuthorPostSummary(post).excerpt).toBe('Start with the read path.')
+  })
+
+  it('shows no table-of-contents text when the API excerpt has none', () => {
+    const summary = toAuthorPostSummary({ ...post, excerpt: 'Why indexes matter for reads.' })
+
+    expect(summary.excerpt).toBe('Why indexes matter for reads.')
+    expect(summary.excerpt).not.toMatch(/table of contents/i)
+  })
+
+  it('invents nothing for an empty excerpt', () => {
+    expect(toAuthorPostSummary({ ...post, excerpt: '' }).excerpt).toBeNull()
+    expect(toAuthorPostSummary({ ...post, excerpt: '   ' }).excerpt).toBeNull()
+  })
+
   it('maps the record onto a row that names no author', () => {
     const summary = toAuthorPostSummary(post)
 
@@ -62,7 +53,7 @@ describe('toAuthorPostSummary', () => {
   })
 
   it('falls back to the update date when the post was never published', () => {
-    const summary = toAuthorPostSummary({ ...post, published_at: null })
+    const summary = toAuthorPostSummary({ ...post, publishedAt: null })
 
     expect(summary.metadata.publishedAt).toBeNull()
     expect(summary.metadata.updatedAt).toBe('2026-06-02T00:00:00Z')
@@ -72,9 +63,8 @@ describe('toAuthorPostSummary', () => {
     const longTitle =
       'Kiến trúc microservices và những cạm bẫy thường gặp khi mở rộng hệ thống xử lý ' +
       'hàng triệu bưu kiện mỗi ngày trong môi trường logistics đa quốc gia'
-    const summary = toAuthorPostSummary({ ...post, title: longTitle })
 
-    expect(summary.title).toBe(longTitle)
+    expect(toAuthorPostSummary({ ...post, title: longTitle }).title).toBe(longTitle)
   })
 })
 

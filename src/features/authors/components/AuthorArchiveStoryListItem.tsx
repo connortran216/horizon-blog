@@ -3,17 +3,16 @@
  *
  * The design system's `PostRow`: the dense listing form, separated from its
  * siblings by a rule rather than boxed. It shows no thumbnail because the
- * author archive is served full post records and those carry no cover field -
- * a row of placeholder plates would be furniture standing in for data that does
- * not exist.
+ * author archive does not show covers - a row of placeholder plates would be
+ * furniture standing in for data the list does not use.
  */
 
 import { PostRow } from '../../../design-system'
 import { toAuthorPostSummary } from '../authorArchive.presentation'
-import { BlogArchivePost } from '../../blog/blog.types'
+import type { BlogPostSummary } from '../../../core'
 
 interface AuthorArchiveStoryListItemProps {
-  post: BlogArchivePost
+  post: BlogPostSummary
 }
 
 const AuthorArchiveStoryListItem = ({ post }: AuthorArchiveStoryListItemProps) => (

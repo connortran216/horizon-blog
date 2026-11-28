@@ -10,7 +10,8 @@ It should feel editorial and personal, not like the protected profile workspace.
 
 - `/authors/:authorName` (canonical `/authors/{name-slug}-{code}`)
 
-The page resolves the backend id from internal navigation state and a same-session slug cache.
+The page resolves the backend id from the URL alone (the code in the path).
+Posts come from `GET /posts/summaries?user_id=` with the API excerpt, paginated like `/blog`; the published count is the response total. No visual change.
 Legacy links (`/authors/:id`, `/authors/{name-slug}`) and a wrong name part redirect to the canonical path.
 
 ## Primary Actions

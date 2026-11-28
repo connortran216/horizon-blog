@@ -128,13 +128,6 @@ export interface PublicAuthor {
   avatar_url?: string | null
 }
 
-export interface PublicAuthorPostsPage {
-  posts: PublicPostRecord[]
-  page: number
-  limit: number
-  total: number
-}
-
 export interface PublicPostsPage {
   posts: PublicPostRecord[]
   page: number
@@ -157,16 +150,9 @@ export interface RelatedPostItem {
 export interface BlogArchiveOptions {
   q?: string
   tags?: string[]
+  userId?: number | string
   page: number
   limit: number
-}
-
-export interface PublicAuthorArchive {
-  user: PublicAuthor
-  posts: PublicPostRecord[]
-  page: number
-  limit: number
-  total: number
 }
 
 // Blog author interface (extends base Author)

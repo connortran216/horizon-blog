@@ -17,7 +17,6 @@ import {
   BlogPostSummary,
   BlogSearchOptions,
   PublicAuthor,
-  PublicAuthorPostsPage,
   PublicPostRecord,
   PublicPostTag,
   OwnerPublicationView,
@@ -248,7 +247,7 @@ export class BlogService implements IBlogService {
     authorId: string,
     page: number = 1,
     limit: number = 6,
-  ): Promise<PublicAuthorPostsPage> {
+  ): Promise<BlogPostSummariesPage> {
     const result = await this.repository.getPublicAuthorPosts(authorId, page, limit)
 
     if (!result.success || !result.data) {

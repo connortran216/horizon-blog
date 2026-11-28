@@ -11,7 +11,6 @@ import {
   BlogPostSummary,
   BlogSearchOptions,
   PublicAuthor,
-  PublicAuthorPostsPage,
   PublicPostTag,
   PublicPostsPage,
   PublicPostRecord,
@@ -79,7 +78,7 @@ export interface IBlogRepository {
     authorId: string,
     page?: number,
     limit?: number,
-  ): Promise<RepositoryResult<PublicAuthorPostsPage>>
+  ): Promise<RepositoryResult<BlogPostSummariesPage>>
 
   // Search operations
   searchPosts(
