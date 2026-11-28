@@ -183,6 +183,25 @@ describe('the decode task', () => {
     })
     await flush()
 
+    expect(onFailed).toHaveBeenCalledWith('corrupt image data')
+  })
+
+  it('falls back to the default message when the decode rejection has no usable reason', async () => {
+    const onFailed = vi.fn()
+
+    createDecodeTask({
+      image: {
+        complete: true,
+        naturalWidth: 0,
+        decode: async () => {
+          throw new Error('')
+        },
+      },
+      onDecoded: () => {},
+      onFailed,
+    })
+    await flush()
+
     expect(onFailed).toHaveBeenCalledWith('The image has no intrinsic size.')
   })
 

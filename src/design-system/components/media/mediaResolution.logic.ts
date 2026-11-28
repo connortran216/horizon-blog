@@ -95,12 +95,15 @@ const settleFromElement = (
   image: DecodableImage,
   onDecoded: () => void,
   onFailed: (reason: string) => void,
+  rejection?: unknown,
 ): void => {
   if (image.complete === true) {
     if ((image.naturalWidth ?? 0) > 0) {
       onDecoded()
     } else {
-      onFailed('The image has no intrinsic size.')
+      const described = rejection === undefined ? '' : describeReason(rejection).trim()
+
+      onFailed(described.length > 0 ? described : 'The image has no intrinsic size.')
     }
   }
 }
@@ -125,7 +128,7 @@ export function createDecodeTask({ image, onDecoded, onFailed }: DecodeTaskInput
   if (typeof image.decode === 'function') {
     return guardAsync(Promise.resolve(image.decode()), {
       onResolved: () => onDecoded(),
-      onRejected: () => settleFromElement(image, onDecoded, onFailed),
+      onRejected: (reason) => settleFromElement(image, onDecoded, onFailed, reason),
     })
   }
 
