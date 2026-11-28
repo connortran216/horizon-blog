@@ -9,7 +9,7 @@
 import { ChakraProvider } from '@chakra-ui/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, toPublicTagPath } from '../../../core'
@@ -41,6 +41,13 @@ const summary = (id: number) => ({
 let container: HTMLDivElement
 let root: Root
 
+const LocationProbe = () => {
+  const { pathname, search, hash } = useLocation()
+  return <output data-testid="location">{`${pathname}${search}${hash}`}</output>
+}
+
+const currentLocation = () => container.querySelector('[data-testid="location"]')?.textContent
+
 const settle = async () => {
   for (let i = 0; i < 6; i += 1) {
     await act(async () => {
@@ -55,7 +62,15 @@ const open = async (path: string) => {
       <ChakraProvider theme={theme}>
         <MemoryRouter key={path} initialEntries={[path]}>
           <Routes>
-            <Route path="/tags/:tag" element={<TagPage />} />
+            <Route
+              path="/tags/:tag"
+              element={
+                <>
+                  <LocationProbe />
+                  <TagPage />
+                </>
+              }
+            />
           </Routes>
         </MemoryRouter>
       </ChakraProvider>,
@@ -144,14 +159,28 @@ describe('TagPage', () => {
     expect(container.querySelector('article')).toBeNull()
   })
 
+  it('says Tag, not Topic, wherever the page names itself', async () => {
+    service.getPublishedTagPosts.mockResolvedValue({
+      posts: [summary(1)],
+      page: 1,
+      limit: 10,
+      total: 1,
+    })
+
+    await open('/tags/react')
+
+    expect(container.querySelector('header p')?.textContent).toBe('Tag')
+    expect(container.textContent).not.toMatch(/topic/i)
+  })
+
   it('shows the retry state on failure', async () => {
     service.getPublishedTagPosts.mockRejectedValue(new ApiError('boom', 500))
 
     await open('/tags/react')
 
     expect(container.textContent).toContain('#react')
-    expect(container.textContent).toContain('We could not load the blogs for this topic.')
-    expect(container.textContent).toContain('Try to load the blogs for this topic again')
+    expect(container.textContent).toContain('We could not load the blogs for this tag.')
+    expect(container.textContent).toContain('Try to load the blogs for this tag again')
     expect(container.textContent).not.toContain('No blogs yet')
   })
 
@@ -166,7 +195,7 @@ describe('TagPage', () => {
 })
 
 describe('TagPage with tags that need encoding', () => {
-  it.each(['khoa-học-máy-tính', 'c++', 'c#', 'a/b', '100%', '%41', 'a b'])(
+  it.each(['khoa-học-máy-tính', 'c++', 'c#', 'a/b', '100%', '%41', 'a-b'])(
     'asks for %s exactly once-decoded',
     async (tag) => {
       service.getPublishedTagPosts.mockResolvedValue({ posts: [], page: 1, limit: 10, total: 0 })
@@ -189,4 +218,124 @@ describe('TagPage with tags that need encoding', () => {
       expect(container.querySelector('a[href="/blog"]')).not.toBeNull()
     },
   )
+})
+
+describe('TagPage with a tag the backend cannot resolve', () => {
+  // The backend ignores a tag name it does not know and returns the whole archive.
+  const wholeArchive = (page: number) => ({
+    posts: [summary(1), summary(2)].map((post) => ({ ...post, tags: ['api'] })),
+    page,
+    limit: 10,
+    total: 40,
+  })
+
+  it.each([
+    ['/tags/made-up-tag', 1],
+    ['/tags/made-up-tag?page=2', 2],
+  ])('shows the empty state, no posts and no count, for %s', async (path, page) => {
+    service.getPublishedTagPosts.mockResolvedValue(wholeArchive(page))
+
+    await open(path)
+
+    expect(container.querySelector('article')).toBeNull()
+    expect(container.textContent).not.toContain('Post 1')
+    expect(container.textContent).not.toContain('40 blogs')
+    expect(container.querySelector('nav[aria-label="Blog pagination"]')).toBeNull()
+    expect(container.textContent).toContain('No blogs yet')
+    expect(container.querySelector('a[href="/blog"]')?.textContent).toContain('Browse all blogs')
+  })
+
+  it('shows the empty state when only some of the posts carry the tag', async () => {
+    service.getPublishedTagPosts.mockResolvedValue({
+      posts: [summary(1), { ...summary(2), tags: ['api'] }],
+      page: 1,
+      limit: 10,
+      total: 12,
+    })
+
+    await open('/tags/react')
+
+    expect(container.querySelector('article')).toBeNull()
+    expect(container.textContent).not.toContain('12 blogs')
+    expect(container.textContent).toContain('No blogs yet')
+  })
+
+  it('still lists a real tag whose posts spell it differently', async () => {
+    service.getPublishedTagPosts.mockResolvedValue({
+      posts: [{ ...summary(1), tags: ['React', 'api'] }],
+      page: 1,
+      limit: 10,
+      total: 1,
+    })
+
+    await open('/tags/react')
+
+    expect(container.textContent).toContain('Post 1')
+    expect(container.textContent).toContain('1 blog')
+  })
+})
+
+describe('TagPage canonical tag', () => {
+  const real = (tag: string) => ({
+    posts: [{ ...summary(1), tags: [tag] }],
+    page: 1,
+    limit: 10,
+    total: 1,
+  })
+
+  it.each([
+    ['/tags/React', '/tags/react'],
+    ['/tags/a%20b', '/tags/a-b'],
+    ['/tags/%20react%20', '/tags/react'],
+    ['/tags/React?page=2#top', '/tags/react?page=2#top'],
+  ])('replaces %s with %s, asking for the key', async (from, to) => {
+    service.getPublishedTagPosts.mockImplementation(async (tag: string) => real(tag))
+
+    await open(from)
+
+    expect(currentLocation()).toBe(to)
+    expect(
+      service.getPublishedTagPosts.mock.calls.every(
+        ([tag]) => tag === to.match(/^\/tags\/([^?#]+)/)?.[1],
+      ),
+    ).toBe(true)
+    expect(container.querySelector('h1')?.textContent).toBe(
+      `#${decodeURIComponent(to.slice(6).split(/[?#]/)[0])}`,
+    )
+  })
+
+  it.each([
+    ['/tags/%2F%2FEvil.com', '/tags/%2F%2Fevil.com'],
+    ['/tags/%5C%5CEvil.com', '/tags/%5C%5Cevil.com'],
+  ])('builds the redirect for %s from the key, so it stays on this site', async (from, to) => {
+    service.getPublishedTagPosts.mockImplementation(async (tag: string) => real(tag))
+
+    await open(from)
+
+    expect(currentLocation()).toBe(to)
+    expect(currentLocation()).not.toContain('//')
+  })
+})
+
+describe('TagPage with a name that is not a tag', () => {
+  it.each([
+    ['a comma', '/tags/react%2Cgo'],
+    ['no key', '/tags/%E2%80%8B'],
+    ['more than 50 characters', `/tags/${'a'.repeat(51)}`],
+  ])('is unknown, and makes no request, for %s', async (_, path) => {
+    await open(path)
+
+    expect(service.getPublishedTagPosts).not.toHaveBeenCalled()
+    expect(container.querySelector('h1')?.textContent).toBe('Unknown tag')
+    expect(container.querySelector('a[href="/blog"]')).not.toBeNull()
+    expect(currentLocation()).toBe(path)
+  })
+
+  it('asks for a tag of exactly 50 characters', async () => {
+    service.getPublishedTagPosts.mockResolvedValue({ posts: [], page: 1, limit: 10, total: 0 })
+
+    await open(`/tags/${'a'.repeat(50)}`)
+
+    expect(service.getPublishedTagPosts).toHaveBeenCalledWith('a'.repeat(50), 1, 10)
+  })
 })
