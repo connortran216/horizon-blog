@@ -96,6 +96,7 @@ const STATIC_METADATA = {
     description:
       'Contact Connor Tran about backend engineering, software architecture, writing, or Horizon.',
   },
+  // Page copy lives in src/features/write/write.copy.ts; keep this description in step by hand.
   write: {
     title: 'Write on Horizon',
     description:

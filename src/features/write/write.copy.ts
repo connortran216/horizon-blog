@@ -39,9 +39,4 @@ export const WRITE_COPY = {
     signIn: 'Sign in',
     start: 'Start writing',
   },
-  seo: {
-    title: 'Write on Horizon',
-    description:
-      'Write long-form blogs and series on Horizon, see who reads them, and draft with your own AI agent.',
-  },
 } as const
