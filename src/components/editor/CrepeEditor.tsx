@@ -254,11 +254,6 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
     [],
   )
 
-  const validateUploadFile = (file: File): void => {
-    const refusal = validatePostMediaFile(file)
-    if (refusal) throw new Error(refusal)
-  }
-
   const handleMermaidPreviewClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target
 
@@ -478,7 +473,8 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
                 [CrepeFeature.ImageBlock]: {
                   onUpload: async (file: File) => {
                     try {
-                      validateUploadFile(file)
+                      const refusal = validatePostMediaFile(file)
+                      if (refusal) throw new Error(refusal)
 
                       let targetPostId = postIdRef.current
                       if (!targetPostId && ensurePostIdRef.current) {

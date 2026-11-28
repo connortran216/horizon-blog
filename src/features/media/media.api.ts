@@ -1,6 +1,6 @@
 import { apiService } from '../../core/services/api.service'
 import { ApiError } from '../../core/services/api.service'
-import { postMediaRefusal } from './media.upload'
+import { postMediaTypeRefusal } from './media.upload'
 
 interface UploadMediaResult {
   mediaId: string
@@ -258,10 +258,10 @@ export const resolveMediaUrls = async (mediaIds: string[]): Promise<ResolveMedia
 export const mapMediaApiError = (error: unknown, fallback: string): string => {
   if (error instanceof ApiError) {
     if (error.status === 413) {
-      return postMediaRefusal('size')
+      return 'This image is too large to add.'
     }
     if (error.status === 415) {
-      return postMediaRefusal('type')
+      return postMediaTypeRefusal()
     }
     if (error.status === 403) {
       return "You don't have permission to modify this post media"

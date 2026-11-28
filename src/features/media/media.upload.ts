@@ -20,25 +20,26 @@ const joinLabels = (labels: string[]): string =>
     ? labels.join('')
     : `${labels.slice(0, -1).join(', ')} or ${labels[labels.length - 1]}`
 
+const describePostMediaFormats = (): string =>
+  joinLabels(CREPE_CONFIG.upload.allowedTypes.map(getAllowedMediaTypeLabel))
+
 /** e.g. "JPEG, PNG, WebP or GIF, up to 10 MB" - derived from CREPE_CONFIG. */
 export const describePostMediaLimits = (): string =>
-  `${joinLabels(CREPE_CONFIG.upload.allowedTypes.map(getAllowedMediaTypeLabel))}, up to ${CREPE_CONFIG.upload.maxFileSize} MB`
+  `${describePostMediaFormats()}, up to ${CREPE_CONFIG.upload.maxFileSize} MB`
 
-export const postMediaRefusal = (reason: 'type' | 'size', file?: File): string => {
-  const base = `This image can't be added. Use ${describePostMediaLimits()}.`
-  if (reason === 'size' && file) {
-    return `This image is ${(file.size / BYTES_PER_MB).toFixed(1)} MB. ${base}`
-  }
-  return base
-}
+export const postMediaTypeRefusal = (): string =>
+  `This file type can't be added. Use ${describePostMediaFormats()}.`
+
+export const postMediaSizeRefusal = (file: File): string =>
+  `This image is ${(file.size / BYTES_PER_MB).toFixed(1)} MB. Images can be up to ${CREPE_CONFIG.upload.maxFileSize} MB.`
 
 /** Returns a refusal message, or null when the file may be uploaded. */
 export const validatePostMediaFile = (file: File): string | null => {
   if (file.size > CREPE_CONFIG.upload.maxFileSize * BYTES_PER_MB) {
-    return postMediaRefusal('size', file)
+    return postMediaSizeRefusal(file)
   }
   if (!isAllowedMediaUpload(file)) {
-    return postMediaRefusal('type', file)
+    return postMediaTypeRefusal()
   }
   return null
 }
