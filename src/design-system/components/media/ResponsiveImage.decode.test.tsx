@@ -76,7 +76,7 @@ describe('ResponsiveImage decode handling', () => {
       if (original) {
         Object.defineProperty(HTMLImageElement.prototype, key, original)
       } else {
-        delete (HTMLImageElement.prototype as Record<string, unknown>)[key]
+        delete (HTMLImageElement.prototype as unknown as Record<string, unknown>)[key]
       }
     })
     originals.clear()
