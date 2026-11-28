@@ -144,3 +144,18 @@ export const sampleUploadLimits = {
   acceptedTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const,
   maxBytes: 10 * 1024 * 1024,
 }
+
+const sampleUploadTypeLabels: Record<string, string> = {
+  'image/jpeg': 'JPEG',
+  'image/png': 'PNG',
+  'image/webp': 'WebP',
+  'image/gif': 'GIF',
+}
+
+/** Hint text derived from `sampleUploadLimits`, so the two cannot drift. */
+const sampleUploadLabels = sampleUploadLimits.acceptedTypes.map(
+  (type) => sampleUploadTypeLabels[type],
+)
+export const sampleUploadHint = `${sampleUploadLabels.slice(0, -1).join(', ')} or ${
+  sampleUploadLabels[sampleUploadLabels.length - 1]
+}, up to ${sampleUploadLimits.maxBytes / (1024 * 1024)} MB`
