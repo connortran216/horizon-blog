@@ -150,7 +150,9 @@ export const SignatureStory = forwardRef<HTMLElement, SignatureStoryProps>(funct
           {tags.visible.length > 0 ? (
             <Box display="flex" flexWrap="wrap" gap={space[2]}>
               {tags.visible.map((tag) => (
-                <Chip key={tag}>{tag}</Chip>
+                <Chip key={tag} href={post.tagHrefs?.[tag]}>
+                  {tag}
+                </Chip>
               ))}
               {tags.overflowLabel ? (
                 <Chip aria-label={tags.overflowSrLabel ?? undefined}>{tags.overflowLabel}</Chip>

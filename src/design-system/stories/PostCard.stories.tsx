@@ -6,6 +6,7 @@ import {
   sampleLongPost,
   samplePost,
   samplePostWithBrokenCover,
+  samplePostWithLinkedTags,
   samplePostWithManyTags,
   samplePostWithoutMedia,
 } from '../patterns/posts/fixtures'
@@ -46,6 +47,10 @@ export const WithoutMedia: Story = {
 
 export const ManyTopics: Story = {
   args: { post: samplePostWithManyTags },
+}
+
+export const LinkedTags: Story = {
+  args: { post: samplePostWithLinkedTags },
 }
 
 export const BrokenMedia: Story = {

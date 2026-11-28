@@ -561,6 +561,7 @@ export const galleryRegistry = [
       { name: 'ready', kind: 'ready' },
       { name: 'no artwork' },
       { name: 'many topics' },
+      { name: 'linked topics' },
       { name: 'complete cover' },
     ],
   },
