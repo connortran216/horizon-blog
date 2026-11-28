@@ -2,8 +2,12 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  TAG_NAME_MAX_LENGTH,
   TAG_SITEMAP_MIN_POSTS,
   decodePublicTagSegment,
+  normalizeTagKey,
+  resolvePublicTagKey,
+  tagResultBelongsToTag,
   toPublicTagPath,
 } from './public-tag-path.mjs'
 
@@ -92,5 +96,107 @@ describe('tag path construction', () => {
       })
 
     expect(offenders).toEqual([])
+  })
+})
+
+// The vectors are the ones in the backend's internal/tagname tests.
+describe('normalizeTagKey', () => {
+  it('hyphenates inner whitespace and trims', () => {
+    const cases: Record<string, string> = {
+      'system  design': 'system-design',
+      '  Web\tDevelopment': 'web-development',
+      'a\u00a0b\n c': 'a-b-c',
+      golang: 'golang',
+      '   ': '',
+      '': '',
+      React: 'react',
+      ' react ': 'react',
+      'a b': 'a-b',
+    }
+    for (const [input, want] of Object.entries(cases)) {
+      expect(normalizeTagKey(input), `input ${JSON.stringify(input)}`).toBe(want)
+    }
+  })
+
+  it('strips invisible characters', () => {
+    const cases: Record<string, string> = {
+      'database\u200b': 'database',
+      '\ufeffdata\u00adbase': 'database',
+      'a\u2060b': 'ab',
+      'da\x00ta': 'data',
+    }
+    for (const [input, want] of Object.entries(cases)) {
+      expect(normalizeTagKey(input), `input ${JSON.stringify(input)}`).toBe(want)
+    }
+  })
+
+  it('strips the filler characters, alone or inside a name', () => {
+    for (const filler of ['\u034f', '\u115f', '\u1160', '\u3164', '\u2800']) {
+      expect(normalizeTagKey(`g${filler}o`)).toBe('go')
+      expect(normalizeTagKey(filler)).toBe('')
+    }
+  })
+
+  it('unifies precomposed and decomposed Vietnamese and keeps diacritics', () => {
+    const cases = [
+      ['việt nam', 'vie\u0302\u0323t nam', 'việt-nam'],
+      ['Lập Trình', 'La\u0323\u0302p Tri\u0300nh', 'lập-trình'],
+      ['Đồ họa', '\u0110o\u0302\u0300 ho\u0323a', 'đồ-họa'],
+    ]
+    for (const [composed, decomposed, want] of cases) {
+      expect(normalizeTagKey(composed)).toBe(want)
+      expect(normalizeTagKey(decomposed)).toBe(want)
+    }
+    expect(normalizeTagKey('ma')).not.toBe(normalizeTagKey('mà'))
+    expect(normalizeTagKey('MÀ')).toBe('mà')
+  })
+
+  it('lowercases one rune at a time, as the backend does', () => {
+    expect(normalizeTagKey('\u0130')).toBe('i')
+    expect(normalizeTagKey('\u03a3a\u03a3')).toBe('\u03c3a\u03c3')
+  })
+
+  it('is idempotent and never returns a name that needs trimming', () => {
+    for (const input of ['React', ' a  b ', 'Khoa Học', 'c++', 'x\u200by']) {
+      const key = normalizeTagKey(input)
+      expect(normalizeTagKey(key)).toBe(key)
+    }
+  })
+})
+
+describe('resolvePublicTagKey', () => {
+  it('returns the key of a usable tag', () => {
+    expect(resolvePublicTagKey('React')).toBe('react')
+    expect(resolvePublicTagKey('a b')).toBe('a-b')
+  })
+
+  it('refuses a name with no key, a comma, or more than the backend allows', () => {
+    expect(TAG_NAME_MAX_LENGTH).toBe(50)
+    expect(resolvePublicTagKey('\u200b')).toBeUndefined()
+    expect(resolvePublicTagKey('   ')).toBeUndefined()
+    expect(resolvePublicTagKey('react,go')).toBeUndefined()
+    expect(resolvePublicTagKey(',')).toBeUndefined()
+    expect(resolvePublicTagKey('a'.repeat(50))).toBe('a'.repeat(50))
+    expect(resolvePublicTagKey('a'.repeat(51))).toBeUndefined()
+    expect(resolvePublicTagKey('\u1ec7'.repeat(50))).toBe('\u1ec7'.repeat(50))
+    expect(resolvePublicTagKey('\u1ec7'.repeat(51))).toBeUndefined()
+  })
+})
+
+describe('tagResultBelongsToTag', () => {
+  it('needs at least one post and every post carrying the tag', () => {
+    expect(tagResultBelongsToTag('react', [])).toBe(false)
+    expect(tagResultBelongsToTag('react', undefined)).toBe(false)
+    expect(tagResultBelongsToTag('react', [{ tags: ['react'] }])).toBe(true)
+    expect(tagResultBelongsToTag('react', [{ tags: ['api'] }])).toBe(false)
+    expect(tagResultBelongsToTag('react', [{ tags: ['react'] }, { tags: ['api'] }])).toBe(false)
+    expect(tagResultBelongsToTag('react', [{ tags: [] }])).toBe(false)
+    expect(tagResultBelongsToTag('react', [{}])).toBe(false)
+  })
+
+  it('compares normalised keys, for string and object tags alike', () => {
+    expect(tagResultBelongsToTag('react', [{ tags: ['React'] }])).toBe(true)
+    expect(tagResultBelongsToTag('a-b', [{ tags: [{ name: 'A  B' }] }])).toBe(true)
+    expect(tagResultBelongsToTag('a-b', [{ tags: ['a', { name: 'a b' }] }])).toBe(true)
   })
 })
