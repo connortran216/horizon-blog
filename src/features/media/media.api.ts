@@ -1,5 +1,6 @@
 import { apiService } from '../../core/services/api.service'
 import { ApiError } from '../../core/services/api.service'
+import { postMediaRefusal } from './media.upload'
 
 interface UploadMediaResult {
   mediaId: string
@@ -257,10 +258,10 @@ export const resolveMediaUrls = async (mediaIds: string[]): Promise<ResolveMedia
 export const mapMediaApiError = (error: unknown, fallback: string): string => {
   if (error instanceof ApiError) {
     if (error.status === 413) {
-      return 'Image is larger than 5MB. Please compress it or choose a smaller file.'
+      return postMediaRefusal('size')
     }
     if (error.status === 415) {
-      return 'Unsupported media format. Backend rejected this upload.'
+      return postMediaRefusal('type')
     }
     if (error.status === 403) {
       return "You don't have permission to modify this post media"
