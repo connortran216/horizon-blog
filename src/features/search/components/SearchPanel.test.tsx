@@ -157,6 +157,30 @@ describe('SearchPanel', () => {
     )
   })
 
+  it('re-sends the same query from Try again on a 429, once the Retry-After delay has passed', async () => {
+    search.mockRejectedValueOnce(new ApiError('slow', 429, 2000)).mockResolvedValueOnce(result)
+    await type('go lang')
+    await advance(450)
+    expect(search).toHaveBeenCalledTimes(1)
+
+    const button = () => container.querySelector('button')!
+    expect(button().textContent).toBe('Try again')
+    expect(button().disabled).toBe(true)
+    await advance(1999)
+    expect(button().disabled).toBe(true)
+    expect(search).toHaveBeenCalledTimes(1)
+    await advance(1)
+    expect(button().disabled).toBe(false)
+    expect(search).toHaveBeenCalledTimes(1)
+
+    await act(async () => button().click())
+    await advance(0)
+
+    expect(search).toHaveBeenCalledTimes(2)
+    expect(search.mock.calls[1][0]).toBe('go lang')
+    expect(live().textContent).toBe('2 blogs, 1 author and 1 topic found.')
+  })
+
   it('shows nothing found, without a request, for the literal null', async () => {
     await type('null')
     await advance(1000)

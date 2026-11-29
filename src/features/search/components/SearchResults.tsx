@@ -7,7 +7,7 @@
  * Every link is a 44px target, and any followed link tells the panel (`onDone`) so it can close.
  */
 
-import type { MouseEvent, ReactNode } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { Box, Flex } from '@chakra-ui/react'
 
 import { toPublicPostPath, type BlogPostSummary } from '../../../core'
@@ -21,7 +21,7 @@ import {
   pluralise,
 } from '../../../design-system'
 import { reducedMotionQuery, space, transitionFor } from '../../../theme/tokens'
-import { fullSearchPath, type SearchStatus } from '../search.logic'
+import { fullSearchPath, SEARCH_RETRY_AFTER_DEFAULT_MS, type SearchStatus } from '../search.logic'
 import type { SearchAuthor, SearchTopic, SiteSearchResult } from '../search.types'
 
 interface SearchResultsProps {
@@ -29,6 +29,8 @@ interface SearchResultsProps {
   result: SiteSearchResult | null
   /** The query the result (or the empty line) belongs to. */
   query: string
+  /** How long a 429 asks the reader to wait before "Try again" is allowed. */
+  retryAfterMs?: number
   onRetry: () => void
   onDone: () => void
 }
@@ -102,7 +104,39 @@ const TopicRow = ({ topic }: { topic: SearchTopic }) => (
   </Row>
 )
 
-const SearchResults = ({ status, result, query, onRetry, onDone }: SearchResultsProps) => {
+/** The 429 state: no automatic retry, and "Try again" only once the server's delay has passed. */
+const RateLimited = ({ waitMs, onRetry }: { waitMs: number; onRetry: () => void }) => {
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), waitMs)
+    return () => clearTimeout(timer)
+  }, [waitMs])
+
+  return (
+    <Stack gap={3} align="start">
+      <Text as="p" recipe="body">
+        Too many searches in a short time. Wait a moment, then try again.
+      </Text>
+      <RetryAction
+        failedAction="search"
+        label="Try again"
+        aria-label="Try again"
+        isDisabled={!ready}
+        onRetry={onRetry}
+      />
+    </Stack>
+  )
+}
+
+const SearchResults = ({
+  status,
+  result,
+  query,
+  retryAfterMs = SEARCH_RETRY_AFTER_DEFAULT_MS,
+  onRetry,
+  onDone,
+}: SearchResultsProps) => {
   const handleClick = (event: MouseEvent<HTMLElement>) => {
     if ((event.target as HTMLElement).closest('a')) onDone()
   }
@@ -116,11 +150,7 @@ const SearchResults = ({ status, result, query, onRetry, onDone }: SearchResults
   }
 
   if (status === 'rate-limited') {
-    return (
-      <Text as="p" recipe="body">
-        Too many searches in a short time. Wait a moment, then try again.
-      </Text>
-    )
+    return <RateLimited waitMs={retryAfterMs} onRetry={onRetry} />
   }
 
   if (status === 'error') {

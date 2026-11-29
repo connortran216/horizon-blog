@@ -279,7 +279,7 @@ describe('useSiteSearch', () => {
       await advance(1000)
 
       expect(search.mock.calls.length).toBeLessThanOrEqual(12)
-      expect(search.mock.calls.at(-1)?.[0]).toBe(PHRASE)
+      expect(search.mock.calls[search.mock.calls.length - 1][0]).toBe(PHRASE)
     })
 
     it('sends one request at 80 ms per key', async () => {

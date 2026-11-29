@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom'
 import { Field, Input, Stack } from '../../../design-system'
 import {
   fullSearchPath,
+  rateLimitWaitMs,
   searchAnnouncement,
   searchQuery,
   searchStatus,
@@ -113,6 +114,7 @@ const SearchPanel = ({ onDone, inputRef }: SearchPanelProps) => {
           status={status}
           result={result}
           query={query}
+          retryAfterMs={rateLimitWaitMs(error)}
           onRetry={retry}
           onDone={onDone}
         />

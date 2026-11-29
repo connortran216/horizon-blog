@@ -56,6 +56,7 @@ describe('SearchResults', () => {
     status: SearchStatus,
     result: SiteSearchResult | null,
     query = 'go',
+    retryAfterMs?: number,
   ): HTMLDivElement => {
     act(() =>
       root.render(
@@ -65,6 +66,7 @@ describe('SearchResults', () => {
               status={status}
               result={result}
               query={query}
+              retryAfterMs={retryAfterMs}
               onRetry={onRetry}
               onDone={onDone}
             />
@@ -158,13 +160,40 @@ describe('SearchResults', () => {
     expect(link?.getAttribute('href')).toBe('/blog?q=zzz')
   })
 
-  it('shows the rate-limit message without a retry', () => {
-    show('rate-limited', null)
+  describe('rate limited', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => vi.useRealTimers())
 
-    expect(container.textContent).toContain(
-      'Too many searches in a short time. Wait a moment, then try again.',
-    )
-    expect(container.querySelector('button')).toBeNull()
+    it('shows the message and a Try again control that waits for the Retry-After delay', () => {
+      show('rate-limited', null, 'go', 3000)
+
+      expect(container.textContent).toContain(
+        'Too many searches in a short time. Wait a moment, then try again.',
+      )
+      const button = container.querySelector('button')!
+      expect(button.textContent).toBe('Try again')
+      expect(button.disabled).toBe(true)
+
+      act(() => button.click())
+      expect(onRetry).not.toHaveBeenCalled()
+
+      act(() => vi.advanceTimersByTime(2999))
+      expect(container.querySelector('button')!.disabled).toBe(true)
+      act(() => vi.advanceTimersByTime(1))
+      expect(container.querySelector('button')!.disabled).toBe(false)
+
+      act(() => container.querySelector('button')!.click())
+      expect(onRetry).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits 1 s when the server gave no Retry-After', () => {
+      show('rate-limited', null)
+
+      act(() => vi.advanceTimersByTime(999))
+      expect(container.querySelector('button')!.disabled).toBe(true)
+      act(() => vi.advanceTimersByTime(1))
+      expect(container.querySelector('button')!.disabled).toBe(false)
+    })
   })
 
   it('shows the error with Try again', () => {

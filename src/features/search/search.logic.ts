@@ -23,6 +23,15 @@ export const SEARCH_DEBOUNCE_STEP_MS = 250
 /** The quiet time never grows past this, so a reader who pauses is always answered within it. */
 export const SEARCH_DEBOUNCE_MAX_MS = 1000
 
+/** How long "Try again" stays disabled after a 429 that carried no `Retry-After`. */
+export const SEARCH_RETRY_AFTER_DEFAULT_MS = 1000
+
+/** The wait a 429 asks for, from its `Retry-After` header, or the default. */
+export const rateLimitWaitMs = (error: unknown): number =>
+  error instanceof ApiError && error.retryAfterMs !== undefined
+    ? error.retryAfterMs
+    : SEARCH_RETRY_AFTER_DEFAULT_MS
+
 /** The backend answers 400 for these literal words, which a reader can legitimately type. */
 const RESERVED_QUERIES = new Set(['undefined', 'null'])
 
