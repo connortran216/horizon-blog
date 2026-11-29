@@ -84,6 +84,7 @@ function ReaderFrameEntry({ state }: { readonly state: string }) {
   return (
     <ReaderFrame
       contentRef={contentRef}
+      lang={state === 'with language' ? 'vi' : undefined}
       headings={sampleHeadings}
       activeHeadingId="sample-the-name-lookup"
       onNavigateHeading={noop}

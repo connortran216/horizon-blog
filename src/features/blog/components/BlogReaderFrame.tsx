@@ -288,6 +288,7 @@ const BlogReaderFrame = ({
 
       <Section as="div">
         <ReaderFrame
+          lang={post.language ?? undefined}
           headings={headings}
           activeHeadingId={activeHeading}
           contentRef={contentRef}

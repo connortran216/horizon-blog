@@ -41,6 +41,12 @@ export interface ReaderFrameProps extends Omit<ContentContainerProps, 'as' | 'ch
   /** The opening metadata: author, date, reading time, topics. No feedback. */
   metadata?: ReactNode
   cover?: ReactNode
+  /**
+   * The language the article is written in (`en`, `vi`). It is declared on the
+   * article only: the interface around it stays in the document language.
+   * Leave it out when the language is not known.
+   */
+  lang?: string
   /** The prose. Usually a `Prose`. */
   children?: ReactNode
   /** Reading context for the Series this blog belongs to. */
@@ -107,6 +113,7 @@ export const ReaderFrame = forwardRef<HTMLDivElement, ReaderFrameProps>(function
     identity,
     metadata,
     cover,
+    lang,
     children,
     seriesContext,
     feedback,
@@ -207,7 +214,7 @@ export const ReaderFrame = forwardRef<HTMLDivElement, ReaderFrameProps>(function
           />
         </Box>
 
-        <Box as="article" minW={0} display="flex" flexDirection="column" gap={space[6]}>
+        <Box as="article" lang={lang} minW={0} display="flex" flexDirection="column" gap={space[6]}>
           {/*
            * Below the rail, this wrapper is the one place that decides how
            * wide the title, the metadata, the disclosure and the cover are -
