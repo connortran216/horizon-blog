@@ -138,6 +138,15 @@ export const samplePostWithLinkedTags: PostSummary = {
   },
 }
 
+/** A post that belongs to a topic, so the topic kicker shows above the title. */
+export const samplePostWithTopic: PostSummary = {
+  ...samplePost,
+  id: 'sample-post-with-topic',
+  href: '/blog/sample-post-with-topic',
+  title: 'Sample post with a topic',
+  topic: { name: 'Engineering', href: '/topics/engineering' },
+}
+
 /** Part of a Series, so the Series line appears in the metadata row. */
 export const samplePostInSeries: PostSummary = {
   id: 'sample-post-5',

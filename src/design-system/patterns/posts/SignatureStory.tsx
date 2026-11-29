@@ -33,8 +33,9 @@ import type { HeadingElement } from '../../components/layout'
 import { ResponsiveImage, type MediaFit } from '../../components/media'
 import { Chip } from '../../components/status'
 import { Surface } from '../../components/surface'
-import { Eyebrow, Heading, Text } from '../../components/typography'
+import { Heading, Text } from '../../components/typography'
 import { PointerLight, Reveal } from '../../motion'
+import { PostKickerRow } from './PostKickerRow'
 import { PostMetadata } from './PostMetadata'
 import { excerptOrNull, visibleTags, type PostSummary } from './content.logic'
 import { resolveHierarchyLabel } from './hierarchy.logic'
@@ -126,7 +127,7 @@ export const SignatureStory = forwardRef<HTMLElement, SignatureStoryProps>(funct
 
       <Reveal duration="reveal" delay={0.08}>
         <Box display="flex" flexDirection="column" gap={space[4]}>
-          {resolvedLabel ? <Eyebrow as="p">{resolvedLabel}</Eyebrow> : null}
+          <PostKickerRow label={resolvedLabel} topic={post.topic} />
 
           <Heading as={titleAs} recipe={compactTitle ? 'sectionTitle' : presentation.titleRecipe}>
             <ActionLink
