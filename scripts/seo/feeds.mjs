@@ -186,7 +186,9 @@ ${body}
 
 const LANGUAGE_NAMES = { en: 'English', vi: 'Vietnamese' };
 
-export const renderRss = ({ origin, posts, config, language }) => {
+export const renderRss = ({ origin, posts, config, language: requestedLanguage }) => {
+  // Only a known language selects a language feed; anything else is the default feed.
+  const language = Object.hasOwn(LANGUAGE_NAMES, requestedLanguage) ? requestedLanguage : undefined;
   // The backend filters by language already; this keeps the feed right if it ever does not.
   const published = posts
     .filter((post) => post.status === 'published' && (!language || post.language === language))

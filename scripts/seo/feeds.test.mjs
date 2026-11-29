@@ -358,6 +358,17 @@ describe('RSS by language', () => {
     expect(english).not.toContain('Older Vietnamese');
   });
 
+  it('falls back to the default feed for a language it does not know', () => {
+    const base = renderRss({ origin, posts: langPosts, config });
+
+    for (const language of ['fr', 'EN', '', null, 'constructor', '<b>']) {
+      const rss = renderRss({ origin, posts: langPosts, config, language });
+
+      expect(rss).toBe(base);
+      expect(rss).not.toMatch(/undefined|null|constructor|&lt;b&gt;/);
+    }
+  });
+
   it('renders an empty language feed as a valid channel', () => {
     const rss = renderRss({ origin, posts: [langPosts[1]], config, language: 'vi' });
 
