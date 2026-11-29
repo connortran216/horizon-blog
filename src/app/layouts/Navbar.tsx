@@ -310,9 +310,18 @@ const Navbar = () => {
                 aria-label="Site"
                 gap={space[1]}
                 display={{ base: 'none', sm: 'flex' }}
+                minW={0}
               >
                 {SITE_LINKS.map((link) => (
-                  <NavItem key={link.path} to={link.path}>
+                  <NavItem
+                    key={link.path}
+                    to={link.path}
+                    // The lowest-priority link leaves the bar until `lg`, as "Write" does below `sm`,
+                    // so the links never run under the language, theme and account controls.
+                    display={
+                      link.path === '/contact' ? { base: 'none', lg: 'inline-flex' } : undefined
+                    }
+                  >
                     {link.name}
                   </NavItem>
                 ))}

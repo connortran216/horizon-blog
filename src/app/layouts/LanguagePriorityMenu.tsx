@@ -28,7 +28,7 @@ const LanguagePriorityMenu = () => {
     <Menu>
       {/*
         The accessible name carries the control's name and the current choice. The short visible
-        label (from `lg`) is always part of that name, so a voice-control user can say what they see.
+        label (from `xl`) is always part of that name, so a voice-control user can say what they see.
       */}
       <MenuButton
         as={Button}
@@ -38,7 +38,7 @@ const LanguagePriorityMenu = () => {
         minW={componentTokens.control.minTouchTarget}
         display={{ base: 'none', sm: 'inline-flex' }}
       >
-        <Box as="span" display={{ base: 'none', lg: 'inline' }}>
+        <Box as="span" display={{ base: 'none', xl: 'inline' }}>
           {languageOptionShortLabel(priority)}
         </Box>
       </MenuButton>
