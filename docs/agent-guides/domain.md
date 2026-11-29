@@ -51,6 +51,7 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Posts: `GET /posts`, `GET /posts/:id`, `POST /posts`, `PUT /posts/:id`, `PATCH /posts/:id`, `DELETE /posts/:id`, `GET /posts/search`, `GET /users/me/posts`.
 - Authors: `GET /users/:id/public-profile`, `GET /users/:id/posts`.
 - Authorization admin: `GET /admin/users`, `PATCH /admin/users/:user_id/role`.
+- Topic admin (`taxonomy:manage`): `GET /admin/topics`, `POST /admin/topics`, `PATCH /admin/topics/:id`. The slug is set only on create and never sent on PATCH; there is no delete, topics are hidden instead.
 - Media/images: `POST /images/upload` and media endpoints in `src/features/media/media.api.ts`.
 - Public author links render as `/authors/{name-slug}-{code}`; the code is a reversible encoding of the numeric user id (`toPublicAuthorPath`), so the URL alone identifies the author while the backend keeps resolving public author data by id.
 
