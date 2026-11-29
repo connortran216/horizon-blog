@@ -38,4 +38,17 @@ describe('SearchApi', () => {
 
     expect(url.search).toBe('?q=go&limit=5')
   })
+
+  it.each([
+    ['Nguyễn Văn', 'vi', '?q=Nguy%E1%BB%85n+V%C4%83n&limit=5&language_priority=vi'],
+    ['c++', 'both', '?q=c%2B%2B&limit=5'],
+    ['a&b', 'both', '?q=a%26b&limit=5'],
+    ['#x', 'both', '?q=%23x&limit=5'],
+  ] as const)('encodes %j into the exact request URL', async (q, priority, search) => {
+    const url = await requestFor(q, priority)
+
+    expect(url.origin + url.pathname + url.search).toBe(`https://api.example.com/search${search}`)
+    expect(url.hash).toBe('')
+    expect(url.searchParams.get('q')).toBe(q)
+  })
 })
