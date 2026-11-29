@@ -27,9 +27,11 @@ export class BackendError extends Error {
   }
 }
 
-// A language filter is either absent or one of the known languages; nothing else is sent.
+// A language filter is either absent (undefined, null or '': the backend reads an empty value
+// as "no filter") or one of the known languages; nothing else is sent.
+const isAllLanguages = (language) => language === undefined || language === null || language === '';
 const isUnknownLanguage = (language) =>
-  language !== undefined && !POST_LANGUAGES.includes(language);
+  !isAllLanguages(language) && !POST_LANGUAGES.includes(language);
 const unknownLanguageError = () =>
   new BackendError('Unknown post language', { status: 404, transient: false });
 
@@ -571,13 +573,13 @@ export const createBackendClient = (
 
   const listPublishedPosts = ({ page = 1, limit = 100, language } = {}) => {
     if (isUnknownLanguage(language)) return Promise.reject(unknownLanguageError());
-    return cache.load(`posts:${page}:${limit}:${language ?? 'all'}`, async () => {
+    return cache.load(`posts:${page}:${limit}:${isAllLanguages(language) ? 'all' : language}`, async () => {
       const query = new URLSearchParams({
         page: String(page),
         limit: String(limit),
         status: 'published',
       });
-      if (language) query.set('language', language);
+      if (!isAllLanguages(language)) query.set('language', language);
       const payload = await requestJson(`/posts?${query}`);
       const records = Array.isArray(payload?.data) ? payload.data : [];
       const posts = records.flatMap((record) => {
@@ -796,7 +798,7 @@ export const createBackendClient = (
 
   const listAllPublishedPosts = ({ limit = 100, language } = {}) => {
     if (isUnknownLanguage(language)) return Promise.reject(unknownLanguageError());
-    return cache.load(`posts:all:${limit}:${language ?? 'all'}`, async () => {
+    return cache.load(`posts:all:${limit}:${isAllLanguages(language) ? 'all' : language}`, async () => {
       const first = await listPublishedPosts({ page: 1, limit, language });
       const pageCount = Math.max(1, Math.ceil(first.total / first.limit));
       const pages = [first.posts];

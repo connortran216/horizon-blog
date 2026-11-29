@@ -994,6 +994,21 @@ describe('SEO backend adapter language lists', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('treats an empty or null language as all languages, like the backend', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (const language of [undefined, null, '']) {
+      await expect(backend.listAllPublishedPosts({ language })).resolves.toHaveLength(1);
+      await expect(backend.listPublishedPosts({ language })).resolves.toBeDefined();
+    }
+
+    // One list request, one first-page request: every empty form shares the `all` cache key.
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const url = new URL(fetchImpl.mock.calls[0][0]);
+    expect(url.search).not.toMatch(/language|undefined|null/);
+  });
+
   it('keeps the language lists apart in the cache', async () => {
     const fetchImpl = pagedFetch();
     const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
@@ -1013,7 +1028,7 @@ describe('SEO backend adapter language lists', () => {
     const fetchImpl = pagedFetch();
     const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
 
-    for (const language of ['fr', 'EN', '', 'undefined', 'null', '<script>']) {
+    for (const language of ['fr', 'EN', 'undefined', 'null', '<script>']) {
       await expect(backend.listAllPublishedPosts({ language })).rejects.toMatchObject({
         status: 404,
         transient: false,
