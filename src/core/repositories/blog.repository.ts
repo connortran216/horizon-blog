@@ -1037,7 +1037,8 @@ export class ApiBlogRepository implements IBlogRepository {
   /**
    * The visible topics (`GET /topics`), busiest first. Cached like the popular tags;
    * an item with a bad slug, name, id or count is dropped. The two topic routes share
-   * a small rate limit, so one request serves every reader of this repository.
+   * a small rate limit, so one request serves every reader of this repository. The
+   * caller logs a failure; the row it feeds simply stays absent.
    */
   async getPublicTopics(): Promise<RepositoryResult<PublicTopic[]>> {
     try {
@@ -1062,7 +1063,6 @@ export class ApiBlogRepository implements IBlogRepository {
 
       return { success: true, data: topics }
     } catch (error: unknown) {
-      console.error('Failed to fetch topics:', error)
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch topics',
