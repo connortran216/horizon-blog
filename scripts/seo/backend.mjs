@@ -271,10 +271,12 @@ export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENT
 
   // `cacheable` lets a caller keep a value out of the cache (a page past the end of
   // a listing) while still returning it and still sharing the in-flight load.
-  const load = async (key, loader, { cacheable = () => true } = {}) => {
+  // `force` reloads even a fresh entry, and lets a failure through instead of
+  // answering with the old value: a refresh that cannot reach the backend should say so.
+  const load = async (key, loader, { cacheable = () => true, force = false } = {}) => {
     const cached = values.get(key);
     const age = cached ? now() - cached.timestamp : Infinity;
-    if (cached && age < ttlMs) {
+    if (!force && cached && age < ttlMs) {
       // A fresh hit moves to the back of the eviction order, so a hot entry (home,
       // archive) is not evicted by a flood of distinct keys.
       values.delete(key);
@@ -294,7 +296,7 @@ export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENT
         return value;
       })
       .catch((error) => {
-        if (cached && age < staleTtlMs && error?.transient !== false) {
+        if (!force && cached && age < staleTtlMs && error?.transient !== false) {
           return cached.value;
         }
         throw error;
@@ -766,7 +768,7 @@ export const createBackendClient = (
 
   // The visible topics, in the backend's order, from one cached request. The
   // sitemap reads this instead of asking for each topic.
-  const listPublicTopics = () =>
+  const listPublicTopics = ({ force = false } = {}) =>
     cache.load('topics:list', async () => {
       const payload = await requestJson('/topics');
       const records = Array.isArray(payload?.data) ? payload.data : [];
@@ -780,7 +782,7 @@ export const createBackendClient = (
       topicListSeen = true;
       topics.forEach((topic) => rememberKnownTopic(topic.slug));
       return topics;
-    });
+    }, { force });
 
   const listAllPublishedPosts = ({ limit = 100 } = {}) =>
     cache.load(`posts:all:${limit}`, async () => {

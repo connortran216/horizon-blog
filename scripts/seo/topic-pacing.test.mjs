@@ -643,6 +643,9 @@ describe('through the gateway', () => {
 });
 
 describe('keeping the visible topic list warm', () => {
+  const MIN_TTL_MS = 30_000;
+  const silentLogger = () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn() });
+
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -651,13 +654,14 @@ describe('keeping the visible topic list warm', () => {
     vi.useFakeTimers();
     const backend = { listPublicTopics: vi.fn().mockResolvedValue([]) };
 
-    const stop = keepTopicListWarm(backend, { intervalMs: 1000 });
+    // 0.9 of the lifetime, which is at least 30 s.
+    const stop = keepTopicListWarm(backend, { intervalMs: MIN_TTL_MS, logger: silentLogger() });
     expect(backend.listPublicTopics).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(2500);
+    await vi.advanceTimersByTimeAsync(2.5 * 0.9 * MIN_TTL_MS);
     expect(backend.listPublicTopics).toHaveBeenCalledTimes(3);
 
     stop();
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(5 * MIN_TTL_MS);
     expect(backend.listPublicTopics).toHaveBeenCalledTimes(3);
   });
 
@@ -665,10 +669,91 @@ describe('keeping the visible topic list warm', () => {
     vi.useFakeTimers();
     const backend = { listPublicTopics: vi.fn().mockRejectedValue(new Error('down')) };
 
-    const stop = keepTopicListWarm(backend, { intervalMs: 1000 });
-    await vi.advanceTimersByTimeAsync(1500);
+    const stop = keepTopicListWarm(backend, { intervalMs: MIN_TTL_MS, logger: silentLogger() });
+    await vi.advanceTimersByTimeAsync(1.5 * 0.9 * MIN_TTL_MS);
     stop();
 
     expect(backend.listPublicTopics).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([[0], [Number.NaN], [-5], [Number.POSITIVE_INFINITY], [undefined]])(
+    'does not start for a lifetime of %s, and warns once',
+    async (intervalMs) => {
+      vi.useFakeTimers();
+      const backend = { listPublicTopics: vi.fn().mockResolvedValue([]) };
+      const logger = silentLogger();
+
+      const stop = keepTopicListWarm(backend, { intervalMs, logger });
+      await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+      stop();
+
+      expect(backend.listPublicTopics).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each([
+    [3e9, 1],
+    [1, 134],
+    [60_000, 67],
+  ])('keeps to a sane rate for a lifetime of %s ms', async (intervalMs, expected) => {
+    vi.useFakeTimers();
+    const backend = { listPublicTopics: vi.fn().mockResolvedValue([]) };
+    const logger = silentLogger();
+
+    const stop = keepTopicListWarm(backend, { intervalMs, logger });
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+    stop();
+
+    // The first load, then one per 0.9 of the lifetime (at least 30 s) over an hour.
+    expect(backend.listPublicTopics.mock.calls.length).toBe(expected);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('makes exactly one backend call per tick, even with a slow backend', async () => {
+    vi.useFakeTimers();
+    const config = createSeoConfig({});
+    const clock = () => Date.now();
+    const { fetchImpl: inner } = createLimitedBackend({ unlimited: true });
+    const topicFetches = [];
+    const fetchImpl = vi.fn(async (url, init) => {
+      topicFetches.push(Date.now());
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      return inner(url, init);
+    });
+    const backend = createBackendClient(config, {
+      fetchImpl,
+      now: clock,
+      topicPacing: { clock },
+    });
+
+    const stop = keepTopicListWarm(backend, { intervalMs: config.cacheTtlMs, logger: silentLogger() });
+    await vi.advanceTimersByTimeAsync(10 * 0.9 * config.cacheTtlMs + 10_000);
+    stop();
+
+    // The first load plus ten ticks, one call each: the list is never about to expire
+    // when a tick finds it fresh.
+    expect(topicFetches).toHaveLength(11);
+  });
+
+  it('logs one short line for each failed refresh', async () => {
+    vi.useFakeTimers();
+    const secret = 'https://user:hunter2@backend.example.com/topics?token=abc';
+    const error = new Error(`boom ${secret}`);
+    const backend = { listPublicTopics: vi.fn().mockRejectedValue(error) };
+    const logger = silentLogger();
+
+    const stop = keepTopicListWarm(backend, { intervalMs: MIN_TTL_MS, logger });
+    await vi.advanceTimersByTimeAsync(2.5 * 0.9 * MIN_TTL_MS);
+    stop();
+
+    expect(logger.warn).toHaveBeenCalledTimes(3);
+    for (const [line, ...rest] of logger.warn.mock.calls) {
+      expect(rest).toEqual([]);
+      expect(typeof line).toBe('string');
+      expect(line).not.toContain('hunter2');
+      expect(line).not.toContain('token=');
+      expect(line).not.toContain('\n');
+    }
   });
 });

@@ -879,12 +879,26 @@ export const createSeoServer = ({
 
 // The topic lookups choose their lane from the cached visible list, so the list is
 // loaded at start and refreshed in the background rather than by a visitor's request.
-export const keepTopicListWarm = (backend, { intervalMs }) => {
+// `intervalMs` is the list's cache lifetime; the refresh runs at 0.9 of it (the
+// lifetime kept within 30 s and the largest timer delay), forced, so the list is never
+// much older than one lifetime. A lifetime that is not a positive number starts nothing.
+const WARM_MIN_TTL_MS = 30 * 1000;
+const WARM_MAX_TTL_MS = 2 ** 31 - 1;
+
+export const keepTopicListWarm = (backend, { intervalMs, logger = console }) => {
+  if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
+    logger.warn('Not keeping the topic list warm: the cache lifetime is not a positive number');
+    return () => {};
+  }
+  const ttlMs = Math.min(Math.max(intervalMs, WARM_MIN_TTL_MS), WARM_MAX_TTL_MS);
+
   const load = () => {
-    backend.listPublicTopics().catch(() => {});
+    backend.listPublicTopics({ force: true }).catch((error) => {
+      logger.warn(`Topic list refresh failed: ${error?.status ?? error?.name ?? 'error'}`);
+    });
   };
   load();
-  const timer = setInterval(load, intervalMs);
+  const timer = setInterval(load, Math.floor(ttlMs * 0.9));
   timer.unref?.();
   return () => clearInterval(timer);
 };
@@ -898,7 +912,7 @@ export const startSeoServer = ({
   port = Number(process.env.PORT || 3000),
 } = {}) => {
   const server = createSeoServer({ config, distDir, backend, fetchImpl, logger });
-  const stopWarming = keepTopicListWarm(backend, { intervalMs: config.cacheTtlMs });
+  const stopWarming = keepTopicListWarm(backend, { intervalMs: config.cacheTtlMs, logger });
   server.on('close', stopWarming);
   server.listen(port, '0.0.0.0', () => {
     logger.info(`Serving Horizon Blog with SEO rendering on port ${port}`);
