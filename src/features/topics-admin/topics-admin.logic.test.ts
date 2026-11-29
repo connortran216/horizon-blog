@@ -79,10 +79,67 @@ describe('changedFields', () => {
   })
 })
 
+const CONFLICT =
+  'A topic with this name or address already exists. Names are compared ignoring case.'
+
+const other = (id: number, name: string, slug = name.toLowerCase()): AdminTopic => ({
+  ...topic,
+  id,
+  name,
+  slug,
+})
+
+describe('topicAdminErrorCopy 409 attribution', () => {
+  const conflict = new ApiError('Topic already exists', 409)
+  const list = [other(1, 'Design'), other(2, 'Product', 'product-hub'), topic]
+
+  it('blames the name when another topic has it, ignoring case, on create', () => {
+    expect(topicAdminErrorCopy(conflict, { topics: list, name: 'design', slug: '' })).toEqual({
+      field: 'name',
+      message: CONFLICT,
+    })
+    // A typed address does not change that: the name is the clash.
+    expect(
+      topicAdminErrorCopy(conflict, { topics: list, name: 'DESIGN', slug: 'fresh' }).field,
+    ).toBe('name')
+  })
+
+  it('blames the address when only the slug is taken, on create', () => {
+    expect(
+      topicAdminErrorCopy(conflict, { topics: list, name: 'Growth', slug: 'product-hub' }),
+    ).toEqual({ field: 'slug', message: CONFLICT })
+  })
+
+  it('falls back to the form when neither is in the list, on create', () => {
+    expect(topicAdminErrorCopy(conflict, { topics: list, name: 'Growth', slug: 'growth' })).toEqual(
+      { field: 'form', message: CONFLICT },
+    )
+  })
+
+  it('blames the name when a rename matches another topic ignoring case', () => {
+    expect(
+      topicAdminErrorCopy(conflict, { topics: list, name: 'dEsIgN', selfId: topic.id }),
+    ).toEqual({ field: 'name', message: CONFLICT })
+  })
+
+  it('does not count the topic itself: its own name in another case is no clash', () => {
+    expect(topicAdminErrorCopy(conflict, { topics: list, name: 'ai', selfId: topic.id })).toEqual({
+      field: 'form',
+      message: CONFLICT,
+    })
+  })
+
+  it('falls back to the form on a rename that matches nobody', () => {
+    expect(
+      topicAdminErrorCopy(conflict, { topics: list, name: 'Other', selfId: topic.id }).field,
+    ).toBe('form')
+  })
+})
+
 describe('topicAdminErrorCopy', () => {
   it('maps each contract error to its copy and field', () => {
-    const copy = (status: number, message: string, slugGiven = false) =>
-      topicAdminErrorCopy(new ApiError(message, status), { slugGiven })
+    const copy = (status: number, message: string) =>
+      topicAdminErrorCopy(new ApiError(message, status))
 
     expect(copy(400, 'invalid topic: name is required')).toEqual({
       field: 'name',
@@ -106,11 +163,7 @@ describe('topicAdminErrorCopy', () => {
       field: 'slug',
       message: 'This name has no letters or digits to make an address from. Enter an address.',
     })
-    expect(copy(409, 'Topic already exists')).toEqual({
-      field: 'name',
-      message: 'A topic with this name or address already exists.',
-    })
-    expect(copy(409, 'Topic already exists', true).field).toBe('slug')
+    expect(copy(409, 'Topic already exists')).toEqual({ field: 'form', message: CONFLICT })
     expect(copy(404, 'Topic not found')).toEqual({
       field: 'form',
       message: 'This topic no longer exists.',
@@ -122,13 +175,23 @@ describe('topicAdminErrorCopy', () => {
   })
 
   it('falls back to the server text for an unknown 400', () => {
-    for (const text of [
-      'Invalid request data: Key: x',
-      'invalid topic: no fields to update',
-      'Topic slug cannot be changed',
-    ]) {
+    for (const text of ['invalid topic: no fields to update', 'Topic slug cannot be changed']) {
       expect(topicAdminErrorCopy(new ApiError(text, 400))).toEqual({ field: 'form', message: text })
     }
+  })
+
+  it('maps the gateway validation prefix to the generic save failure, not the raw text', () => {
+    expect(topicAdminErrorCopy(new ApiError('Invalid request data: Key: x', 400))).toEqual({
+      field: 'form',
+      message: 'The change could not be saved. Try again.',
+    })
+  })
+
+  it('tells the admin to sign in again on a 401', () => {
+    expect(topicAdminErrorCopy(new ApiError('Unauthorized', 401))).toEqual({
+      field: 'form',
+      message: 'Your session has ended. Sign in again, then retry.',
+    })
   })
 
   it('uses the generic save failure for anything else', () => {

@@ -31,9 +31,10 @@ const COPY = {
   descriptionTooLong: 'Use 2,000 characters or fewer.',
   slugFormat: 'Use lowercase letters, digits and single hyphens, like data-engineering.',
   slugNotDerivable: 'This name has no letters or digits to make an address from. Enter an address.',
-  conflict: 'A topic with this name or address already exists.',
+  conflict: 'A topic with this name or address already exists. Names are compared ignoring case.',
   gone: TOPIC_GONE_MESSAGE,
   denied: 'Your account can no longer manage topics.',
+  signedOut: 'Your session has ended. Sign in again, then retry.',
   saveFailed: 'The change could not be saved. Try again.',
 } as const
 
@@ -88,20 +89,47 @@ export interface TopicErrorCopy {
 }
 
 const DETAIL_PREFIX = 'invalid topic: '
+const GATEWAY_PREFIX = 'Invalid request data:'
+
+export interface TopicErrorContext {
+  /** The topics the client holds, used to tell which field a 409 is about. */
+  topics?: readonly AdminTopic[]
+  /** The submitted name (create or rename) and address (create only). */
+  name?: string
+  slug?: string
+  /** The topic being renamed; it never conflicts with itself. */
+  selfId?: number
+}
+
+/**
+ * The backend answers 409 for a taken name (compared ignoring case) and for a
+ * taken address alike, so the field is decided from the list already held:
+ * another topic's name, else another topic's address, else the form.
+ */
+const conflictField = (context: TopicErrorContext): TopicErrorCopy['field'] => {
+  const others = (context.topics ?? []).filter((topic) => topic.id !== context.selfId)
+  const name = context.name?.trim().toLowerCase()
+  const slug = context.slug?.trim()
+  if (name && others.some((topic) => topic.name.toLowerCase() === name)) return 'name'
+  if (slug && others.some((topic) => topic.slug === slug)) return 'slug'
+  return 'form'
+}
 
 export const topicAdminErrorCopy = (
   error: unknown,
-  context: { slugGiven?: boolean } = {},
+  context: TopicErrorContext = {},
 ): TopicErrorCopy => {
   if (!(error instanceof ApiError)) return { field: 'form', message: COPY.saveFailed }
 
+  if (error.status === 401) return { field: 'form', message: COPY.signedOut }
   if (error.status === 403) return { field: 'form', message: COPY.denied }
   if (error.status === 404) return { field: 'form', message: COPY.gone }
-  if (error.status === 409) {
-    return { field: context.slugGiven ? 'slug' : 'name', message: COPY.conflict }
-  }
+  if (error.status === 409) return { field: conflictField(context), message: COPY.conflict }
 
   if (error.status === 400) {
+    if (error.message.startsWith(GATEWAY_PREFIX)) {
+      return { field: 'form', message: COPY.saveFailed }
+    }
     const detail = error.message.startsWith(DETAIL_PREFIX)
       ? error.message.slice(DETAIL_PREFIX.length)
       : null
