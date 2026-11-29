@@ -23,6 +23,7 @@ import {
   Reveal,
   Skeleton,
   Stack,
+  Text,
   durationSeconds,
   hierarchyContext,
   standardEase,
@@ -57,6 +58,11 @@ interface BlogResultsListProps {
   withTopic?: boolean
   /** Where the language divider or notice goes, from `languageDividerPlacement`. */
   languageDivider?: LanguageDividerPlacement
+  /**
+   * A one-line status for the caller (the most-read fallback). Pass `''` when there is nothing to
+   * say: the live region stays mounted and only its text changes. Omit it for no region at all.
+   */
+  statusNotice?: string
 }
 
 const BlogResultsList = ({
@@ -74,6 +80,7 @@ const BlogResultsList = ({
   subject = 'the blog archive',
   withTopic = true,
   languageDivider,
+  statusNotice,
 }: BlogResultsListProps) => {
   const motionPolicy = useMotionPolicy()
   /*
@@ -117,6 +124,19 @@ const BlogResultsList = ({
   return (
     <>
       <Box ref={resultsRef} minW={0}>
+        {/* Live regions stay mounted through loading and errors, so a change in text is announced. */}
+        <LanguageNotice
+          language={
+            !loading && !error && posts.length > 0 && languageDivider?.kind === 'notice'
+              ? languageDivider.language
+              : undefined
+          }
+        />
+        {statusNotice === undefined ? null : (
+          <Text as="p" recipe="metadata" role="status" mb={statusNotice ? 6 : 0}>
+            {statusNotice}
+          </Text>
+        )}
         {loading ? (
           <Grid columns={GRID_COLUMNS} gap={8}>
             {Array.from({ length: pageSize }, (_unused, index) => (
@@ -142,10 +162,6 @@ const BlogResultsList = ({
                   {heading}
                 </Heading>
               </Stack>
-
-              {languageDivider?.kind === 'notice' ? (
-                <LanguageNotice language={languageDivider.language} />
-              ) : null}
 
               {dividerIndex === 0 ? <LanguageDivider language={dividerLanguage} /> : null}
 

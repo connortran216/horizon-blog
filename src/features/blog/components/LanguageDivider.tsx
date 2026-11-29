@@ -16,8 +16,18 @@ export const LanguageDivider = ({ language }: { language: PostLanguage }) => (
   </Stack>
 )
 
-export const LanguageNotice = ({ language }: { language: PostLanguage }) => (
-  <Text role="status" recipe="metadata" data-language-notice="">
-    No blogs in {languageName(language)} yet, so every language is shown.
+/**
+ * The one-line notice as a live region that stays mounted: screen readers announce a change to the
+ * text of a region that is already there, not one inserted with its text in place. Empty (and
+ * without the `data-language-notice` marker) when there is nothing to say.
+ */
+export const LanguageNotice = ({ language }: { language?: PostLanguage }) => (
+  <Text
+    role="status"
+    recipe="metadata"
+    mb={language ? 6 : 0}
+    {...(language ? { 'data-language-notice': '' } : {})}
+  >
+    {language ? `No blogs in ${languageName(language)} yet, so every language is shown.` : null}
   </Text>
 )

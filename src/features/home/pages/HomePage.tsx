@@ -14,6 +14,7 @@
  * itself so nothing here ever waits for it.
  */
 
+import { Box } from '@chakra-ui/react'
 import { useEffect, useMemo, useState } from 'react'
 import { FiArrowDown, FiArrowRight } from 'react-icons/fi'
 import { useLocation } from 'react-router-dom'
@@ -278,58 +279,65 @@ const HomePage = () => {
           wrapped around it would still have reserved its own padding.
         */}
           <Stack gap={12}>
-            {isLoading ? (
-              <Stack gap={8}>
-                <Skeleton
-                  shape={{ shape: 'media', aspectRatio: '16 / 10' }}
-                  label="the latest writing"
-                />
-                <Grid columns={3} gap={8}>
-                  {[0, 1, 2].map((index) => (
-                    <Skeleton
-                      key={`home-skeleton-${index}`}
-                      shape={{ shape: 'media', aspectRatio: '16 / 9' }}
-                    />
-                  ))}
-                </Grid>
-              </Stack>
-            ) : loadError ? (
-              <ErrorState failedAction="load the latest writing" detail={loadError} align="start">
-                <RetryAction
-                  failedAction="load the latest writing"
-                  onRetry={() => setReloadVersion((value) => value + 1)}
-                />
-              </ErrorState>
-            ) : signaturePost ? (
-              /* The pattern draws its own "Signature" eyebrow; a second one here
-               would be the duplicated hierarchy label this release removes. */
-              <Stack gap={6}>
-                {languageDivider.kind === 'notice' ? (
-                  <LanguageNotice language={languageDivider.language} />
-                ) : null}
-                <HeroArchivePreview post={signaturePost} />
-              </Stack>
-            ) : (
-              <EmptyState
-                subject="published blogs"
-                nextAction={
-                  canWrite
-                    ? 'Publish the first blog and set the tone from the very beginning.'
-                    : 'New writing appears here as it is published.'
+            <Box>
+              {/* A live region that stays mounted, so the notice is announced when its text arrives. */}
+              <LanguageNotice
+                language={
+                  !isLoading && !loadError && signaturePost && languageDivider.kind === 'notice'
+                    ? languageDivider.language
+                    : undefined
                 }
-                align="start"
-              >
-                <ActionLink
-                  standalone
-                  to={canWrite ? '/blog-editor' : user ? '/blog' : '/register'}
-                  underline="hover"
-                  color="action.primary"
-                  fontWeight="semibold"
+              />
+              {isLoading ? (
+                <Stack gap={8}>
+                  <Skeleton
+                    shape={{ shape: 'media', aspectRatio: '16 / 10' }}
+                    label="the latest writing"
+                  />
+                  <Grid columns={3} gap={8}>
+                    {[0, 1, 2].map((index) => (
+                      <Skeleton
+                        key={`home-skeleton-${index}`}
+                        shape={{ shape: 'media', aspectRatio: '16 / 9' }}
+                      />
+                    ))}
+                  </Grid>
+                </Stack>
+              ) : loadError ? (
+                <ErrorState failedAction="load the latest writing" detail={loadError} align="start">
+                  <RetryAction
+                    failedAction="load the latest writing"
+                    onRetry={() => setReloadVersion((value) => value + 1)}
+                  />
+                </ErrorState>
+              ) : signaturePost ? (
+                /* The pattern draws its own "Signature" eyebrow; a second one here
+               would be the duplicated hierarchy label this release removes. */
+                <Stack gap={6}>
+                  <HeroArchivePreview post={signaturePost} />
+                </Stack>
+              ) : (
+                <EmptyState
+                  subject="published blogs"
+                  nextAction={
+                    canWrite
+                      ? 'Publish the first blog and set the tone from the very beginning.'
+                      : 'New writing appears here as it is published.'
+                  }
+                  align="start"
                 >
-                  {canWrite ? 'Start writing' : user ? 'Explore the blog' : 'Join Horizon'}
-                </ActionLink>
-              </EmptyState>
-            )}
+                  <ActionLink
+                    standalone
+                    to={canWrite ? '/blog-editor' : user ? '/blog' : '/register'}
+                    underline="hover"
+                    color="action.primary"
+                    fontWeight="semibold"
+                  >
+                    {canWrite ? 'Start writing' : user ? 'Explore the blog' : 'Join Horizon'}
+                  </ActionLink>
+                </EmptyState>
+              )}
+            </Box>
 
             {/* Renders nothing until topics with blogs arrive; nothing here waits for it. */}
             <TopicRow topics={topics} heading="Browse by topic" />

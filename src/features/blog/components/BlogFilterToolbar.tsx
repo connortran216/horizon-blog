@@ -92,10 +92,7 @@ const BlogFilterToolbar = ({
   summary,
 }: BlogFilterToolbarProps) => {
   const offered = topic ? topics.find((item) => item.slug === topic) : undefined
-  const appliedName = useAppliedTopicName(
-    topic,
-    topic !== undefined && topicsSettled && !offered,
-  )
+  const appliedName = useAppliedTopicName(topic, topic !== undefined && topicsSettled && !offered)
   const topicName = offered?.name ?? appliedName
 
   const facets = useMemo<FilterFacet[]>(() => {

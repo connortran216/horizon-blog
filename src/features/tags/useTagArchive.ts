@@ -143,7 +143,8 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
   // Tag lists come from /posts/summaries, which the backend groups by language.
   const languageDivider = useMemo(
-    () => languageDividerPlacement({
+    () =>
+      languageDividerPlacement({
         posts,
         echo: applied.echo,
         grouped: true,

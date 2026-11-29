@@ -208,6 +208,30 @@ describe('BlogPage filters', () => {
     ).toBe('Latest blogs')
   })
 
+  it('keeps the fallback notice region mounted and fills only its text', async () => {
+    await open('/blog')
+    const before = Array.from(container.querySelectorAll('[role="status"]'))
+    expect(before.length).toBeGreaterThan(0)
+    expect(before.some((node) => node.textContent?.includes('Most read isn'))).toBe(false)
+
+    await act(async () => {
+      const el = select('Sort blogs')
+      el.value = 'most_read'
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await settle()
+
+    const after = Array.from(container.querySelectorAll('[role="status"]'))
+    expect(before.every((node) => after.includes(node))).toBe(true)
+    expect(
+      after.some(
+        (node) =>
+          node.textContent ===
+          "Most read isn't available right now, so the newest blogs come first.",
+      ),
+    ).toBe(true)
+  })
+
   it('labels the results Most read only when the backend applied most_read', async () => {
     service.getPublishedArchivePosts.mockResolvedValue({
       posts: [summary(1)],

@@ -147,12 +147,6 @@ const BlogPage = () => {
             <SeriesShelf compact />
           ) : null}
 
-          {mostReadFellBack ? (
-            <Text as="p" recipe="metadata" role="status">
-              {MOST_READ_FALLBACK_NOTICE}
-            </Text>
-          ) : null}
-
           <BlogResultsList
             posts={posts}
             total={total}
@@ -165,6 +159,7 @@ const BlogPage = () => {
             heading={resultsHeading}
             eyebrow={resultsEyebrow}
             languageDivider={languageDivider}
+            statusNotice={mostReadFellBack ? MOST_READ_FALLBACK_NOTICE : ''}
             emptyState={
               <EmptyState
                 subject="blogs"

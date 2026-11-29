@@ -160,6 +160,26 @@ describe('Home and the language order', () => {
     expect(container.querySelector('[data-language-divider]')).toBeNull()
   })
 
+  it('keeps the notice region mounted and changes only its text', async () => {
+    window.localStorage.setItem(LANGUAGE_PRIORITY_STORAGE_KEY, 'both')
+    getPublishedArchivePosts.mockResolvedValue(page([post(1, 'vi'), post(2, 'vi')], 'both'))
+    await mount()
+    const region = container.querySelector('[role="status"]')
+    expect(region).not.toBeNull()
+    expect(region?.textContent).toBe('')
+
+    getPublishedArchivePosts.mockResolvedValue(page([post(1, 'vi'), post(2, 'vi')], 'en'))
+    await act(async () => setPriority('en'))
+    for (let i = 0; i < 4; i += 1) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+
+    expect(container.querySelector('[role="status"]')).toBe(region)
+    expect(region?.textContent).toBe('No blogs in English yet, so every language is shown.')
+  })
+
   it('puts the divider inside Keep reading', async () => {
     window.localStorage.setItem(LANGUAGE_PRIORITY_STORAGE_KEY, 'en')
     getPublishedArchivePosts.mockResolvedValue(
