@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '../../core/services/api.service'
 import {
+  SEARCH_DEBOUNCE_MAX_MS,
   SEARCH_DEBOUNCE_MS,
+  SEARCH_DEBOUNCE_STEP_MS,
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   fullSearchPath,
@@ -25,8 +27,12 @@ const author = { id: 1, name: 'A', postCount: 1, href: '/authors/a-x' }
 const topic = { slug: 'ai', name: 'AI', postCount: 1, href: '/topics/ai' }
 
 describe('search constants', () => {
-  it('uses a 2 character floor, a 100 character cap and a 300 ms debounce', () => {
-    expect([SEARCH_MIN_CHARS, SEARCH_MAX_CHARS, SEARCH_DEBOUNCE_MS]).toEqual([2, 100, 300])
+  it('uses a 2 character floor, a 100 character cap and a 450 ms debounce', () => {
+    expect([SEARCH_MIN_CHARS, SEARCH_MAX_CHARS, SEARCH_DEBOUNCE_MS]).toEqual([2, 100, 450])
+  })
+
+  it('grows the debounce by 250 ms after an aborted request, up to 1000 ms', () => {
+    expect([SEARCH_DEBOUNCE_STEP_MS, SEARCH_DEBOUNCE_MAX_MS]).toEqual([250, 1000])
   })
 })
 

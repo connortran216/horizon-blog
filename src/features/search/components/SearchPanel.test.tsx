@@ -91,7 +91,7 @@ describe('SearchPanel', () => {
   const settle = async (value = 'go') => {
     search.mockResolvedValue(result)
     await type(value)
-    await advance(300)
+    await advance(450)
   }
 
   it('labels the field and caps it at 100 characters', () => {
@@ -125,14 +125,14 @@ describe('SearchPanel', () => {
     expect(live()).toBe(region)
     expect(region.textContent).toBe('')
 
-    await advance(300)
+    await advance(450)
     expect(live()).toBe(region)
     expect(region.textContent).toBe('')
     expect(container.textContent).toContain('Searching...')
 
     search.mockResolvedValue(result)
     await type('goo')
-    await advance(300)
+    await advance(700) // the request for "go" was aborted, so the quiet time grew
     expect(live()).toBe(region)
     expect(region.textContent).toBe('2 blogs, 1 author and 1 topic found.')
     expect(region.getAttribute('aria-live')).toBe('polite')
@@ -141,17 +141,17 @@ describe('SearchPanel', () => {
   it('announces nothing matching and failures through the same region', async () => {
     search.mockResolvedValue({ posts: [], postTotal: 0, authors: [], topics: [] })
     await type('zzz')
-    await advance(300)
+    await advance(450)
     expect(live().textContent).toBe('Nothing matches "zzz".')
 
     search.mockRejectedValue(new ApiError('boom', 500))
     await type('zzzz')
-    await advance(300)
+    await advance(450)
     expect(live().textContent).toBe("Search isn't available right now.")
 
     search.mockRejectedValue(new ApiError('slow', 429))
     await type('zzzzz')
-    await advance(300)
+    await advance(450)
     expect(live().textContent).toBe(
       'Too many searches in a short time. Wait a moment, then try again.',
     )

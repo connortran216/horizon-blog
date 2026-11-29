@@ -142,7 +142,7 @@ describe('NavbarSearch', () => {
   it('closes when a result is chosen', async () => {
     await open()
     await typeInto('ai')
-    await flush(300)
+    await flush(450)
     act(() => container.querySelector<HTMLAnchorElement>('a[href="/topics/ai"]')!.click())
     await flush()
 
@@ -157,7 +157,7 @@ describe('NavbarSearch', () => {
     })
     await open()
     await typeInto('go')
-    await flush(300)
+    await flush(450)
     expect(signal?.aborted).toBe(false)
 
     await keydown(field()!, 'Escape')

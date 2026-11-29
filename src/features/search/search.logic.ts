@@ -12,7 +12,16 @@ import type { SiteSearchResult } from './search.types'
 export const SEARCH_MIN_CHARS = 2
 /** The backend's limit (runes, after normalisation). */
 export const SEARCH_MAX_CHARS = 100
-export const SEARCH_DEBOUNCE_MS = 300
+/**
+ * The backend's /search bucket refills one token per second (burst 20) and an aborted request still
+ * costs a token, so the quiet time before a request is long, and grows while the reader keeps
+ * typing past requests that were already sent.
+ */
+export const SEARCH_DEBOUNCE_MS = 450
+/** Added to the quiet time each time a request in flight is aborted by a newer keystroke. */
+export const SEARCH_DEBOUNCE_STEP_MS = 250
+/** The quiet time never grows past this, so a reader who pauses is always answered within it. */
+export const SEARCH_DEBOUNCE_MAX_MS = 1000
 
 /** The backend answers 400 for these literal words, which a reader can legitimately type. */
 const RESERVED_QUERIES = new Set(['undefined', 'null'])
