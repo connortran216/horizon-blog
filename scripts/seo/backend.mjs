@@ -345,6 +345,13 @@ export const NEGATIVE_CACHE_TTL_MS = 60 * 1000;
 // used out first) so they keep the main queue when no visible list is at hand.
 export const KNOWN_TOPIC_MAX_ENTRIES = 200;
 
+// After this many normal releases in a row, the next one goes to the oldest waiting
+// low call, so steady normal traffic cannot starve it for good.
+export const LOW_PRIORITY_TURN_EVERY = 4;
+// A low call still waiting after this long is turned away with the busy answer, which
+// frees what it held (a lane slot) for the next lookup.
+export const LOW_PRIORITY_MAX_WAIT_MS = 5 * 1000;
+
 const busyError = () =>
   new BackendError('Backend topic requests are busy; try again shortly', {
     status: 503,
@@ -354,22 +361,29 @@ const busyError = () =>
 /**
  * Releases queued callers one per `intervalMs`, first come first served within a
  * priority. `acquire` resolves when the caller may send, and rejects at once, with
- * a transient 503, when that priority's queue is full.
+ * a transient 503, when that priority's queue is full. Normal callers go first, but
+ * every `lowTurnEvery`th release in a row goes to the oldest low caller waiting, and
+ * a low caller waiting longer than `lowMaxWaitMs` is rejected with the same 503.
  */
 export const createPacer = ({
   intervalMs = TOPIC_ROUTE_MIN_INTERVAL_MS,
   queueMax = TOPIC_ROUTE_QUEUE_MAX,
   lowQueueMax = UNKNOWN_TOPIC_IN_FLIGHT_MAX,
+  lowTurnEvery = LOW_PRIORITY_TURN_EVERY,
+  lowMaxWaitMs = LOW_PRIORITY_MAX_WAIT_MS,
   clock = () => performance.now(),
 } = {}) => {
   const queues = { normal: [], low: [] };
   const limits = { normal: queueMax, low: lowQueueMax };
   let lastRelease = -Infinity;
+  let normalInARow = 0;
   let timer;
 
   const drain = () => {
     timer = undefined;
-    const queue = queues.normal.length > 0 ? queues.normal : queues.low;
+    const lowsTurn = queues.low.length > 0 && normalInARow >= lowTurnEvery;
+    const priority = queues.normal.length > 0 && !lowsTurn ? 'normal' : 'low';
+    const queue = queues[priority];
     if (queue.length === 0) return;
     const wait = lastRelease + intervalMs - clock();
     if (wait > 0) {
@@ -377,7 +391,8 @@ export const createPacer = ({
       return;
     }
     lastRelease = clock();
-    queue.shift()();
+    normalInARow = priority === 'normal' ? normalInARow + 1 : 0;
+    queue.shift().release();
     if (queues.normal.length > 0 || queues.low.length > 0) {
       timer = setTimeout(drain, intervalMs);
     }
@@ -386,8 +401,19 @@ export const createPacer = ({
   const acquire = (priority = 'normal') => {
     const queue = queues[priority];
     if (queue.length >= limits[priority]) return Promise.reject(busyError());
-    return new Promise((resolve) => {
-      queue.push(resolve);
+    return new Promise((resolve, reject) => {
+      const waiter = { release: resolve };
+      if (priority === 'low') {
+        const deadline = setTimeout(() => {
+          queue.splice(queue.indexOf(waiter), 1);
+          reject(busyError());
+        }, lowMaxWaitMs);
+        waiter.release = () => {
+          clearTimeout(deadline);
+          resolve();
+        };
+      }
+      queue.push(waiter);
       if (!timer) drain();
     });
   };

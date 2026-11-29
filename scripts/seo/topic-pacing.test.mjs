@@ -3,10 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  LOW_PRIORITY_MAX_WAIT_MS,
+  LOW_PRIORITY_TURN_EVERY,
   NEGATIVE_CACHE_TTL_MS,
   TOPIC_ROUTE_MIN_INTERVAL_MS,
   UNKNOWN_TOPIC_QUEUE_MAX,
   createBackendClient,
+  createPacer,
 } from './backend.mjs';
 import { createSeoConfig } from './config.mjs';
 import { createSeoServer, keepTopicListWarm } from './server.mjs';
@@ -397,6 +400,138 @@ describe('what counts as an unknown topic', () => {
     await expect(backend.getPublicTopic('odd')).rejects.toMatchObject({ status: 404 });
 
     expect(detailCalls(topicCalls)).toHaveLength(1);
+  });
+});
+
+describe('the low priority queue under steady normal traffic', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const clock = () => Date.now();
+  const flush = (ms) => vi.advanceTimersByTimeAsync(ms);
+
+  it('gives a waiting low call a turn after a few normal ones, inside the limiter', async () => {
+    vi.useFakeTimers();
+    const port = createGoRateLimiterPort({ now: clock });
+    const pacer = createPacer({ clock });
+    const sent = () => port.isAllowed('gateway');
+    let normalReleases = 0;
+    let normalAtEnqueue;
+    let normalAtLow;
+
+    // Normal calls arrive every 100 ms for 30 s, faster than the pacer releases them.
+    for (let tick = 0; tick < 300; tick += 1) {
+      pacer.acquire('normal').then(
+        () => {
+          sent();
+          normalReleases += 1;
+        },
+        () => {},
+      );
+      if (tick === 5) {
+        normalAtEnqueue = normalReleases;
+        pacer.acquire('low').then(
+          () => {
+            sent();
+            normalAtLow = normalReleases;
+          },
+          () => {},
+        );
+      }
+      await flush(100);
+    }
+
+    expect(normalAtLow).toBeDefined();
+    expect(normalAtLow - normalAtEnqueue).toBeLessThanOrEqual(LOW_PRIORITY_TURN_EVERY);
+    expect(port.stats.refused).toBe(0);
+  });
+
+  it('rejects a low call that has waited past its deadline, and frees what it held', async () => {
+    vi.useFakeTimers();
+    const pacer = createPacer({ clock, lowTurnEvery: Infinity, lowQueueMax: 1 });
+    for (let tick = 0; tick < 10; tick += 1) pacer.acquire('normal').catch(() => {});
+    let outcome = 'pending';
+    pacer.acquire('low').then(
+      () => {
+        outcome = 'released';
+      },
+      (error) => {
+        outcome = error;
+      },
+    );
+
+    // Normal calls keep arriving; the low one gets no turn of its own here.
+    for (let elapsed = 0; elapsed < LOW_PRIORITY_MAX_WAIT_MS - 200; elapsed += 100) {
+      pacer.acquire('normal').catch(() => {});
+      await flush(100);
+    }
+    expect(outcome).toBe('pending');
+    await flush(300);
+
+    expect(outcome).toMatchObject({ status: 503, transient: true });
+
+    // The one low place is free again: a new low call waits instead of being turned away.
+    let again = 'pending';
+    pacer.acquire('low').then(
+      () => {
+        again = 'released';
+      },
+      () => {
+        again = 'rejected';
+      },
+    );
+    await flush(100);
+    expect(again).toBe('pending');
+  });
+
+  it('frees the lane slot when a hidden-topic lookup times out in the queue', async () => {
+    vi.useFakeTimers();
+    const slugs = Array.from({ length: 300 }, (_, index) => `topic-${index}`);
+    const { fetchImpl } = createLimitedBackend({ visible: slugs, unlimited: true });
+    const backend = createBackendClient(createSeoConfig({}), {
+      fetchImpl,
+      now: clock,
+      topicPacing: { clock, lowTurnEvery: Infinity },
+    });
+    const listed = backend.listPublicTopics();
+    await flush(1);
+    await listed;
+
+    let outcome = 'pending';
+    backend.getPublicTopic('ghost').then(
+      () => {
+        outcome = 'ok';
+      },
+      (error) => {
+        outcome = error.status;
+      },
+    );
+    for (let tick = 0; tick < 80; tick += 1) {
+      backend.getPublicTopic(slugs[tick]).catch(() => {});
+      await flush(100);
+    }
+    expect(outcome).toBe(503);
+
+    await flush(30_000);
+    const next = backend.getPublicTopic('ghost-two').then(
+      () => 'ok',
+      (error) => error.status,
+    );
+    await flush(1_000);
+    expect(await next).toBe(404);
+  });
+
+  it('keeps normal calls first come first served', async () => {
+    vi.useFakeTimers();
+    const pacer = createPacer({ clock });
+    const order = [];
+    for (let index = 0; index < 6; index += 1) {
+      pacer.acquire('normal').then(() => order.push(index));
+    }
+    await flush(2_000);
+
+    expect(order).toEqual([0, 1, 2, 3, 4, 5]);
   });
 });
 
