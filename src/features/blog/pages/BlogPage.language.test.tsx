@@ -72,8 +72,11 @@ const open = async (path: string) => {
 }
 
 const sequence = () =>
-  Array.from(container.querySelectorAll('[data-blog-result], [data-language-divider]')).map((node) =>
-    node.hasAttribute('data-language-divider') ? 'divider' : node.getAttribute('data-blog-result'),
+  Array.from(container.querySelectorAll('[data-blog-result], [data-language-divider]')).map(
+    (node) =>
+      node.hasAttribute('data-language-divider')
+        ? 'divider'
+        : node.getAttribute('data-blog-result'),
   )
 
 beforeEach(() => {

@@ -171,9 +171,7 @@ function FilterBarEntry({ state }: { readonly state: string }) {
   const [sort, setSort] = useState<string>('newest')
   const hasFacets = state === 'with filters' || state === 'sort disabled'
   const [facetValues, setFacetValues] = useState<Record<string, string>>(
-    state === 'with filters'
-      ? { topic: 'engineering', language: 'en' }
-      : SAMPLE_FACET_DEFAULTS,
+    state === 'with filters' ? { topic: 'engineering', language: 'en' } : SAMPLE_FACET_DEFAULTS,
   )
 
   return (

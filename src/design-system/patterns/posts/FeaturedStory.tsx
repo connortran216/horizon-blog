@@ -87,7 +87,11 @@ export const FeaturedStory = forwardRef<HTMLElement, FeaturedStoryProps>(functio
         <Box display="flex" flexDirection="column" gap={space[4]} minW={0}>
           <PostKickerRow label={resolvedLabel} topic={post.topic} />
 
-          <Heading as={titleAs} recipe={presentation.titleRecipe} lang={post.metadata.language ?? undefined}>
+          <Heading
+            as={titleAs}
+            recipe={presentation.titleRecipe}
+            lang={post.metadata.language ?? undefined}
+          >
             <ActionLink
               to={post.href}
               underline="hover"
@@ -100,10 +104,10 @@ export const FeaturedStory = forwardRef<HTMLElement, FeaturedStoryProps>(functio
 
           {excerpt ? (
             <Text
- recipe="body"
- lineClamp={presentation.excerptLines}
- lang={post.metadata.language ?? undefined}
- >
+              recipe="body"
+              lineClamp={presentation.excerptLines}
+              lang={post.metadata.language ?? undefined}
+            >
               {excerpt}
             </Text>
           ) : null}

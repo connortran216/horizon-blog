@@ -60,7 +60,11 @@ describe('LanguagePriorityMenu', () => {
       'English first',
       'Vietnamese first',
     ])
-    expect(items.map((item) => item.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false'])
+    expect(items.map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ])
   })
 
   it('stores a new choice and updates the trigger', () => {

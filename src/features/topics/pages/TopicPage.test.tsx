@@ -412,8 +412,12 @@ describe('TopicPage language divider', () => {
 
     const divider = container.querySelector('[data-language-divider]')
     expect(divider?.textContent).toContain('English blogs come first. The rest follow.')
-    const ids = Array.from(container.querySelectorAll('[data-blog-result], [data-language-divider]')).map(
-      (node) => (node.hasAttribute('data-language-divider') ? 'divider' : node.getAttribute('data-blog-result')),
+    const ids = Array.from(
+      container.querySelectorAll('[data-blog-result], [data-language-divider]'),
+    ).map((node) =>
+      node.hasAttribute('data-language-divider')
+        ? 'divider'
+        : node.getAttribute('data-blog-result'),
     )
     expect(ids).toEqual(['1', '2', 'divider', '3'])
   })

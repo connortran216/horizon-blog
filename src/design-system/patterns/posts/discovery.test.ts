@@ -313,7 +313,9 @@ describe('filter facets', () => {
   const state = { query: 'dns', selectedTags: ['python'] }
 
   it('lists facet chips after the query and tags', () => {
-    expect(activeFilterChips(state, [topic, language]).map((chip) => [chip.kind, chip.label])).toEqual([
+    expect(
+      activeFilterChips(state, [topic, language]).map((chip) => [chip.kind, chip.label]),
+    ).toEqual([
       ['query', 'Search: dns'],
       ['tag', '#python'],
       ['facet', 'Topic: Engineering'],

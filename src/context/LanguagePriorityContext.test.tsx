@@ -69,7 +69,9 @@ describe('LanguagePriorityProvider', () => {
   it('follows a storage event for its key', async () => {
     await mount()
     await act(async () => {
-      window.dispatchEvent(new StorageEvent('storage', { key: LANGUAGE_PRIORITY_STORAGE_KEY, newValue: 'vi' }))
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: LANGUAGE_PRIORITY_STORAGE_KEY, newValue: 'vi' }),
+      )
     })
     expect(container.textContent).toBe('vi')
   })

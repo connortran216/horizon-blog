@@ -9,7 +9,9 @@ const base = { grouped: true, languageFiltered: false, page: 1 }
 
 describe('languageDividerPlacement', () => {
   it('none for search results', () => {
-    expect(languageDividerPlacement({ ...base, grouped: false, posts: [en, vi], echo: 'en' })).toEqual({
+    expect(
+      languageDividerPlacement({ ...base, grouped: false, posts: [en, vi], echo: 'en' }),
+    ).toEqual({
       kind: 'none',
     })
   })
@@ -21,12 +23,18 @@ describe('languageDividerPlacement', () => {
   })
 
   it('none for both or a missing echo', () => {
-    expect(languageDividerPlacement({ ...base, posts: [en, vi], echo: 'both' })).toEqual({ kind: 'none' })
-    expect(languageDividerPlacement({ ...base, posts: [en, vi], echo: undefined })).toEqual({ kind: 'none' })
+    expect(languageDividerPlacement({ ...base, posts: [en, vi], echo: 'both' })).toEqual({
+      kind: 'none',
+    })
+    expect(languageDividerPlacement({ ...base, posts: [en, vi], echo: undefined })).toEqual({
+      kind: 'none',
+    })
   })
 
   it('none when every post is in the preferred language', () => {
-    expect(languageDividerPlacement({ ...base, posts: [en, en], echo: 'en' })).toEqual({ kind: 'none' })
+    expect(languageDividerPlacement({ ...base, posts: [en, en], echo: 'en' })).toEqual({
+      kind: 'none',
+    })
     expect(languageDividerPlacement({ ...base, posts: [], echo: 'en' })).toEqual({ kind: 'none' })
   })
 

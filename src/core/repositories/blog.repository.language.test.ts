@@ -97,7 +97,9 @@ describe('language_priority on list requests', () => {
   })
 
   it('never sends it on the most-read list', async () => {
-    const get = vi.spyOn(apiService, 'get').mockResolvedValue({ data: [], limit: 6, source: 'latest' } as never)
+    const get = vi
+      .spyOn(apiService, 'get')
+      .mockResolvedValue({ data: [], limit: 6, source: 'latest' } as never)
 
     await repo().getTrendingPosts(6)
 
@@ -188,7 +190,12 @@ describe('topic, language and sort on list requests', () => {
     const get = vi.spyOn(apiService, 'get').mockResolvedValue(page as never)
 
     await repo().getPublishedPostSummaries({ page: 1, limit: 10 })
-    await repo().getPublishedPostSummaries({ page: 1, limit: 10, tags: [], languagePriority: 'both' })
+    await repo().getPublishedPostSummaries({
+      page: 1,
+      limit: 10,
+      tags: [],
+      languagePriority: 'both',
+    })
     await repo().searchPostRecords({ q: '', tags: [], page: 1, limit: 10 })
     await repo().getRelatedPosts('7', 3)
 

@@ -50,7 +50,11 @@ describe('archive routing with filters', () => {
     })
 
     expect(get.mock.calls[0][0]).toBe('/search/posts')
-    expect(get.mock.calls[0][1]).toMatchObject({ tags: 'react', topic: 'engineering', language: 'en' })
+    expect(get.mock.calls[0][1]).toMatchObject({
+      tags: 'react',
+      topic: 'engineering',
+      language: 'en',
+    })
     expect(get.mock.calls[0][1]).not.toHaveProperty('sort')
     expect(page.grouped).toBe(false)
     expect(page.sort).toBeUndefined()

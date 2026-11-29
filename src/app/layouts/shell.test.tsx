@@ -358,7 +358,10 @@ describe('the language order control in the header', () => {
 
     const tag = html.match(/<button[^>]*aria-label="Language order: Both languages"[^>]*>/)?.[0]
     expect(tag).toBeDefined()
-    const cls = tag!.match(/class="([^"]+)"/)![1].split(' ').find((t) => t.startsWith('css-'))!
+    const cls = tag!
+      .match(/class="([^"]+)"/)![1]
+      .split(' ')
+      .find((t) => t.startsWith('css-'))!
     const rules = rulesForClass(html, cls)
 
     // Not in the 320px bar (it is in the mobile menu); shown from `sm`.

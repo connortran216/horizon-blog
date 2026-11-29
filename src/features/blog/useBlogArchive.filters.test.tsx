@@ -58,11 +58,13 @@ describe('useBlogArchive filters', () => {
     })
 
   const open = async (path: string) => {
-    await act(async () => root.render(
+    await act(async () =>
+      root.render(
         <MemoryRouter key={path} initialEntries={[path]}>
           <Probe />
         </MemoryRouter>,
-      ))
+      ),
+    )
     await settle()
   }
 

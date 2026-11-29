@@ -68,7 +68,9 @@ describe('FilterBar facets', () => {
     ] as const) {
       const select = labelled(doc, name)
       expect(select?.tagName).toBe('SELECT')
-      expect(Array.from(select!.querySelectorAll('option')).map((o) => o.textContent)).toEqual(options)
+      expect(Array.from(select!.querySelectorAll('option')).map((o) => o.textContent)).toEqual(
+        options,
+      )
     }
   })
 
@@ -112,7 +114,9 @@ describe('FilterBar facets', () => {
     })
 
     expect(doc.body.textContent).toContain('Topic: Engineering')
-    expect(doc.querySelector('button[aria-label="Remove the Engineering topic filter"]')).not.toBeNull()
+    expect(
+      doc.querySelector('button[aria-label="Remove the Engineering topic filter"]'),
+    ).not.toBeNull()
     expect(doc.body.textContent).toContain('Clear all filters')
     expect(doc.querySelectorAll('button[aria-label^="Remove the"]')).toHaveLength(1)
   })

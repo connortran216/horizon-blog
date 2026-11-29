@@ -146,7 +146,12 @@ describe('BlogPage filters', () => {
   })
 
   it('names an applied hidden topic from its detail', async () => {
-    service.getPublicTopic.mockResolvedValue({ ...topics[0], slug: 'secret', name: 'Secret Lab', hidden: true })
+    service.getPublicTopic.mockResolvedValue({
+      ...topics[0],
+      slug: 'secret',
+      name: 'Secret Lab',
+      hidden: true,
+    })
 
     await open('/blog?topic=secret')
 
@@ -169,9 +174,9 @@ describe('BlogPage filters', () => {
     )
     // The control keeps the reader's choice, the list says what it is.
     expect(select('Sort blogs').value).toBe('most_read')
-    expect(container.querySelector('#blog-results-heading')?.previousElementSibling?.textContent).toBe(
-      'Latest blogs',
-    )
+    expect(
+      container.querySelector('#blog-results-heading')?.previousElementSibling?.textContent,
+    ).toBe('Latest blogs')
   })
 
   it('labels the results Most read only when the backend applied most_read', async () => {
@@ -186,9 +191,9 @@ describe('BlogPage filters', () => {
 
     await open('/blog?sort=most_read')
 
-    expect(container.querySelector('#blog-results-heading')?.previousElementSibling?.textContent).toBe(
-      'Most read',
-    )
+    expect(
+      container.querySelector('#blog-results-heading')?.previousElementSibling?.textContent,
+    ).toBe('Most read')
     expect(container.textContent).not.toContain("Most read isn't available")
   })
 
@@ -198,9 +203,10 @@ describe('BlogPage filters', () => {
     const sort = select('Sort blogs')
     expect(sort.disabled).toBe(true)
     expect(sort.value).toBe('most_read')
-    expect(container.querySelector(`#${CSS.escape(sort.getAttribute('aria-describedby')!)}`)?.textContent).toBe(
-      'Search results are ordered by relevance.',
-    )
+    expect(
+      container.querySelector(`#${CSS.escape(sort.getAttribute('aria-describedby')!)}`)
+        ?.textContent,
+    ).toBe('Search results are ordered by relevance.')
     expect(lastOptions().sort).toBeUndefined()
     expect(container.textContent).not.toContain("Most read isn't available")
     expect(container.querySelector('h2#blog-results-heading')?.textContent).toBe('Search results')
@@ -222,7 +228,9 @@ describe('BlogPage filters', () => {
     expect(container.querySelector('h2#blog-results-heading')?.textContent).toBe('Filtered blogs')
     expect(container.textContent).toContain('Topic: Engineering')
     expect(container.textContent).toContain('Language: Vietnamese only')
-    expect(container.querySelector('button[aria-label="Remove the language filter"]')).not.toBeNull()
+    expect(
+      container.querySelector('button[aria-label="Remove the language filter"]'),
+    ).not.toBeNull()
   })
 
   it('draws no language divider under a language filter', async () => {

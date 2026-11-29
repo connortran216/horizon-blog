@@ -27,11 +27,7 @@ const Probe = () => {
   setPriority = useLanguagePriority().setPriority
   const { page, languageDivider } = useBlogArchive(10)
   const { search } = useLocation()
-  return (
-    <output>
-      {`${search}|page=${page}|${languageDivider.kind}`}
-    </output>
-  )
+  return <output>{`${search}|page=${page}|${languageDivider.kind}`}</output>
 }
 
 describe('useBlogArchive language order', () => {

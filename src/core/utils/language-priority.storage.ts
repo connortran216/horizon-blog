@@ -14,7 +14,9 @@ const getDefaultStorage = (): Storage | undefined => {
 }
 
 /** A missing, invalid or unreadable value is `both`. */
-export const readLanguagePriority = (storage: Storage | undefined = getDefaultStorage()): LanguagePriority => {
+export const readLanguagePriority = (
+  storage: Storage | undefined = getDefaultStorage(),
+): LanguagePriority => {
   if (!storage) return 'both'
   try {
     return parseLanguagePriority(storage.getItem(LANGUAGE_PRIORITY_STORAGE_KEY))

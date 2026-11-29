@@ -7,7 +7,10 @@ import { getBlogService } from '../../core'
  * loaded yet). Until `GET /topics/{slug}` answers, and when it fails or says 404, the slug itself
  * stands in, so the control never names a different filter than the one applied.
  */
-export const useAppliedTopicName = (slug: string | undefined, enabled: boolean): string | undefined => {
+export const useAppliedTopicName = (
+  slug: string | undefined,
+  enabled: boolean,
+): string | undefined => {
   const [resolved, setResolved] = useState<{ slug: string; name: string } | null>(null)
 
   useEffect(() => {

@@ -57,10 +57,7 @@ export function isFacetActive(facet: FilterFacet): boolean {
   return fallback !== undefined && facet.value !== fallback
 }
 
-export function hasActiveFilters(
-  state: FilterState,
-  facets: readonly FilterFacet[] = [],
-): boolean {
+export function hasActiveFilters(state: FilterState, facets: readonly FilterFacet[] = []): boolean {
   return (
     state.query.trim().length > 0 || state.selectedTags.length > 0 || facets.some(isFacetActive)
   )
@@ -151,7 +148,9 @@ export function activeFilterChips(
     if (!isFacetActive(facet)) continue
 
     const label =
-      facet.chipLabel ?? facet.options.find((option) => option.value === facet.value)?.label ?? facet.value
+      facet.chipLabel ??
+      facet.options.find((option) => option.value === facet.value)?.label ??
+      facet.value
 
     chips.push({
       key: `facet:${facet.id}`,

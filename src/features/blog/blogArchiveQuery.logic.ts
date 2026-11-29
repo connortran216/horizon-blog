@@ -34,7 +34,8 @@ export const readArchiveFilters = (searchParams: URLSearchParams): ArchiveFilter
 
   const language = searchParams.get('language')
   if (language !== null) {
-    const normalized = language === 'en' || language === 'vi' ? normalizePostLanguage(language) : null
+    const normalized =
+      language === 'en' || language === 'vi' ? normalizePostLanguage(language) : null
     if (normalized) filters.language = normalized
     else invalidKeys.push('language')
   }

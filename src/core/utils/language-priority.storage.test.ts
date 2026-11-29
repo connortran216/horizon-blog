@@ -14,9 +14,13 @@ const memoryStorage = (initial: Record<string, string> = {}) => {
 
 describe('language priority storage', () => {
   it('reads a stored value', () => {
-    expect(readLanguagePriority(memoryStorage({ [LANGUAGE_PRIORITY_STORAGE_KEY]: 'vi' }))).toBe('vi')
+    expect(readLanguagePriority(memoryStorage({ [LANGUAGE_PRIORITY_STORAGE_KEY]: 'vi' }))).toBe(
+      'vi',
+    )
     expect(readLanguagePriority(memoryStorage())).toBe('both')
-    expect(readLanguagePriority(memoryStorage({ [LANGUAGE_PRIORITY_STORAGE_KEY]: 'zz' }))).toBe('both')
+    expect(readLanguagePriority(memoryStorage({ [LANGUAGE_PRIORITY_STORAGE_KEY]: 'zz' }))).toBe(
+      'both',
+    )
   })
 
   it('returns both when getItem throws', () => {

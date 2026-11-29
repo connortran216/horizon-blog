@@ -52,9 +52,7 @@ const render = (languageDivider?: LanguageDividerPlacement) =>
 
 /** Ids of the result cards and the divider, in document order. */
 const sequence = (doc: Document) =>
-  Array.from(
-    doc.querySelectorAll('[data-blog-result], [data-language-divider]'),
-  ).map((node) =>
+  Array.from(doc.querySelectorAll('[data-blog-result], [data-language-divider]')).map((node) =>
     node.hasAttribute('data-language-divider') ? 'divider' : node.getAttribute('data-blog-result'),
   )
 

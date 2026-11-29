@@ -236,7 +236,9 @@ export class ApiBlogRepository implements IBlogRepository {
       ...(response.language_priority !== undefined
         ? { languagePriority: parseLanguagePriority(response.language_priority) }
         : {}),
-      ...(response.sort === 'latest' || response.sort === 'most_read' ? { sort: response.sort } : {}),
+      ...(response.sort === 'latest' || response.sort === 'most_read'
+        ? { sort: response.sort }
+        : {}),
     }
   }
 

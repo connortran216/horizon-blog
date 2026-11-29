@@ -21,7 +21,10 @@ describe('readArchiveFilters', () => {
 
   it('defaults to latest and no filters', () => {
     expect(readArchiveFilters(params(''))).toEqual({ sort: 'latest', invalidKeys: [] })
-    expect(readArchiveFilters(params('q=x&tags=a&page=2'))).toEqual({ sort: 'latest', invalidKeys: [] })
+    expect(readArchiveFilters(params('q=x&tags=a&page=2'))).toEqual({
+      sort: 'latest',
+      invalidKeys: [],
+    })
   })
 
   it('flags an unknown language, an unknown sort and a non-slug topic as invalid', () => {
@@ -31,7 +34,14 @@ describe('readArchiveFilters', () => {
   })
 
   it('flags empty values and the strings undefined and null as invalid', () => {
-    for (const query of ['topic=', 'language=', 'sort=', 'language=undefined', 'sort=null', 'topic=NULL']) {
+    for (const query of [
+      'topic=',
+      'language=',
+      'sort=',
+      'language=undefined',
+      'sort=null',
+      'topic=NULL',
+    ]) {
       const filters = readArchiveFilters(params(query))
       expect(filters.invalidKeys).toHaveLength(1)
       expect(filters.topic).toBeUndefined()
