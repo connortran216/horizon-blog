@@ -796,7 +796,8 @@ describe('SEO backend adapter topics', () => {
         transient: false,
       });
     }
-    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    // The unknown slug is asked once; its 404 is remembered apart from the cache.
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
   it('asks nothing for a slug that is not a slug', async () => {

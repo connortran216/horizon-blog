@@ -282,6 +282,124 @@ describe('lookups of slugs that are not in the visible list', () => {
   }, 20_000);
 });
 
+describe('unknown slugs while the visible list is unavailable', () => {
+  const HOUR = 60 * 60 * 1000;
+
+  it('keeps unknown slugs out of the main queue, keeps real topics at 200, and remembers 404s', async () => {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    let now = 1_000;
+    let listDown = false;
+    const { fetchImpl: inner, topicCalls } = createLimitedBackend({
+      unknownGate: gate,
+      unlimited: true,
+    });
+    const fetchImpl = vi.fn(async (url, init) => {
+      if (listDown && new URL(url).pathname === '/topics') return json({ error: 'down' }, 500);
+      return inner(url, init);
+    });
+    const backend = createBackendClient(createSeoConfig({}), {
+      fetchImpl,
+      now: () => now,
+      topicPacing: { intervalMs: 1 },
+    });
+    await backend.listPublicTopics();
+    await Promise.all(VISIBLE.map((slug) => backend.getPublicTopic(slug)));
+
+    // The list and the cached topics age out and the list cannot be reloaded.
+    now += 2 * HOUR;
+    listDown = true;
+    topicCalls.length = 0;
+
+    const unknown = [];
+    const real = [];
+    for (let index = 0; index < 200; index += 1) {
+      unknown.push(
+        backend.getPublicTopic(`made-up-${index}`).then(
+          () => 'ok',
+          (error) => error.status,
+        ),
+      );
+      if (index % 20 === 0) real.push(backend.getPublicTopic(VISIBLE[index / 20]));
+    }
+
+    const realTopics = await Promise.all(real);
+    expect(realTopics.map((topic) => topic.slug)).toEqual(VISIBLE);
+
+    release();
+    const statuses = await Promise.all(unknown);
+    // Unknown slugs wait in the small lane (one in flight, a few queued) and the rest
+    // are turned away; none of them crowded the main queue.
+    expect(statuses.filter((status) => status === 404)).toHaveLength(UNKNOWN_TOPIC_QUEUE_MAX + 1);
+    expect(statuses.filter((status) => status === 503)).toHaveLength(200 - UNKNOWN_TOPIC_QUEUE_MAX - 1);
+    expect(detailCalls(topicCalls).filter((call) => call.pathname.includes('made-up'))).toHaveLength(
+      UNKNOWN_TOPIC_QUEUE_MAX + 1,
+    );
+
+    const before = detailCalls(topicCalls).length;
+    await expect(backend.getPublicTopic('made-up-0')).rejects.toMatchObject({ status: 404 });
+    await expect(backend.getPublicTopic('made-up-0')).rejects.toMatchObject({ status: 404 });
+    expect(detailCalls(topicCalls)).toHaveLength(before);
+  }, 20_000);
+
+  it('remembers a 404 for a slug asked while the list is unavailable', async () => {
+    const { fetchImpl, topicCalls } = createLimitedBackend({ listStatus: 500, unlimited: true });
+    const backend = createBackendClient(createSeoConfig({}), {
+      fetchImpl,
+      topicPacing: { intervalMs: 1 },
+    });
+
+    await expect(backend.getPublicTopic('made-up')).rejects.toMatchObject({ status: 404 });
+    await expect(backend.getPublicTopic('made-up')).rejects.toMatchObject({ status: 404 });
+
+    expect(detailCalls(topicCalls)).toHaveLength(1);
+  });
+});
+
+describe('what counts as an unknown topic', () => {
+  const backendAnswering = (answer) => {
+    const { fetchImpl: inner, topicCalls } = createLimitedBackend({ unlimited: true });
+    const fetchImpl = vi.fn(async (url, init) => {
+      if (new URL(url).pathname !== '/topics/odd') return inner(url, init);
+      topicCalls.push({ pathname: '/topics/odd', at: performance.now() });
+      return answer();
+    });
+    const backend = createBackendClient(createSeoConfig({}), {
+      fetchImpl,
+      topicPacing: { intervalMs: 1 },
+    });
+    return { backend, topicCalls };
+  };
+
+  it.each([
+    ['403', () => json({ error: 'forbidden' }, 403)],
+    ['400', () => json({ error: 'bad' }, 400)],
+    ['a payload for another topic', () => json({ data: detailFor('other') })],
+  ])('does not remember %s, and still answers not found', async (_, answer) => {
+    const { backend, topicCalls } = backendAnswering(answer);
+    await backend.listPublicTopics();
+    topicCalls.length = 0;
+
+    await expect(backend.getPublicTopic('odd')).rejects.toMatchObject({ status: 404 });
+    await expect(backend.getPublicTopic('odd')).rejects.toMatchObject({ status: 404 });
+
+    expect(detailCalls(topicCalls)).toHaveLength(2);
+  });
+
+  it('remembers a 404 from the backend', async () => {
+    const { backend, topicCalls } = backendAnswering(() => json({ error: 'nope' }, 404));
+    await backend.listPublicTopics();
+    topicCalls.length = 0;
+
+    await expect(backend.getPublicTopic('odd')).rejects.toMatchObject({ status: 404 });
+    await expect(backend.getPublicTopic('odd')).rejects.toMatchObject({ status: 404 });
+
+    expect(detailCalls(topicCalls)).toHaveLength(1);
+  });
+});
+
 describe('through the gateway', () => {
   let distDir;
   let server;

@@ -341,6 +341,9 @@ export const UNKNOWN_TOPIC_QUEUE_MAX = 5;
 // Slugs the backend answered 404 for, remembered apart from the main cache.
 export const NEGATIVE_CACHE_MAX_ENTRIES = 200;
 export const NEGATIVE_CACHE_TTL_MS = 60 * 1000;
+// Slugs the backend has answered with a topic, remembered (bounded, least recently
+// used out first) so they keep the main queue when no visible list is at hand.
+export const KNOWN_TOPIC_MAX_ENTRIES = 200;
 
 const busyError = () =>
   new BackendError('Backend topic requests are busy; try again shortly', {
@@ -463,6 +466,17 @@ export const createBackendClient = (
     inFlightMax: UNKNOWN_TOPIC_IN_FLIGHT_MAX,
     queueMax: UNKNOWN_TOPIC_QUEUE_MAX,
   });
+  const knownTopics = new Set();
+  // Until a list has loaded once, nothing says which slugs are real (a cold start),
+  // so lookups keep the main queue; afterwards a missing list sends strangers aside.
+  let topicListSeen = false;
+  const rememberKnownTopic = (slug) => {
+    knownTopics.delete(slug);
+    knownTopics.add(slug);
+    if (knownTopics.size > KNOWN_TOPIC_MAX_ENTRIES) {
+      knownTopics.delete(knownTopics.values().next().value);
+    }
+  };
   const unknownTopics = createNegativeCache({
     maxEntries: NEGATIVE_CACHE_MAX_ENTRIES,
     ttlMs: NEGATIVE_CACHE_TTL_MS,
@@ -691,35 +705,36 @@ export const createBackendClient = (
   // One request per topic, then served from the cache. Every call to the topic
   // routes goes through the pacer (see TOPIC_ROUTE_MIN_INTERVAL_MS). A slug the
   // cached visible list does not carry (hidden, new, or made up) is looked up in its
-  // own small lane at low priority, and a 404 there is remembered for a minute; with
-  // no list at hand every lookup takes the main paced queue. An unknown topic throws
-  // and is never stored in the main cache.
+  // own small lane at low priority; so is every slug that has not been seen as a
+  // topic while no list is at hand. A 404 from the backend is remembered for a
+  // minute on every path. An unknown topic throws and is never stored in the main
+  // cache.
   const getPublicTopic = (slug) => {
     if (!isTopicSlug(slug)) return Promise.reject(topicNotFound());
     if (unknownTopics.has(slug)) return Promise.reject(topicNotFound());
 
     return cache.load(`topic:${slug}`, async () => {
       const lookup = async (pacing) => {
+        let payload;
         try {
-          const payload = await requestJson(toTopicApiPath(slug), {}, pacing);
-          return normalizeTopicDetail(payload?.data ?? payload, slug);
+          payload = await requestJson(toTopicApiPath(slug), {}, pacing);
         } catch (error) {
-          if (error instanceof BackendError && !error.transient && error.status !== 404) {
-            throw topicNotFound();
+          if (error instanceof BackendError && !error.transient) {
+            // Only a 404 says the topic does not exist; any other refusal reads as
+            // not found to the visitor without being remembered.
+            if (error.status === 404) unknownTopics.add(slug);
+            else throw topicNotFound();
           }
           throw error;
         }
+        const topic = normalizeTopicDetail(payload?.data ?? payload, slug);
+        rememberKnownTopic(slug);
+        return topic;
       };
 
       const visible = peekVisibleTopicSlugs();
-      if (!visible || visible.has(slug)) return lookup();
-
-      try {
-        return await unknownTopicLane.run(() => lookup({ priority: 'low' }));
-      } catch (error) {
-        if (error instanceof BackendError && error.status === 404) unknownTopics.add(slug);
-        throw error;
-      }
+      if (visible ? visible.has(slug) : !topicListSeen || knownTopics.has(slug)) return lookup();
+      return unknownTopicLane.run(() => lookup({ priority: 'low' }));
     });
   };
 
@@ -729,13 +744,16 @@ export const createBackendClient = (
     cache.load('topics:list', async () => {
       const payload = await requestJson('/topics');
       const records = Array.isArray(payload?.data) ? payload.data : [];
-      return records.flatMap((record) => {
+      const topics = records.flatMap((record) => {
         const name = normalizeOptionalText(record?.name);
         const postCount = record?.post_count;
         if (!isTopicSlug(record?.slug) || !name) return [];
         if (!Number.isInteger(postCount) || postCount < 0) return [];
         return [{ slug: record.slug, name, postCount }];
       });
+      topicListSeen = true;
+      topics.forEach((topic) => rememberKnownTopic(topic.slug));
+      return topics;
     });
 
   const listAllPublishedPosts = ({ limit = 100 } = {}) =>
