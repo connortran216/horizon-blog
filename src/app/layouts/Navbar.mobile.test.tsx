@@ -79,3 +79,33 @@ it('offers the language order in the mobile menu', () => {
   expect(panel()!.textContent).toContain('Your choice is saved in this browser.')
   expect(group.querySelectorAll('input[type="radio"]')).toHaveLength(3)
 })
+
+it('puts the search field at the top of the mobile menu', () => {
+  act(() => trigger().click())
+  const field = panel()!.querySelector<HTMLInputElement>('input[type="search"]')!
+
+  expect(field).not.toBeNull()
+  expect(panel()!.querySelector(`label[for="${field.id}"]`)?.textContent).toContain(
+    'Search Horizon',
+  )
+  // Before the site links and the language order.
+  const first = panel()!.querySelector('input, a')
+  expect(first).toBe(field)
+})
+
+it('closes the mobile menu when a search is submitted with Enter', () => {
+  act(() => trigger().click())
+  const field = panel()!.querySelector<HTMLInputElement>('input[type="search"]')!
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  act(() => {
+    setter.call(field, 'go')
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  act(() => {
+    field.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    )
+  })
+
+  expect(panel()).toBeNull()
+})

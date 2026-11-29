@@ -111,7 +111,7 @@ describe('SearchResults', () => {
     expect(container.textContent).not.toContain('Authors')
   })
 
-  it('shows a post\'s language and topic only when present', () => {
+  it("shows a post's language and topic only when present", () => {
     show('results', {
       ...full,
       posts: [post(1), post(2, { topic: null, language: null })],
@@ -181,7 +181,9 @@ describe('SearchResults', () => {
   it('shows the hint below 2 characters', () => {
     show('hint', null)
 
-    expect(container.textContent).toBe('Type at least 2 characters, or press Enter to search all blogs.')
+    expect(container.textContent).toBe(
+      'Type at least 2 characters, or press Enter to search all blogs.',
+    )
   })
 
   it('shows Searching... and dims the previous results while loading', () => {

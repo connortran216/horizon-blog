@@ -40,6 +40,8 @@ import {
 } from '../../design-system'
 import { MorphIcon } from '../../design-system/motion'
 import { componentTokens, layout, space, transitionFor } from '../../theme/tokens'
+import NavbarSearch from '../../features/search/components/NavbarSearch'
+import SearchPanel from '../../features/search/components/SearchPanel'
 import { useAuth } from '../../context/AuthContext'
 import { getBlogService, toPublicPostPath } from '../../core'
 import BrandLogo from '../../components/ui/BrandLogo'
@@ -56,6 +58,13 @@ import {
   shouldCloseOnKey,
   writeEntryPath,
 } from './navbar.logic'
+
+/** Which site links leave the bar at the narrower widths; the mobile menu always lists all of them. */
+const navItemDisplay = (path: string) => {
+  if (path === '/contact') return { base: 'none', lg: 'inline-flex' }
+  if (path === '/about') return { base: 'none', md: 'inline-flex' }
+  return undefined
+}
 
 const Navbar = () => {
   const { isOpen, onToggle, onClose } = useDisclosure()
@@ -316,11 +325,10 @@ const Navbar = () => {
                   <NavItem
                     key={link.path}
                     to={link.path}
-                    // The lowest-priority link leaves the bar until `lg`, as "Write" does below `sm`,
-                    // so the links never run under the language, theme and account controls.
-                    display={
-                      link.path === '/contact' ? { base: 'none', lg: 'inline-flex' } : undefined
-                    }
+                    // The lowest-priority links leave the bar until `lg` (Contact) and `md` (About),
+                    // as "Write" does below `sm`, so the links never run under the search, language,
+                    // theme and account controls.
+                    display={navItemDisplay(link.path)}
                   >
                     {link.name}
                   </NavItem>
@@ -331,6 +339,7 @@ const Navbar = () => {
 
           <Reveal trigger="mount" delay={0.1}>
             <Flex alignItems="center" gap={space[3]}>
+              <NavbarSearch display={{ base: 'none', sm: 'inline-flex' }} />
               <LanguagePriorityMenu />
               <ThemeToggle />
 
@@ -381,6 +390,9 @@ const Navbar = () => {
             overflowY="auto"
             overscrollBehavior="contain"
           >
+            <Box mb={space[4]}>
+              <SearchPanel onDone={onClose} />
+            </Box>
             <Stack as="nav" aria-label="Site" gap={1}>
               {SITE_LINKS.map((link) => (
                 <NavItem key={link.path} to={link.path} onClick={onClose} justifyContent="start">

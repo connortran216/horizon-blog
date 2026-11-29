@@ -45,7 +45,12 @@ export interface SearchStatusInput {
 export const hasSearchResults = (result: SiteSearchResult): boolean =>
   result.posts.length > 0 || result.authors.length > 0 || result.topics.length > 0
 
-export const searchStatus = ({ input, loading, error, result }: SearchStatusInput): SearchStatus => {
+export const searchStatus = ({
+  input,
+  loading,
+  error,
+  result,
+}: SearchStatusInput): SearchStatus => {
   const query = searchQuery(input)
 
   if (query.rejected) return 'empty'

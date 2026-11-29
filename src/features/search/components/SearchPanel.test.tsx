@@ -18,8 +18,16 @@ vi.mock('../search.service', () => ({ getSearchService: () => ({ search }) }))
 
 const result: SiteSearchResult = {
   posts: [
-    { id: '1', title: 'Blog 1', author: { id: 7, username: 'Connor' } } as unknown as BlogPostSummary,
-    { id: '2', title: 'Blog 2', author: { id: 7, username: 'Connor' } } as unknown as BlogPostSummary,
+    {
+      id: '1',
+      title: 'Blog 1',
+      author: { id: 7, username: 'Connor' },
+    } as unknown as BlogPostSummary,
+    {
+      id: '2',
+      title: 'Blog 2',
+      author: { id: 7, username: 'Connor' },
+    } as unknown as BlogPostSummary,
   ],
   postTotal: 2,
   authors: [{ id: 7, name: 'Connor Tran', postCount: 3, href: '/authors/connor-tran-abc' }],
@@ -201,7 +209,11 @@ describe('SearchPanel', () => {
   })
 
   it('leaves the arrow keys alone when there is no result to move to', async () => {
-    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    const event = new KeyboardEvent('keydown', {
+      key: 'ArrowDown',
+      bubbles: true,
+      cancelable: true,
+    })
     act(() => {
       field().dispatchEvent(event)
     })

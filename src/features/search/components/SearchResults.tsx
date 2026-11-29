@@ -125,18 +125,23 @@ const SearchResults = ({ status, result, query, onRetry, onDone }: SearchResults
 
   if (status === 'error') {
     return (
-      <Stack gap={space[3]} align="start">
+      <Stack gap={3} align="start">
         <Text as="p" recipe="body">
           Search isn&apos;t available right now.
         </Text>
-        <RetryAction failedAction="search" label="Try again" aria-label="Try again" onRetry={onRetry} />
+        <RetryAction
+          failedAction="search"
+          label="Try again"
+          aria-label="Try again"
+          onRetry={onRetry}
+        />
       </Stack>
     )
   }
 
   if (status === 'empty') {
     return (
-      <Stack gap={space[2]} align="start" onClick={handleClick}>
+      <Stack gap={2} align="start" onClick={handleClick}>
         <Text as="p" recipe="body">
           {`Nothing matches "${query}".`}
         </Text>
@@ -165,7 +170,7 @@ const SearchResults = ({ status, result, query, onRetry, onDone }: SearchResults
         </Text>
       ) : null}
       {groups ? (
-        <Stack gap={space[3]}>
+        <Stack gap={3}>
           {groups.posts.length > 0 ? (
             <Group heading="Blogs">
               {groups.posts.map((post) => (

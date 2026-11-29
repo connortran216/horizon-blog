@@ -5,7 +5,13 @@ export interface ApiSearchResponse {
   query: string
   language_priority: string
   posts: { data: PublicPostSummaryRecord[]; total: number }
-  authors: { id: number; name: string; bio?: string; avatar_url?: string | null; post_count: number }[]
+  authors: {
+    id: number
+    name: string
+    bio?: string
+    avatar_url?: string | null
+    post_count: number
+  }[]
   topics: { id: number; slug: string; name: string; description: string; post_count: number }[]
 }
 

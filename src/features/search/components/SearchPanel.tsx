@@ -15,7 +15,6 @@ import { Box, VisuallyHidden } from '@chakra-ui/react'
 import { useNavigate } from 'react-router-dom'
 
 import { Field, Input, Stack } from '../../../design-system'
-import { space } from '../../../theme/tokens'
 import {
   fullSearchPath,
   searchAnnouncement,
@@ -37,7 +36,8 @@ const liveText = (status: SearchStatus, query: string, announcement: string): st
   if (status === 'results') return announcement
   if (status === 'empty') return `Nothing matches "${query}".`
   if (status === 'error') return "Search isn't available right now."
-  if (status === 'rate-limited') return 'Too many searches in a short time. Wait a moment, then try again.'
+  if (status === 'rate-limited')
+    return 'Too many searches in a short time. Wait a moment, then try again.'
   return ''
 }
 
@@ -70,7 +70,9 @@ const SearchPanel = ({ onDone, inputRef }: SearchPanelProps) => {
 
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
 
-    const links = Array.from(resultsRef.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])
+    const links = Array.from(
+      resultsRef.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [],
+    )
     const index = links.indexOf(document.activeElement as HTMLAnchorElement)
     const fromField = event.target === fieldRef.current
     if (!fromField && index === -1) return
@@ -90,7 +92,7 @@ const SearchPanel = ({ onDone, inputRef }: SearchPanelProps) => {
   }
 
   return (
-    <Stack gap={space[3]} onKeyDown={handleKeyDown}>
+    <Stack gap={3} onKeyDown={handleKeyDown}>
       <Field label="Search Horizon" labelHidden>
         <Input
           ref={setRefs}
