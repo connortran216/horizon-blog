@@ -877,6 +877,18 @@ export const createSeoServer = ({
   });
 };
 
+// The topic lookups choose their lane from the cached visible list, so the list is
+// loaded at start and refreshed in the background rather than by a visitor's request.
+export const keepTopicListWarm = (backend, { intervalMs }) => {
+  const load = () => {
+    backend.listPublicTopics().catch(() => {});
+  };
+  load();
+  const timer = setInterval(load, intervalMs);
+  timer.unref?.();
+  return () => clearInterval(timer);
+};
+
 export const startSeoServer = ({
   config = createSeoConfig(process.env),
   distDir = resolve(defaultRootDir, 'dist'),
@@ -886,6 +898,8 @@ export const startSeoServer = ({
   port = Number(process.env.PORT || 3000),
 } = {}) => {
   const server = createSeoServer({ config, distDir, backend, fetchImpl, logger });
+  const stopWarming = keepTopicListWarm(backend, { intervalMs: config.cacheTtlMs });
+  server.on('close', stopWarming);
   server.listen(port, '0.0.0.0', () => {
     logger.info(`Serving Horizon Blog with SEO rendering on port ${port}`);
   });

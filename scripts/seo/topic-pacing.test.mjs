@@ -9,7 +9,7 @@ import {
   createBackendClient,
 } from './backend.mjs';
 import { createSeoConfig } from './config.mjs';
-import { createSeoServer } from './server.mjs';
+import { createSeoServer, keepTopicListWarm } from './server.mjs';
 import { createGoRateLimiterPort } from './test-helpers/go-rate-limiter.mjs';
 
 const json = (body, status = 200) =>
@@ -387,4 +387,35 @@ describe('through the gateway', () => {
     );
     expect(logger.error).not.toHaveBeenCalled();
   }, 20_000);
+});
+
+describe('keeping the visible topic list warm', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('loads the list at once and again every interval, until stopped', async () => {
+    vi.useFakeTimers();
+    const backend = { listPublicTopics: vi.fn().mockResolvedValue([]) };
+
+    const stop = keepTopicListWarm(backend, { intervalMs: 1000 });
+    expect(backend.listPublicTopics).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(backend.listPublicTopics).toHaveBeenCalledTimes(3);
+
+    stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(backend.listPublicTopics).toHaveBeenCalledTimes(3);
+  });
+
+  it('swallows a failed load', async () => {
+    vi.useFakeTimers();
+    const backend = { listPublicTopics: vi.fn().mockRejectedValue(new Error('down')) };
+
+    const stop = keepTopicListWarm(backend, { intervalMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1500);
+    stop();
+
+    expect(backend.listPublicTopics).toHaveBeenCalledTimes(2);
+  });
 });
