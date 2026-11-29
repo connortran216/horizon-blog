@@ -26,6 +26,7 @@ import {
   activeFilterChips,
   filterBarStatus,
   hasActiveFilters,
+  type FilterFacet,
   type FilterState,
   type FilterTag,
 } from './discovery.logic'
@@ -54,6 +55,16 @@ export interface FilterBarProps extends Omit<BoxProps, 'onChange' | 'children'> 
   sortOptions?: readonly FilterSortOption[]
   sortValue?: string
   onSortChange?: (value: string) => void
+  /**
+   * Why the sort cannot be changed right now. When set, the sort select is disabled and this text
+   * is its description.
+   */
+  sortDisabledHint?: string
+  /** Selects that narrow the list - Topic, Language - drawn beside the sort select. */
+  facets?: readonly FilterFacet[]
+  onFacetChange?: (id: string, value: string) => void
+  /** Called from a facet's active chip. */
+  onRemoveFacet?: (id: string) => void
   /** The result count line, when the page has one. */
   summary?: ReactNode
 }
@@ -77,14 +88,18 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
     sortOptions,
     sortValue,
     onSortChange,
+    sortDisabledHint,
+    facets = [],
+    onFacetChange,
+    onRemoveFacet,
     summary,
     ...rest
   },
   ref,
 ) {
   const status = filterBarStatus({ isLoading, error, tagCount: tags.length })
-  const chips = activeFilterChips(state)
-  const showClearAll = hasActiveFilters(state)
+  const chips = activeFilterChips(state, facets)
+  const showClearAll = hasActiveFilters(state, facets)
 
   return (
     <Box
@@ -143,9 +158,33 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
           </Box>
         </Box>
 
+        {facets.map((facet) => (
+          <Box key={facet.id} flex="0 1 200px" minW={0}>
+            <Field label={facet.label} labelHidden>
+              <Select
+                value={facet.value}
+                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                  onFacetChange?.(facet.id, event.target.value)
+                }
+              >
+                {facet.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </Box>
+        ))}
+
         {sortOptions && sortOptions.length > 0 ? (
-          <Box flex="0 1 200px">
-            <Field label="Sort blogs" labelHidden>
+          <Box flex="0 1 200px" minW={0}>
+            <Field
+              label="Sort blogs"
+              labelHidden
+              hint={sortDisabledHint}
+              isDisabled={sortDisabledHint !== undefined}
+            >
               <Select
                 value={sortValue}
                 onChange={(event: ChangeEvent<HTMLSelectElement>) =>
@@ -209,7 +248,11 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
                 label={chip.removeLabel}
                 icon={<FiX />}
                 size="sm"
-                onClick={() => (chip.kind === 'query' ? onClearQuery() : onRemoveTag(chip.value))}
+                onClick={() => {
+                  if (chip.kind === 'query') onClearQuery()
+                  else if (chip.kind === 'facet') onRemoveFacet?.(chip.value)
+                  else onRemoveTag(chip.value)
+                }}
               />
             </Box>
           ))}

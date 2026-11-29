@@ -87,7 +87,7 @@ describe('BlogPage async states', () => {
 
     const markup = render()
 
-    expect(markup).toContain('Try a broader phrase, or clear the tag filters.')
+    expect(markup).toContain('Try a broader phrase, or clear the filters.')
     expect(markup).toContain('Clear all filters')
     expect(markup).not.toContain('We could not load the blog archive.')
   })

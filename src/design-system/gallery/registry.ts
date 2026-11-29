@@ -586,6 +586,8 @@ export const galleryRegistry = [
     states: [
       { name: 'ready', kind: 'ready' },
       { name: 'filters active' },
+      { name: 'with filters' },
+      { name: 'sort disabled' },
       { name: 'loading tags', kind: 'loading' },
       { name: 'tags failed', kind: 'error' },
     ],

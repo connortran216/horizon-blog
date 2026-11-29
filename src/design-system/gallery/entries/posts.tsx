@@ -18,6 +18,7 @@ import {
   emptyFilterState,
   removeFilterTag,
   toggleTag,
+  type FilterFacet,
   type FilterState,
 } from '../../index'
 import { space } from '../../../theme/tokens'
@@ -129,13 +130,51 @@ function PostRowEntry({ state }: { readonly state: string }) {
   )
 }
 
+const SAMPLE_FACET_DEFAULTS = { topic: '', language: '' }
+
+/** Topic and Language selects, as /blog draws them next to the sort select. */
+const sampleFacets = (values: Record<string, string>): FilterFacet[] => [
+  {
+    id: 'topic',
+    label: 'Filter by topic',
+    value: values.topic,
+    options: [
+      { value: '', label: 'Any topic' },
+      { value: 'engineering', label: 'Engineering' },
+      { value: 'design', label: 'Design' },
+    ],
+    chipLabel: 'Topic: Engineering',
+    removeLabel: 'Remove the Engineering topic filter',
+  },
+  {
+    id: 'language',
+    label: 'Filter by language',
+    value: values.language,
+    options: [
+      { value: '', label: 'Any language' },
+      { value: 'en', label: 'English only' },
+      { value: 'vi', label: 'Vietnamese only' },
+    ],
+    chipLabel: 'Language: English only',
+    removeLabel: 'Remove the language filter',
+  },
+]
+
 function FilterBarEntry({ state }: { readonly state: string }) {
   const [filters, setFilters] = useState<FilterState>(
     state === 'filters active'
       ? { query: 'sample', selectedTags: ['networking'] }
-      : emptyFilterState,
+      : state === 'sort disabled'
+        ? { query: 'sample', selectedTags: [] }
+        : emptyFilterState,
   )
   const [sort, setSort] = useState<string>('newest')
+  const hasFacets = state === 'with filters' || state === 'sort disabled'
+  const [facetValues, setFacetValues] = useState<Record<string, string>>(
+    state === 'with filters'
+      ? { topic: 'engineering', language: 'en' }
+      : SAMPLE_FACET_DEFAULTS,
+  )
 
   return (
     <FilterBar
@@ -148,10 +187,19 @@ function FilterBarEntry({ state }: { readonly state: string }) {
       onToggleTag={(tag) => setFilters((current) => toggleTag(current, tag))}
       onRemoveTag={(tag) => setFilters((current) => removeFilterTag(current, tag))}
       onClearQuery={() => setFilters((current) => clearQuery(current))}
-      onClearAll={() => setFilters(emptyFilterState)}
+      onClearAll={() => {
+        setFilters(emptyFilterState)
+        setFacetValues(SAMPLE_FACET_DEFAULTS)
+      }}
       sortOptions={sampleSortOptions}
       sortValue={sort}
       onSortChange={setSort}
+      sortDisabledHint={
+        state === 'sort disabled' ? 'Search results are ordered by relevance.' : undefined
+      }
+      facets={hasFacets ? sampleFacets(facetValues) : undefined}
+      onFacetChange={(id, value) => setFacetValues((current) => ({ ...current, [id]: value }))}
+      onRemoveFacet={(id) => setFacetValues((current) => ({ ...current, [id]: '' }))}
     />
   )
 }
