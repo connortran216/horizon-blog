@@ -3,8 +3,11 @@ import {
   BlogPostSummary,
   BlogStatus,
   PublicPostRecord,
+  PostTopicRef,
   PublicPostSummaryRecord,
 } from '../types/blog.types'
+import { normalizePostLanguage } from './post-language.mjs'
+import { isTopicSlug } from './public-topic-path.mjs'
 import { buildExcerptFromMarkdown, extractPreviewText } from './markdown-preview.utils'
 
 const DEFAULT_EXCERPT_LENGTH = 150
@@ -47,6 +50,16 @@ export function generateMarkdownExcerpt(
   return buildExcerptFromMarkdown(content, maxLength)
 }
 
+/** A topic reference, or null when the API sent none or a malformed one. */
+function normalizeTopicRef(value: unknown): PostTopicRef | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { id, slug, name } = value as Record<string, unknown>
+  if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return null
+  if (!isTopicSlug(slug)) return null
+  if (typeof name !== 'string' || !name.trim()) return null
+  return { id, slug, name }
+}
+
 export function mapApiPostToSummary(
   post: PublicPostRecord,
   config: BlogMappingConfig = {},
@@ -72,6 +85,8 @@ export function mapApiPostToSummary(
     slug: post.id.toString(),
     publishedAt: post.published_at ?? null,
     scheduledPublishAt: post.scheduled_publish_at ?? null,
+    topic: normalizeTopicRef(post.topic),
+    language: normalizePostLanguage(post.language),
   }
 }
 
@@ -93,6 +108,8 @@ export function mapApiPostSummaryToBlogSummary(post: PublicPostSummaryRecord): B
     status: post.status as BlogStatus,
     slug: post.id.toString(),
     publishedAt: post.published_at ?? null,
+    topic: normalizeTopicRef(post.topic),
+    language: normalizePostLanguage(post.language),
     series: post.series
       ? {
           id: post.series.id,

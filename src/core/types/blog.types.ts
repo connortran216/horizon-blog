@@ -85,6 +85,14 @@ export interface PublicPostSeriesRecord {
   total: number
 }
 
+export interface PostTopicRef {
+  id: number
+  slug: string
+  name: string
+}
+
+export type PostLanguage = 'en' | 'vi'
+
 export interface PublicPostRecord {
   id: number
   title: string
@@ -103,6 +111,9 @@ export interface PublicPostRecord {
     avatar_url?: string | null
   }
   tags?: PublicPostTag[]
+  /** Null while classification is pending or failed, or when the API omits it. */
+  topic?: PostTopicRef | null
+  language?: PostLanguage | null
 }
 
 export interface PublicPostSummaryRecord {
@@ -119,6 +130,8 @@ export interface PublicPostSummaryRecord {
   created_at: string
   updated_at: string
   series?: PublicPostSeriesRecord | null
+  topic?: PostTopicRef | null
+  language?: PostLanguage | null
 }
 
 export interface PublicAuthor {
@@ -219,6 +232,8 @@ export type BlogPostSummary = Pick<
   series?: BlogSeriesContext | null
   publishedAt?: string | null
   scheduledPublishAt?: string | null
+  topic?: PostTopicRef | null
+  language?: PostLanguage | null
 }
 
 // Blog storage operations result
