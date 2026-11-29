@@ -186,7 +186,7 @@ describe('visibleTags', () => {
     expect(result.visible).toEqual(['a', 'b'])
     expect(result.overflowCount).toBe(3)
     expect(result.overflowLabel).toBe('+3 more')
-    expect(result.overflowSrLabel).toBe('3 more topics')
+    expect(result.overflowSrLabel).toBe('3 more tags')
   })
 
   it('says nothing about overflow when nothing overflowed', () => {
@@ -198,7 +198,7 @@ describe('visibleTags', () => {
   })
 
   it('pluralises the overflow announcement', () => {
-    expect(visibleTags(many, 4).overflowSrLabel).toBe('1 more topic')
+    expect(visibleTags(many, 4).overflowSrLabel).toBe('1 more tag')
   })
 
   it('drops blank tags rather than rendering an empty chip', () => {

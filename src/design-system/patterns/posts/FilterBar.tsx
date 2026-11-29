@@ -1,12 +1,12 @@
 /**
  * Horizon Design System v2 - discovery controls.
  *
- * Search, sort, topic chips and the row of filters currently in force. It is
+ * Search, sort, tag chips and the row of filters currently in force. It is
  * fully controlled: this pattern holds no state, so a page can drive it from a
  * query string and a back button lands the reader on the filters they left.
  *
  * The active-filter row is not decoration. A reader who has scrolled past the
- * topic chips has no other way to find out why the results look thin, and a
+ * tag chips has no other way to find out why the results look thin, and a
  * remove button labelled "x" tells a screen-reader user nothing about which
  * filter it removes - so every chip's remove control carries the filter's own
  * words. `discovery.logic.ts` builds those labels.
@@ -37,10 +37,10 @@ export interface FilterSortOption {
 
 export interface FilterBarProps extends Omit<BoxProps, 'onChange' | 'children'> {
   state: FilterState
-  /** The topics offered as chips. Usually the most-used tags. */
+  /** The tags offered as chips. Usually the most-used tags. */
   tags: readonly FilterTag[]
   isLoading?: boolean
-  /** Why the topic list could not be loaded. The chips are replaced, not hidden. */
+  /** Why the tag list could not be loaded. The chips are replaced, not hidden. */
   error?: string | null
   onRetry?: () => void
   onQueryChange: (query: string) => void
@@ -164,11 +164,11 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
       </Box>
 
       <Box display="flex" flexDirection="column" gap={space[2]}>
-        <Eyebrow as="p">Topics</Eyebrow>
+        <Eyebrow as="p">Tags</Eyebrow>
 
         {status === 'error' ? (
-          <ErrorState failedAction="load the topic list" align="start">
-            {onRetry ? <RetryAction failedAction="load the topic list" onRetry={onRetry} /> : null}
+          <ErrorState failedAction="load the tag list" align="start">
+            {onRetry ? <RetryAction failedAction="load the tag list" onRetry={onRetry} /> : null}
           </ErrorState>
         ) : null}
 
@@ -176,9 +176,9 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
           <Box display="flex" flexWrap="wrap" gap={space[2]}>
             {Array.from({ length: SKELETON_CHIP_COUNT }, (_, index) => (
               <Skeleton
-                key={`topic-skeleton-${index}`}
+                key={`tag-skeleton-${index}`}
                 shape={{ shape: 'block', height: 8, width: '88px' }}
-                label={index === 0 ? 'the topic list' : undefined}
+                label={index === 0 ? 'the tag list' : undefined}
               />
             ))}
           </Box>

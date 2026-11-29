@@ -395,6 +395,6 @@ export function visibleTags(
     visible,
     overflowCount,
     overflowLabel: overflowCount > 0 ? `+${overflowCount} more` : null,
-    overflowSrLabel: overflowCount > 0 ? `${pluralise(overflowCount, 'more topic')}` : null,
+    overflowSrLabel: overflowCount > 0 ? `${pluralise(overflowCount, 'more tag')}` : null,
   }
 }

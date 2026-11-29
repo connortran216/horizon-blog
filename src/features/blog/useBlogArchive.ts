@@ -123,7 +123,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         if (!cancelled) {
           console.error('Failed to load popular tags:', error)
           setPopularTags([])
-          setTagsError('The topic list could not load right now.')
+          setTagsError('The tag list could not load right now.')
         }
       } finally {
         if (!cancelled) {

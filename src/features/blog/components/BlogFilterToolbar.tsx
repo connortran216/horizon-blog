@@ -1,5 +1,5 @@
 /**
- * Search, topics and the filters currently in force.
+ * Search, tags and the filters currently in force.
  *
  * The design system's `FilterBar` owns all three, so this component is the
  * adapter between it and `useBlogArchive`: the bar is fully controlled and
@@ -23,7 +23,7 @@ interface BlogFilterToolbarProps {
   searchInput: string
   onSearchChange: (value: string) => void
   loading: boolean
-  /** Why the topic list could not be loaded. The chips are replaced, not hidden. */
+  /** Why the tag list could not be loaded. The chips are replaced, not hidden. */
   tagsError?: string | null
   onRetryTags?: () => void
   onToggleTag: (tagName: string) => void
@@ -64,7 +64,7 @@ const BlogFilterToolbar = ({
     onClearQuery={onClearQuery}
     onClearAll={onClearAll}
     searchLabel="Search blogs"
-    searchPlaceholder="Search blogs and topics"
+    searchPlaceholder="Search blogs and tags"
     summary={summary}
   />
 )
