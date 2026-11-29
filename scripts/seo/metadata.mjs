@@ -64,6 +64,7 @@ export const createPageMetadata = ({
   tags = [],
   previousUrl,
   nextUrl,
+  locale = config.locale,
   jsonLd = [],
 }) => ({
   title: title === config.siteName ? title : `${title} | ${config.siteName}`,
@@ -82,7 +83,7 @@ export const createPageMetadata = ({
   nextUrl: absoluteUrl(origin, nextUrl),
   feedUrl: toCanonicalUrl(origin, config.feedPath),
   siteName: config.siteName,
-  locale: config.locale,
+  locale,
   jsonLd,
 });
 
@@ -215,7 +216,7 @@ export const createArticleSchemas = ({ config, origin, post }) => {
         : {}),
       datePublished: post.createdAt,
       dateModified: post.updatedAt || post.createdAt,
-      inLanguage: config.language,
+      ...(post.language ? { inLanguage: post.language } : {}),
       author: {
         '@type': 'Person',
         '@id': authorEntityId(origin, post.author.path),
@@ -299,6 +300,11 @@ export const createAuthorSchemas = ({ config, origin, author }) => {
   ];
 };
 
+const LANGUAGE_FEEDS = [
+  { language: 'en', name: 'English' },
+  { language: 'vi', name: 'Vietnamese' },
+];
+
 const renderMeta = (name, content, property = false) =>
   content
     ? `<meta data-horizon-seo="true" ${property ? 'property' : 'name'}="${escapeHtml(name)}" content="${escapeHtml(content)}" />`
@@ -319,6 +325,10 @@ export const renderHead = (metadata) => {
       ? `<link data-horizon-seo="true" rel="next" href="${escapeHtml(metadata.nextUrl)}" />`
       : undefined,
     `<link data-horizon-seo="true" rel="alternate" type="application/rss+xml" title="${escapeHtml(metadata.siteName)} RSS Feed" href="${escapeHtml(metadata.feedUrl)}" />`,
+    ...LANGUAGE_FEEDS.map(
+      ({ language, name }) =>
+        `<link data-horizon-seo="true" rel="alternate" type="application/rss+xml" hreflang="${language}" title="${escapeHtml(metadata.siteName)} RSS Feed - ${name}" href="${escapeHtml(`${metadata.feedUrl}?lang=${language}`)}" />`,
+    ),
     renderMeta('og:site_name', metadata.siteName, true),
     renderMeta('og:locale', metadata.locale, true),
     renderMeta('og:title', metadata.socialTitle, true),
