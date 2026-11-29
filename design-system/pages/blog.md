@@ -13,6 +13,7 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 ## Primary Actions
 
 - search blogs
+- narrow by topic and language, and sort by latest or most read
 - scan current blogs
 - open a blog
 - paginate confidently
@@ -28,9 +29,22 @@ It should feel like a clean index of blogs, with strong search and a clear path 
   divider before the first blog in another language, also at the top of a later page that starts
   there, and a one-line notice instead when page 1 has none in the preferred language; search
   results and any list under a language filter draw no divider
+- the filter bar holds search, three selects and the tag chips: "Filter by topic" ("Any topic", then the
+  topics that have blogs), "Filter by language" ("Any language", "English only", "Vietnamese only") and
+  "Sort blogs" ("Latest", "Most read"); each choice is kept in the URL (`topic`, `language`, `sort`) and
+  clears `page`. The selects wrap one per line at 320 px. A topic that is not offered (hidden, empty or
+  unknown) but valid stays selected under its name, or its slug when it has none
+- an active topic or language shows as an "Active filters" chip with a named remove button, and "Clear all
+  filters" clears them with the search and the tags; sort is not a chip
+- a search or tag filter orders by relevance: the sort select is disabled and says "Search results are
+  ordered by relevance."; the choice stays in the URL and is not sent
+- the results heading is "Blogs worth reading next", "Filtered blogs" (topic or language only) or "Search
+  results"; the eyebrow is "Latest blogs", or "Most read" when the backend applied that sort. When Most read
+  was asked for and the backend answered with latest, a status notice says "Most read isn't available right
+  now, so the newest blogs come first."
 - the hero should not repeat the same metadata in multiple places
-- show the compact Series shelf before results only on the unfiltered first page
-- hide the Series shelf during search, tag filters, later pages, empty data, or Series request failure
+- show the compact Series shelf before results only on the unfiltered first page with the default sort
+- hide the Series shelf during search, tag, topic or language filters, Most read, later pages, empty data, or Series request failure
 - the content list should feel tighter and more utilitarian than the home hero
 
 ## Hierarchy
@@ -74,6 +88,8 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 - use `blog` and `blogs`, not `posts`
 - tags are "tags" (the filter chips, their list, their filters); topics are "topics" (the row of links
   to topic pages and the topic pages); the two words are never swapped
+- the header's "Language order" orders the lists ("English first"); the filter bar's "Language" filters
+  them ("English only"). The two wordings are never swapped
 - use `Series` and `Part X of Y`; never `learning path` or `collection`
 - public cards do not need `published` labels
 - the page should feel like a blog index, not a generic archive tool

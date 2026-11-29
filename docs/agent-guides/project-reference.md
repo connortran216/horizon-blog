@@ -42,7 +42,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 ## Routes
 
 - `/` -> Home.
-- `/blog` -> Blog archive.
+- `/blog` -> Blog archive. Filters live in the query string: `q`, `tags`, `page`, `topic` (a slug), `language` (`en` | `vi`) and `sort` (`latest` default | `most_read`); defaults are never written, any change clears `page`, and a `language`, `sort` or non-slug `topic` the backend would refuse is removed from the URL and never sent (`src/features/blog/blogArchiveQuery.logic.ts`). With `q` or tags the archive asks `/search/posts` (`topic`, `language`, no `sort`); otherwise `/posts/summaries`. The gateway keeps every filtered `/blog` URL `noindex-follow` with canonical `/blog`.
 - `/blog/:id` -> Blog detail.
 - `/series` -> Public Series discovery index.
 - `/series/:slug` -> Public ordered Series containing published blogs.
