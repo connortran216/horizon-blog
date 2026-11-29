@@ -58,6 +58,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `/forgot-password` -> Forgot password.
 - `/reset-password` -> Reset password.
 - `/verify-email` -> Verify email or request a replacement verification link.
+- `/feed.xml` -> RSS (gateway only). `/feed.xml?lang=en|vi` lists one language; any other `lang` value is a gateway 404, with no backend request. Language feeds are cached per language by the gateway client and are linked from every page head with `hreflang`.
 - `/blog-editor` -> Blog editor, protected.
 - `/blog-editor/publish` -> Publish or schedule a blog and optionally assign it to one owned series, protected.
 - `/series/manage` -> Create, edit, order, and delete owned series, protected.
