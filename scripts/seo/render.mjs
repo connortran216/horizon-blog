@@ -1,6 +1,7 @@
 import { getReadingTime, renderMarkdown } from './content.mjs';
 import { escapeHtml } from './metadata.mjs';
 import {
+  POST_LANGUAGES,
   isTopicSlug,
   resolvePublicTagKey,
   toPublicAuthorPath,
@@ -30,6 +31,10 @@ const renderTagItem = (tag) => {
     : `<li><a href="${escapeHtml(toPublicTagPath(key))}">${escapeHtml(tag)}</a></li>`;
 };
 
+// `lang` only for a known language; an unclassified post says nothing about its language.
+const langAttribute = (post) =>
+  POST_LANGUAGES.includes(post.language) ? ` lang="${escapeHtml(post.language)}"` : '';
+
 const renderTagList = (tags) => (tags.length ? `<ul>${tags.map(renderTagItem).join('')}</ul>` : '');
 
 const renderPostList = (posts) => {
@@ -40,7 +45,7 @@ ${posts
     .map((post) => {
       const date = formatDate(post.createdAt);
       return `  <li>
-    <article>
+    <article${langAttribute(post)}>
       <h2><a href="${toPublicPostPath(post.id)}">${escapeHtml(post.title)}</a></h2>
       ${post.description ? `<p>${escapeHtml(post.description)}</p>` : ''}
       <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a>${date ? ` on <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(date)}</time>` : ''}</p>
@@ -152,7 +157,7 @@ export const renderArticle = (post) => {
   return fallbackMain(`<nav aria-label="Breadcrumb">
   <a href="/">Home</a> / <a href="/blog">Blog</a> / <span aria-current="page">${escapeHtml(post.title)}</span>
 </nav>
-<article>
+<article${langAttribute(post)}>
   <header>
     <h1>${escapeHtml(post.title)}</h1>
     <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a></p>

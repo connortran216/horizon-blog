@@ -34,6 +34,7 @@ import {
 import {
   AUTHOR_PAGE_SIZE,
   BLOG_PAGE_SIZE,
+  OG_LOCALE_BY_LANGUAGE,
   TAG_SITEMAP_MIN_POSTS,
   TOPIC_SITEMAP_MIN_POSTS,
   authorCanonicalRedirect,
@@ -367,6 +368,7 @@ export const createSeoServer = ({
           modifiedTime: post.updatedAt,
           author: post.author.name,
           tags: post.tags,
+          locale: OG_LOCALE_BY_LANGUAGE[post.language],
           jsonLd: createArticleSchemas({ config, origin, post }),
         };
       } else if (policy.kind === 'author') {

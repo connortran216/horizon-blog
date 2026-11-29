@@ -221,6 +221,46 @@ describe('SEO HTTP gateway', () => {
     expect(articleHtml).toContain('"@type":"BlogPosting"');
   });
 
+  it('serves a Vietnamese article with vi_VN and inLanguage vi', async () => {
+    backend.getPublishedPost.mockResolvedValueOnce({ ...post, language: 'vi' });
+
+    const response = await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders });
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain('property="og:locale" content="vi_VN"');
+    expect(html).not.toContain('content="en_US"');
+    expect(html).toContain('"inLanguage":"vi"');
+    expect(html).toContain('<article lang="vi"');
+    expect(html).toContain('<html lang="en">');
+  });
+
+  it('serves an English article with en_US and inLanguage en', async () => {
+    backend.getPublishedPost.mockResolvedValueOnce({ ...post, language: 'en' });
+
+    const html = await (await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders })).text();
+
+    expect(html).toContain('property="og:locale" content="en_US"');
+    expect(html).toContain('"@type":"BlogPosting"');
+    expect(html).toContain('"inLanguage":"en"');
+    expect(html).toContain('<article lang="en"');
+  });
+
+  it('serves an article with no language without claiming one', async () => {
+    backend.getPublishedPost.mockResolvedValueOnce({ ...post, language: null });
+
+    const response = await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders });
+    const html = await response.text();
+    const articleSchema = html.match(/<script[^>]*ld\+json[^>]*>([^<]*"BlogPosting"[^<]*)<\/script>/)[1];
+
+    expect(response.status).toBe(200);
+    expect(html).toContain('property="og:locale" content="en_US"');
+    expect(articleSchema).not.toContain('inLanguage');
+    expect(html).not.toContain('<article lang');
+    expect(html).not.toMatch(/lang="(null|unknown|undefined)"/);
+    expect(html).not.toMatch(/>(null|unknown)</);
+  });
+
   it('allows Cloudflare Web Analytics automatic beacon injection in the CSP', async () => {
     const response = await fetch(`${baseUrl}/`, { headers: browserHeaders });
     const csp = response.headers.get('content-security-policy');
