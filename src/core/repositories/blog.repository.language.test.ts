@@ -105,3 +105,100 @@ describe('language_priority on list requests', () => {
     expect(JSON.stringify(get.mock.calls[0])).not.toContain('language')
   })
 })
+
+describe('topic, language and sort on list requests', () => {
+  it('sends topic, language and sort to summaries', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(page as never)
+
+    await repo().getPublishedPostSummaries({
+      page: 2,
+      limit: 10,
+      topic: 'engineering',
+      language: 'vi',
+      sort: 'most_read',
+      languagePriority: 'en',
+    })
+
+    expect(get).toHaveBeenCalledWith(
+      '/posts/summaries',
+      {
+        page: 2,
+        limit: 10,
+        status: 'published',
+        topic: 'engineering',
+        language: 'vi',
+        sort: 'most_read',
+        language_priority: 'en',
+      },
+      optionalAuth,
+    )
+  })
+
+  it('sends topic and language to search but never sort', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(page as never)
+
+    await repo().searchPostRecords({
+      q: 'indexes',
+      tags: ['database'],
+      topic: 'engineering',
+      language: 'en',
+      sort: 'most_read',
+      page: 1,
+      limit: 10,
+    })
+
+    expect(get).toHaveBeenCalledWith(
+      '/search/posts',
+      { q: 'indexes', tags: 'database', page: 1, limit: 10, topic: 'engineering', language: 'en' },
+      optionalAuth,
+    )
+    expect(Object.keys(paramsOf(get))).not.toContain('sort')
+  })
+
+  it('omits sort=latest', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(page as never)
+
+    await repo().getPublishedPostSummaries({ page: 1, limit: 10, sort: 'latest' })
+
+    expect(Object.keys(paramsOf(get))).not.toContain('sort')
+  })
+
+  it('refuses a value that is not allowed instead of sending it', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(page as never)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const bad = [
+      { topic: '' },
+      { topic: 'undefined ' },
+      { language: '' },
+      { language: 'null' },
+      { sort: '' },
+      { sort: 'undefined' },
+    ] as unknown as Array<Record<string, string>>
+
+    for (const options of bad) {
+      const summaries = await repo().getPublishedPostSummaries({ page: 1, limit: 10, ...options })
+      const search = await repo().searchPostRecords({ q: 'x', page: 1, limit: 10, ...options })
+      expect(summaries.success).toBe(false)
+      expect(search.success).toBe(false)
+    }
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('never puts an empty or literal undefined/null value on any list request', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(page as never)
+
+    await repo().getPublishedPostSummaries({ page: 1, limit: 10 })
+    await repo().getPublishedPostSummaries({ page: 1, limit: 10, tags: [], languagePriority: 'both' })
+    await repo().searchPostRecords({ q: '', tags: [], page: 1, limit: 10 })
+    await repo().getRelatedPosts('7', 3)
+
+    for (const call of get.mock.calls) {
+      for (const [key, value] of Object.entries(call[1] as Record<string, unknown>)) {
+        expect(value, key).not.toBe('')
+        expect(value, key).not.toBe('undefined')
+        expect(value, key).not.toBe('null')
+        expect(value, key).not.toBeNull()
+      }
+    }
+  })
+})

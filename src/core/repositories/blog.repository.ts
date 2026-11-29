@@ -84,6 +84,31 @@ const languagePriorityQuery = (priority: LanguagePriority | undefined) => {
 }
 
 /**
+ * The filter parameters of a list request, built so that an empty or unknown value can never be
+ * sent: the backend reads an empty `topic=`, `language=` or `sort=` as "no filter" and answers 400
+ * to an unknown language or sort. A value that is not allowed throws instead of being sent.
+ * `sort=latest` is the default and is omitted; search has no `sort` at all.
+ */
+const archiveFilterQuery = (options: BlogArchiveOptions, { withSort }: { withSort: boolean }) => {
+  if (options.topic !== undefined && !isTopicSlug(options.topic)) {
+    throw new RangeError('Topic slug is not a valid slug')
+  }
+  if (options.language !== undefined && options.language !== 'en' && options.language !== 'vi') {
+    throw new RangeError('Language is not a supported language')
+  }
+  if (options.sort !== undefined && options.sort !== 'latest' && options.sort !== 'most_read') {
+    throw new RangeError('Sort is not a supported sort')
+  }
+
+  return {
+    ...(options.topic ? { topic: options.topic } : {}),
+    ...(options.language ? { language: options.language } : {}),
+    ...(withSort && options.sort === 'most_read' ? { sort: options.sort } : {}),
+    ...languagePriorityQuery(options.languagePriority),
+  }
+}
+
+/**
  * API Blog Repository Implementation
  * Provides data access layer with caching, retry logic, and error handling
  */
@@ -307,9 +332,7 @@ export class ApiBlogRepository implements IBlogRepository {
   ): Promise<RepositoryResult<BlogPostSummariesPage>> {
     try {
       // An empty `topic=` means "no filter" to the backend and returns everything.
-      if (options.topic !== undefined && !isTopicSlug(options.topic)) {
-        throw new RangeError('Topic slug is not a valid slug')
-      }
+      const filterQuery = archiveFilterQuery(options, { withSort: true })
       const cacheKey = this.generateCacheKey('published-summary-page', options)
       const cached = this.getFromCache(cacheKey) as BlogPostSummariesPage | null
       if (cached) {
@@ -334,8 +357,7 @@ export class ApiBlogRepository implements IBlogRepository {
           status: 'published',
           ...(options.userId !== undefined ? { user_id: options.userId } : {}),
           ...(options.tags?.length ? { tags: options.tags.join(',') } : {}),
-          ...(options.topic ? { topic: options.topic } : {}),
-          ...languagePriorityQuery(options.languagePriority),
+          ...filterQuery,
         },
         PUBLIC_OPTIONAL_AUTH,
       )
@@ -968,6 +990,8 @@ export class ApiBlogRepository implements IBlogRepository {
 
   async searchPostRecords(options: BlogArchiveOptions): Promise<RepositoryResult<PublicPostsPage>> {
     try {
+      // Search has no `sort`: most-read cannot combine with a keyword or tag search.
+      const filterQuery = archiveFilterQuery(options, { withSort: false })
       const cacheKey = this.generateCacheKey('search-records', options)
       const cached = this.getFromCache(cacheKey) as PublicPostsPage | null
 
@@ -992,7 +1016,7 @@ export class ApiBlogRepository implements IBlogRepository {
           tags: options.tags?.join(',') || undefined,
           page: options.page,
           limit: options.limit,
-          ...languagePriorityQuery(options.languagePriority),
+          ...filterQuery,
         },
         PUBLIC_OPTIONAL_AUTH,
       )

@@ -185,6 +185,10 @@ export interface BlogArchiveOptions {
   topic?: string
   /** The reader's language order; sent only for `en` or `vi`. */
   languagePriority?: LanguagePriority
+  /** Only blogs in this language; blogs with no detected language are excluded. */
+  language?: PostLanguage
+  /** `most_read` is sent; `latest` is the default and is never sent. Search ignores it. */
+  sort?: ArchiveSort
   userId?: number | string
   page: number
   limit: number

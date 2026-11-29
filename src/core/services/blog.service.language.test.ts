@@ -34,3 +34,34 @@ describe('getPublishedArchivePosts grouping', () => {
     expect(get.mock.calls[1][1]).toMatchObject({ topic: 'ai', language_priority: 'en' })
   })
 })
+
+describe('archive routing with filters', () => {
+  it('keeps search routing when tags are set together with a topic', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(response as never)
+    const service = new BlogService(new ApiBlogRepository({ cache: { enabled: false } }))
+
+    const page = await service.getPublishedArchivePosts({
+      tags: ['react'],
+      topic: 'engineering',
+      language: 'en',
+      sort: 'most_read',
+      page: 1,
+      limit: 10,
+    })
+
+    expect(get.mock.calls[0][0]).toBe('/search/posts')
+    expect(get.mock.calls[0][1]).toMatchObject({ tags: 'react', topic: 'engineering', language: 'en' })
+    expect(get.mock.calls[0][1]).not.toHaveProperty('sort')
+    expect(page.grouped).toBe(false)
+    expect(page.sort).toBeUndefined()
+  })
+
+  it('returns the echoed sort on the summaries path', async () => {
+    vi.spyOn(apiService, 'get').mockResolvedValue({ ...response, sort: 'latest' } as never)
+    const service = new BlogService(new ApiBlogRepository({ cache: { enabled: false } }))
+
+    const page = await service.getPublishedArchivePosts({ sort: 'most_read', page: 1, limit: 10 })
+
+    expect(page.sort).toBe('latest')
+  })
+})
