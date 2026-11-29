@@ -26,6 +26,8 @@ import BlogFilterToolbar from '../components/BlogFilterToolbar'
 import BlogResultsList from '../components/BlogResultsList'
 import { useBlogArchive } from '../useBlogArchive'
 import SeriesShelf from '../../series/components/SeriesShelf'
+import TopicRow from '../../topics/components/TopicRow'
+import { usePublicTopics } from '../../topics/usePublicTopics'
 
 /*
  * Ten: the featured story, then three full rows of three. Nine left the last
@@ -58,6 +60,8 @@ const BlogPage = () => {
     retryTags,
   } = useBlogArchive(PAGE_SIZE)
 
+  const topics = usePublicTopics()
+
   const filterState = { query, selectedTags: activeTags }
   const resultsHeading = hasActiveFilters ? 'Search results' : 'Blogs worth reading next'
   const resultSummary = filterResultSummary(filterState, total, loading)
@@ -67,6 +71,9 @@ const BlogPage = () => {
       <Section>
         <Stack gap={12}>
           <BlogArchiveHero />
+
+          {/* Links to topic pages, not a filter; renders nothing until topics arrive. */}
+          <TopicRow topics={topics} />
 
           <BlogFilterToolbar
             popularTags={popularTags}
