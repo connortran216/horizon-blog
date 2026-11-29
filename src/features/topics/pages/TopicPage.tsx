@@ -48,6 +48,7 @@ const TopicPage = () => {
     listLoading,
     error,
     listError,
+    languageDivider,
     setPage,
     retryTopic,
     retryList,
@@ -141,6 +142,7 @@ const TopicPage = () => {
             onPageChange={setPage}
             heading={`Blogs in ${name}`}
             eyebrow={RESULTS_EYEBROW}
+            languageDivider={languageDivider}
             subject="the blogs in this topic"
             withTopic={false}
             emptyState={

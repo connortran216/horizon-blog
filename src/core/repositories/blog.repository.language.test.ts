@@ -95,4 +95,13 @@ describe('language_priority on list requests', () => {
     expect(result.data?.sort).toBeUndefined()
     expect(result.data).not.toHaveProperty('languagePriority')
   })
+
+  it('never sends it on the most-read list', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue({ data: [], limit: 6, source: 'latest' } as never)
+
+    await repo().getTrendingPosts(6)
+
+    expect(get.mock.calls[0][0]).toBe('/posts/trending')
+    expect(JSON.stringify(get.mock.calls[0])).not.toContain('language')
+  })
 })

@@ -14,6 +14,14 @@ export const parseLanguagePriority = (value: unknown): LanguagePriority =>
 export const languagePriorityParam = (priority: LanguagePriority | undefined): PostLanguage | undefined =>
   priority === 'en' || priority === 'vi' ? priority : undefined
 
+/** The trailing service argument for a list call: nothing for `both`, so default calls stay as they were. */
+export const languagePriorityArg = (
+  priority: LanguagePriority | undefined,
+): [] | [PostLanguage] => {
+  const param = languagePriorityParam(priority)
+  return param ? [param] : []
+}
+
 export const languageOptionLabel = (priority: LanguagePriority): string => {
   if (priority === 'en') return 'English first'
   if (priority === 'vi') return 'Vietnamese first'

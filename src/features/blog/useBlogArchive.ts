@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getBlogService } from '../../core'
+import type { LanguagePriority } from '../../core/utils/language-priority'
+import { useLanguagePriority } from '../../context/LanguagePriorityContext'
 import { BlogArchiveSummary, BlogArchiveTag } from './blog.types'
+import { languageDividerPlacement } from './languageDivider.logic'
+import { useLanguageOrderPageReset } from './useLanguageOrderPageReset'
 
 const DEFAULT_PAGE_SIZE = 6
 const SEARCH_DEBOUNCE_MS = 350
@@ -24,7 +28,13 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const [popularTags, setPopularTags] = useState<BlogArchiveTag[]>([])
   const [loading, setLoading] = useState(true)
   const [tagsLoading, setTagsLoading] = useState(true)
-  const [page, setPageState] = useState(parsePage(searchParams.get('page')))
+  const { priority } = useLanguagePriority()
+  /** What the backend applied to the loaded list, for the divider. Never what was asked for. */
+  const [applied, setApplied] = useState<{
+    languagePriority?: LanguagePriority
+    grouped: boolean
+    page: number
+  }>({ grouped: false, page: 1 })
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
   /*
@@ -37,14 +47,14 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const [requestVersion, setRequestVersion] = useState(0)
   const [tagsRequestVersion, setTagsRequestVersion] = useState(0)
 
+  const page = useMemo(() => parsePage(searchParams.get('page')), [searchParams])
   const query = useMemo(() => searchParams.get('q') ?? '', [searchParams])
   const activeTags = useMemo(() => parseTags(searchParams.get('tags')), [searchParams])
   const hasActiveFilters = Boolean(query || activeTags.length > 0)
 
   useEffect(() => {
     setSearchInput(query)
-    setPageState(parsePage(searchParams.get('page')))
-  }, [query, searchParams])
+  }, [query])
 
   useEffect(() => {
     const currentQuery = searchParams.get('q') ?? ''
@@ -68,7 +78,15 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => window.clearTimeout(timeoutId)
   }, [searchInput, searchParams, setSearchParams])
 
+  const resettingPage = useLanguageOrderPageReset(priority, page, () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('page')
+    setSearchParams(next, { replace: true })
+  })
+
   useEffect(() => {
+    if (resettingPage) return undefined
+
     let cancelled = false
 
     const loadPosts = async () => {
@@ -80,10 +98,16 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
           tags: activeTags,
           page,
           limit: pageSize,
+          languagePriority: priority,
         })
 
         if (cancelled) return
 
+        setApplied({
+          languagePriority: response.languagePriority,
+          grouped: response.grouped === true,
+          page: response.page,
+        })
         setPosts(response.posts)
         setTotal(response.total)
         setTotalPages(Math.max(1, Math.ceil(response.total / pageSize)))
@@ -106,7 +130,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => {
       cancelled = true
     }
-  }, [activeTags, page, pageSize, query, requestVersion])
+  }, [activeTags, page, pageSize, priority, query, requestVersion, resettingPage])
 
   useEffect(() => {
     let cancelled = false
@@ -197,6 +221,18 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     setSearchParams(next)
   }
 
+  const languageDivider = useMemo(
+    () =>
+      languageDividerPlacement({
+        posts,
+        echo: applied.languagePriority,
+        grouped: applied.grouped,
+        languageFiltered: false,
+        page: applied.page,
+      }),
+    [applied, posts],
+  )
+
   const retry = () => setRequestVersion((value) => value + 1)
   const retryTags = () => setTagsRequestVersion((value) => value + 1)
 
@@ -215,6 +251,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     total,
     activeTags,
     hasActiveFilters,
+    languageDivider,
     setPage,
     toggleTag,
     clearQuery,

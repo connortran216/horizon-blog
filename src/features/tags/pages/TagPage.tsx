@@ -27,7 +27,8 @@ const PAGE_SIZE = 10
 const RESULTS_EYEBROW = 'Latest blogs'
 
 const TagPage = () => {
-  const { tag, posts, total, page, loading, error, setPage, retry } = useTagArchive(PAGE_SIZE)
+  const { tag, posts, total, page, loading, error, languageDivider, setPage, retry } =
+    useTagArchive(PAGE_SIZE)
   const title = tag === undefined ? 'Unknown tag' : `#${tag}`
   const hasCount = !loading && !error && total > 0
 
@@ -66,6 +67,7 @@ const TagPage = () => {
             onPageChange={setPage}
             heading={`Blogs tagged ${title}`}
             eyebrow={RESULTS_EYEBROW}
+            languageDivider={languageDivider}
             subject="the blogs for this tag"
             emptyState={
               <EmptyState

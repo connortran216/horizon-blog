@@ -28,6 +28,8 @@ import { ErrorBoundary, extractMarkdownHeadings, getBlogService } from '../../..
 import { extractArticleCoverImage } from '../articleCoverImage.logic'
 import { articleCoverFrom } from '../articleCover.presentation'
 import { useAuth } from '../../../context/AuthContext'
+import { useLanguagePriority } from '../../../context/LanguagePriorityContext'
+import { languagePriorityArg } from '../../../core/utils/language-priority'
 import CommentSection from '../../comments/components/CommentSection'
 import SeriesContextCard from '../../series/components/SeriesContextCard'
 import { useSeriesContext } from '../../series/useSeriesContext'
@@ -41,6 +43,7 @@ const BlogDetailPage = () => {
   const { user } = useAuth()
   const { post, loading, emptyStateMessage, statusCode } = useBlogPostDetail()
   const [relatedPosts, setRelatedPosts] = useState<BlogPostSummary[]>([])
+  const { priority } = useLanguagePriority()
   const seriesContext = useSeriesContext(post?.id)
 
   const resolvedMedia = useResolvedMarkdownMedia(post?.content_markdown || '')
@@ -111,7 +114,7 @@ const BlogDetailPage = () => {
 
     let isCurrent = true
     getBlogService()
-      .getRelatedPosts(String(post.id), 3)
+      .getRelatedPosts(String(post.id), 3, ...languagePriorityArg(priority))
       .then((posts) => {
         if (isCurrent) {
           setRelatedPosts(posts)
@@ -126,7 +129,7 @@ const BlogDetailPage = () => {
     return () => {
       isCurrent = false
     }
-  }, [post?.id])
+  }, [post?.id, priority])
 
   /*
    * A 404 is a blog that is not published; anything else that stopped the

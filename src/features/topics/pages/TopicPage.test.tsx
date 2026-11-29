@@ -393,3 +393,44 @@ describe('TopicPage canonical slug', () => {
     },
   )
 })
+
+describe('TopicPage language divider', () => {
+  it('draws the language divider from the response echo', async () => {
+    service.getPublicTopic.mockResolvedValue(detail())
+    service.getPublishedTopicPosts.mockResolvedValue(
+      pageOf(
+        [
+          summary(1, { language: 'en' }),
+          summary(2, { language: 'en' }),
+          summary(3, { language: null }),
+        ],
+        { languagePriority: 'en' },
+      ),
+    )
+
+    await open('/topics/engineering')
+
+    const divider = container.querySelector('[data-language-divider]')
+    expect(divider?.textContent).toContain('English blogs come first. The rest follow.')
+    const ids = Array.from(container.querySelectorAll('[data-blog-result], [data-language-divider]')).map(
+      (node) => (node.hasAttribute('data-language-divider') ? 'divider' : node.getAttribute('data-blog-result')),
+    )
+    expect(ids).toEqual(['1', '2', 'divider', '3'])
+  })
+
+  it('says so when page 1 has nothing in the preferred language', async () => {
+    service.getPublicTopic.mockResolvedValue(detail())
+    service.getPublishedTopicPosts.mockResolvedValue(
+      pageOf([summary(1, { language: 'vi' }), summary(2, { language: 'vi' })], {
+        languagePriority: 'en',
+      }),
+    )
+
+    await open('/topics/engineering')
+
+    expect(container.querySelector('[data-language-divider]')).toBeNull()
+    expect(container.querySelector('[data-language-notice]')?.textContent).toBe(
+      'No blogs in English yet, so every language is shown.',
+    )
+  })
+})

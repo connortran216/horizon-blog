@@ -364,3 +364,49 @@ describe('TagPage with a name that is not a tag', () => {
     expect(service.getPublishedTagPosts).toHaveBeenCalledWith('a'.repeat(50), 1, 10)
   })
 })
+
+describe('TagPage language divider', () => {
+  it('draws the language divider from the response echo', async () => {
+    service.getPublishedTagPosts.mockResolvedValue({
+      posts: [
+        { ...summary(1), language: 'vi' },
+        { ...summary(2), language: 'vi' },
+        { ...summary(3), language: 'en' },
+      ],
+      page: 1,
+      limit: 10,
+      total: 3,
+      languagePriority: 'vi',
+    })
+
+    await open('/tags/react')
+
+    const divider = container.querySelector('[data-language-divider]')
+    expect(divider?.textContent).toContain('More blogs')
+    expect(divider?.textContent).toContain('Vietnamese blogs come first. The rest follow.')
+    const ids = Array.from(container.querySelectorAll('[data-blog-result], [data-language-divider]')).map(
+      (node) => (node.hasAttribute('data-language-divider') ? 'divider' : node.getAttribute('data-blog-result')),
+    )
+    expect(ids).toEqual(['1', '2', 'divider', '3'])
+  })
+
+  it('draws nothing when the response echoes both or no order', async () => {
+    for (const languagePriority of ['both', undefined]) {
+      service.getPublishedTagPosts.mockResolvedValue({
+        posts: [
+          { ...summary(1), language: 'vi' },
+          { ...summary(2), language: 'en' },
+        ],
+        page: 1,
+        limit: 10,
+        total: 2,
+        languagePriority,
+      })
+
+      await open('/tags/react')
+
+      expect(container.querySelector('[data-language-divider]')).toBeNull()
+      expect(container.querySelector('[data-language-notice]')).toBeNull()
+    }
+  })
+})

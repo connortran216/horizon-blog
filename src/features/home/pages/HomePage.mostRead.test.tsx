@@ -19,12 +19,12 @@ import { AuthProvider } from '../../../context/AuthContext'
 import theme from '../../../theme/horizon'
 import HomePage from './HomePage'
 
-const getPublishedPosts = vi.fn()
+const getPublishedArchivePosts = vi.fn()
 const getMostReadPosts = vi.fn()
 
 vi.mock('../../../core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../core')>()
-  return { ...actual, getBlogService: () => ({ getPublishedPosts, getMostReadPosts }) }
+  return { ...actual, getBlogService: () => ({ getPublishedArchivePosts, getMostReadPosts }) }
 })
 
 vi.mock('../../media/useResolvedCoverImage', () => ({
@@ -44,6 +44,9 @@ vi.mock('../../../design-system', async (importOriginal) => {
     Reveal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   }
 })
+
+/** The summaries page Home now reads, so the echoed order can be read from it. */
+const page = (posts: BlogPostSummary[]) => ({ posts, page: 1, limit: 10, total: posts.length })
 
 const post = (id: number): BlogPostSummary => ({
   id: String(id),
@@ -67,7 +70,9 @@ describe('Home most-read block', () => {
 
   beforeEach(() => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-    getPublishedPosts.mockReset().mockResolvedValue([post(1), post(2), post(3), post(4)])
+    getPublishedArchivePosts
+      .mockReset()
+      .mockResolvedValue(page([post(1), post(2), post(3), post(4)]))
     getMostReadPosts.mockReset()
     container = document.createElement('div')
     document.body.appendChild(container)

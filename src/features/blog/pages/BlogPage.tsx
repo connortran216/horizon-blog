@@ -51,6 +51,7 @@ const BlogPage = () => {
     total,
     activeTags,
     hasActiveFilters,
+    languageDivider,
     setPage,
     toggleTag,
     clearQuery,
@@ -109,6 +110,7 @@ const BlogPage = () => {
             onPageChange={setPage}
             heading={resultsHeading}
             eyebrow={RESULTS_EYEBROW}
+            languageDivider={languageDivider}
             emptyState={
               <EmptyState
                 subject="blogs"

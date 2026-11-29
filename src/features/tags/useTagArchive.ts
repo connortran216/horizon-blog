@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   decodePublicTagSegment,
@@ -7,7 +7,11 @@ import {
   tagResultBelongsToTag,
   toPublicTagPath,
 } from '../../core'
+import { languagePriorityArg, type LanguagePriority } from '../../core/utils/language-priority'
+import { useLanguagePriority } from '../../context/LanguagePriorityContext'
 import type { BlogArchiveSummary } from '../blog/blog.types'
+import { languageDividerPlacement } from '../blog/languageDivider.logic'
+import { useLanguageOrderPageReset } from '../blog/useLanguageOrderPageReset'
 
 const DEFAULT_PAGE_SIZE = 10
 
@@ -36,6 +40,8 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   // cannot be a tag (no key, a comma, past the backend's length limit).
   const tag = requestedTag === undefined ? undefined : resolvePublicTagKey(requestedTag)
   const page = parsePage(searchParams.get('page'))
+  const { priority } = useLanguagePriority()
+  const [echo, setEcho] = useState<LanguagePriority | undefined>(undefined)
 
   const [posts, setPosts] = useState<BlogArchiveSummary[]>([])
   const [total, setTotal] = useState(0)
@@ -49,7 +55,15 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     navigate(`${toPublicTagPath(tag)}${search}${hash}`, { replace: true })
   }, [hash, navigate, requestedTag, search, tag])
 
+  const resettingPage = useLanguageOrderPageReset(priority, page, () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('page')
+    setSearchParams(next, { replace: true })
+  })
+
   useEffect(() => {
+    if (resettingPage) return undefined
+
     if (tag === undefined) {
       setPosts([])
       setTotal(0)
@@ -64,9 +78,16 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
       try {
         setLoading(true)
         setError(null)
-        const response = await getBlogService().getPublishedTagPosts(tag, page, pageSize)
+        const response = await getBlogService().getPublishedTagPosts(
+          tag,
+          page,
+          pageSize,
+          ...languagePriorityArg(priority),
+        )
 
         if (cancelled) return
+
+        setEcho(response.languagePriority)
 
         // A page past the end of a real tag has no posts but the tag has some. Keep the
         // total, so the pager stays and the reader can go back; /blog does the same.
@@ -104,7 +125,7 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => {
       cancelled = true
     }
-  }, [tag, page, pageSize, requestVersion])
+  }, [tag, page, pageSize, priority, requestVersion, resettingPage])
 
   const setPage = (nextPage: number) => {
     const normalizedPage = Math.max(1, nextPage)
@@ -119,5 +140,11 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
   const retry = () => setRequestVersion((value) => value + 1)
 
-  return { tag, posts, total, page, loading, error, setPage, retry }
+  // Tag lists come from /posts/summaries, which the backend groups by language.
+  const languageDivider = useMemo(
+    () => languageDividerPlacement({ posts, echo, grouped: true, languageFiltered: false, page }),
+    [echo, page, posts],
+  )
+
+  return { tag, posts, total, page, loading, error, languageDivider, setPage, retry }
 }

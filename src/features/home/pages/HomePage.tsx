@@ -14,7 +14,7 @@
  * itself so nothing here ever waits for it.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FiArrowDown, FiArrowRight } from 'react-icons/fi'
 import { useLocation } from 'react-router-dom'
 
@@ -44,11 +44,15 @@ import {
 } from '../../../design-system'
 import { layout } from '../../../theme/tokens'
 import { BlogPostSummary, getBlogService } from '../../../core'
+import type { LanguagePriority } from '../../../core/utils/language-priority'
 import { useAuth } from '../../../context/AuthContext'
+import { useLanguagePriority } from '../../../context/LanguagePriorityContext'
 import { can } from '../../../core/authorization/authorization'
 import HeroArchivePreview from '../components/HeroArchivePreview'
 import MostReadSection from '../components/MostReadSection'
 import StoryCard from '../components/StoryCard'
+import { LanguageDivider, LanguageNotice } from '../../blog/components/LanguageDivider'
+import { languageDividerPlacement } from '../../blog/languageDivider.logic'
 import SeriesShelf from '../../series/components/SeriesShelf'
 import TopicRow from '../../topics/components/TopicRow'
 import { usePublicTopics } from '../../topics/usePublicTopics'
@@ -76,6 +80,10 @@ const HomePage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadVersion, setReloadVersion] = useState(0)
+  const { priority } = useLanguagePriority()
+  /** What the backend applied to the loaded list. The divider follows this, never the request. */
+  const [appliedPriority, setAppliedPriority] = useState<LanguagePriority | undefined>(undefined)
+  const [grouped, setGrouped] = useState(false)
   const topics = usePublicTopics()
   const { user } = useAuth()
   const canWrite = can(user?.authorization, 'content:manage:own')
@@ -94,10 +102,16 @@ const HomePage = () => {
       setLoadError(null)
 
       try {
-        const summaries = await getBlogService().getPublishedPosts({ limit: POST_LIMIT })
+        const summaries = await getBlogService().getPublishedArchivePosts({
+          page: 1,
+          limit: POST_LIMIT,
+          languagePriority: priority,
+        })
 
         if (!cancelled) {
-          setBlogPosts(summaries)
+          setBlogPosts(summaries.posts)
+          setAppliedPriority(summaries.languagePriority)
+          setGrouped(summaries.grouped === true)
         }
       } catch (error) {
         if (!cancelled) {
@@ -119,7 +133,7 @@ const HomePage = () => {
     return () => {
       cancelled = true
     }
-  }, [location.pathname, reloadVersion])
+  }, [location.pathname, priority, reloadVersion])
 
   const signaturePost = blogPosts[0]
   /*
@@ -132,6 +146,27 @@ const HomePage = () => {
    * `blogPosts` is built rather than just to today's shape of it.
    */
   const latestPosts = blogPosts.slice(1).filter((post) => post.id !== signaturePost?.id)
+  /*
+   * The Signature is index 0 and "Keep reading" holds the rest, so the divider sits at the top
+   * of that grid (index 1) or between two grids (index 2+). The notice goes above the Signature.
+   */
+  const languageDivider = useMemo(
+    () =>
+      languageDividerPlacement({
+        posts: blogPosts,
+        echo: appliedPriority,
+        grouped,
+        languageFiltered: false,
+        page: 1,
+      }),
+    [appliedPriority, blogPosts, grouped],
+  )
+  const dividerIndex = languageDivider.kind === 'divider' ? languageDivider.index : -1
+  const dividerLanguage = languageDivider.kind === 'divider' ? languageDivider.language : 'en'
+  const latestGroups =
+    dividerIndex >= 2
+      ? [latestPosts.slice(0, dividerIndex - 1), latestPosts.slice(dividerIndex - 1)]
+      : [latestPosts]
   const latestLabels = hierarchyContext(LATEST_EYEBROW, LATEST_HEADING)
   const writeHref = canWrite ? '/blog-editor' : user ? `/profile/${user.username}` : '/register'
   const writeLabel = canWrite
@@ -268,7 +303,12 @@ const HomePage = () => {
             ) : signaturePost ? (
               /* The pattern draws its own "Signature" eyebrow; a second one here
                would be the duplicated hierarchy label this release removes. */
-              <HeroArchivePreview post={signaturePost} />
+              <Stack gap={6}>
+                {languageDivider.kind === 'notice' ? (
+                  <LanguageNotice language={languageDivider.language} />
+                ) : null}
+                <HeroArchivePreview post={signaturePost} />
+              </Stack>
             ) : (
               <EmptyState
                 subject="published blogs"
@@ -326,13 +366,20 @@ const HomePage = () => {
                   </Stack>
                 </Reveal>
 
-                <Grid columns={3} gap={8}>
-                  <Stagger>
-                    {latestPosts.map((post) => (
-                      <StoryCard key={post.id} post={post} sectionLabels={latestLabels} />
-                    ))}
-                  </Stagger>
-                </Grid>
+                {dividerIndex === 1 ? <LanguageDivider language={dividerLanguage} /> : null}
+
+                {latestGroups.map((group, groupIndex) => (
+                  <Stack key={`home-latest-${groupIndex}`} gap={6}>
+                    {groupIndex === 1 ? <LanguageDivider language={dividerLanguage} /> : null}
+                    <Grid columns={3} gap={8}>
+                      <Stagger>
+                        {group.map((post) => (
+                          <StoryCard key={post.id} post={post} sectionLabels={latestLabels} />
+                        ))}
+                      </Stagger>
+                    </Grid>
+                  </Stack>
+                ))}
               </Stack>
             ) : null}
 

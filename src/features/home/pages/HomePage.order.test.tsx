@@ -54,7 +54,7 @@ vi.mock('../../../core', async (importOriginal) => {
     ...actual,
     // Home also asks for the most-read list and the topics; no list means no block.
     getBlogService: () => ({
-      getPublishedPosts: async () => posts,
+      getPublishedArchivePosts: async () => ({ posts, page: 1, limit: 10, total: posts.length }),
       getMostReadPosts: async () => service.mostRead,
       getPublicTopics: async () => service.topics,
     }),
