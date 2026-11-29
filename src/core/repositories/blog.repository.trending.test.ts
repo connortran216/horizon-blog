@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiTimeoutError, apiService } from '../services/api.service'
+import { AccessTokenStore } from '../services/access-token.store'
+import { ApiService, ApiTimeoutError, apiService } from '../services/api.service'
+import { AuthInterceptor } from '../services/auth.interceptor'
 import { ApiTrendingPostsResponse } from '../types/blog-service.types'
 import { ApiBlogRepository } from './blog.repository'
 
@@ -27,6 +29,7 @@ const trendingResponse = (
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -104,5 +107,43 @@ describe('blog repository trending contract', () => {
     await repository.getTrendingPosts(3)
 
     expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after 3 seconds and a late answer never lands', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    // A fetch that honours its abort signal, and would answer at 5 seconds.
+    const fetcher = vi.fn<typeof fetch>(
+      (_input, init) =>
+        new Promise<Response>((resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+          setTimeout(
+            () => resolve(new Response(JSON.stringify(trendingResponse()), { status: 200 })),
+            5000,
+          )
+        }),
+    )
+    const api = new ApiService(
+      'https://api.example.com',
+      new AuthInterceptor(new AccessTokenStore()),
+      { refreshAccessToken: vi.fn() },
+      fetcher,
+    )
+    vi.spyOn(apiService, 'get').mockImplementation((...args) => api.get(...args))
+    const repository = new ApiBlogRepository()
+
+    const pending = repository.getTrendingPosts()
+    await vi.advanceTimersByTimeAsync(2999)
+    const settled = vi.fn()
+    void pending.then(settled)
+    expect(settled).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(pending).resolves.toMatchObject({ success: false })
+
+    // The answer that would have arrived at 5 seconds was aborted, not queued.
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 })

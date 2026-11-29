@@ -55,7 +55,7 @@ Base: Home as it stands after E0-FE-01 (spec 029 landed, then recent blogs swapp
     - `places most read between the Signature and recent blogs`: DOM order Signature h2 < `#home-most-read-heading` < `#home-latest-heading` < Series marker. (AC1)
     - `leaves no element between Signature and recent blogs when most read is empty`: the Signature's next element sibling is the recent section. (AC2)
     - `renders Signature and recent blogs while trending never settles`: `getMostReadPosts` returns `new Promise(() => {})`, and both headings are present after `act`. (AC4)
-- [ ] 8. Docs. In `design-system/pages/home.md`, update Layout (order: hero, Signature, Most read, Recent blogs, Series; most read is hidden when absent) and Core Components (`MostReadSection`). Record the 3 s threshold and the "position only, no counts" rule. (AC2, AC3)
+- [x] 8. Docs. In `design-system/pages/home.md`, update Layout (order: hero, Signature, Most read, Recent blogs, Series; most read is hidden when absent) and Core Components (`MostReadSection`). Record the 3 s threshold and the "position only, no counts" rule. (AC2, AC3)
 - [ ] 9. Owner checks. These are not automatable here. Ask the owner to preview at 320/768/1440 px, in light and dark, with OS reduced motion on and off, and to confirm the heading copy. Record the result in the PR description. (AC5, AC6)
 - [ ] 10. Gates: see Verification. (AC7)
 
