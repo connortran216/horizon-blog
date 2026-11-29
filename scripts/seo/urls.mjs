@@ -22,25 +22,47 @@ import {
   tagResultBelongsToTag,
   toPublicTagPath,
 } from '../../src/core/utils/public-tag-path.mjs';
+import {
+  OG_LOCALE_BY_LANGUAGE,
+  POST_LANGUAGES,
+  normalizePostLanguage,
+} from '../../src/core/utils/post-language.mjs';
+import {
+  TOPIC_SITEMAP_MIN_POSTS,
+  isTopicSlug,
+  resolvePublicTopicSegment,
+  toPublicTopicPath,
+  toTopicApiPath,
+  topicResultBelongsToTopic,
+} from '../../src/core/utils/public-topic-path.mjs';
 
 export {
+  OG_LOCALE_BY_LANGUAGE,
+  POST_LANGUAGES,
   TAG_SITEMAP_MIN_POSTS,
+  TOPIC_SITEMAP_MIN_POSTS,
   authorCanonicalRedirect,
   decodePublicAuthorCode,
   decodePublicPostCode,
   decodePublicTagSegment,
   encodePublicAuthorId,
   encodePublicPostId,
+  isTopicSlug,
   legacyAuthorSlug,
+  normalizePostLanguage,
   normalizeTagKey,
   parseAuthorRouteSegment,
   resolvePublicPostRouteSegment,
   resolvePublicTagKey,
+  resolvePublicTopicSegment,
   slugifyAuthorName,
   tagResultBelongsToTag,
   toPublicAuthorPath,
   toPublicPostPath,
   toPublicTagPath,
+  toPublicTopicPath,
+  toTopicApiPath,
+  topicResultBelongsToTopic,
 };
 
 const PRIVATE_PATHS = new Set([

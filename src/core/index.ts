@@ -26,6 +26,8 @@ export * from './utils/markdown-preview.utils'
 export * from './utils/public-post-code.mjs'
 export * from './utils/public-author-code.mjs'
 export * from './utils/public-tag-path.mjs'
+export * from './utils/public-topic-path.mjs'
+export * from './utils/post-language.mjs'
 
 // Components
 export * from './components/ErrorBoundary'
