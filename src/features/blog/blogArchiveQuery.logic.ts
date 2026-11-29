@@ -1,5 +1,6 @@
 import { isTopicSlug, normalizePostLanguage } from '../../core'
 import type { ArchiveSort, PostLanguage } from '../../core/types/blog.types'
+import type { FilterFacet } from '../../design-system'
 
 export type ArchiveFilterKey = 'topic' | 'language' | 'sort'
 
@@ -116,3 +117,23 @@ export const showsSeriesShelf = ({
   !hasArchiveFilters({ q, tags, topic, language }) &&
   sort === DEFAULT_ARCHIVE_SORT &&
   searchInput.trim() === ''
+
+/**
+ * The topic and language facets as bare state, enough for `hasActiveFilters` and
+ * `noResultsNextAction` to know whether either narrows the list. The select options live in the toolbar.
+ */
+export const archiveFacetState = ({
+  topic,
+  language,
+}: {
+  topic?: string
+  language?: PostLanguage
+}): FilterFacet[] => [
+  { id: 'topic', label: 'Topic', value: topic ?? '', options: [{ value: '', label: 'Any topic' }] },
+  {
+    id: 'language',
+    label: 'Language',
+    value: language ?? '',
+    options: [{ value: '', label: 'Any language' }],
+  },
+]

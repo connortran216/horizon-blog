@@ -3,7 +3,15 @@ import { useSearchParams } from 'react-router-dom'
 import { getBlogService } from '../../core'
 import type { LanguagePriority } from '../../core/utils/language-priority'
 import { useLanguagePriority } from '../../context/LanguagePriorityContext'
+import type { ArchiveSort } from '../../core/types/blog.types'
 import { BlogArchiveSummary, BlogArchiveTag } from './blog.types'
+import {
+  hasArchiveFilters,
+  readArchiveFilters,
+  removeArchiveFilters,
+  writeArchiveFilter,
+  type ArchiveFilterKey,
+} from './blogArchiveQuery.logic'
 import { languageDividerPlacement } from './languageDivider.logic'
 import { useLanguageOrderPageReset } from './useLanguageOrderPageReset'
 
@@ -32,6 +40,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   /** What the backend applied to the loaded list, for the divider. Never what was asked for. */
   const [applied, setApplied] = useState<{
     languagePriority?: LanguagePriority
+    sort?: ArchiveSort
     grouped: boolean
     page: number
   }>({ grouped: false, page: 1 })
@@ -49,8 +58,14 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
   const page = useMemo(() => parsePage(searchParams.get('page')), [searchParams])
   const query = useMemo(() => searchParams.get('q') ?? '', [searchParams])
-  const activeTags = useMemo(() => parseTags(searchParams.get('tags')), [searchParams])
-  const hasActiveFilters = Boolean(query || activeTags.length > 0)
+  const tagsParam = searchParams.get('tags')
+  const activeTags = useMemo(() => parseTags(tagsParam), [tagsParam])
+  const { topic, language, sort, invalidKeys } = readArchiveFilters(searchParams)
+  const invalidKeysText = invalidKeys.join(',')
+  const hasInvalidFilters = invalidKeysText !== ''
+  const hasActiveFilters = hasArchiveFilters({ q: query, tags: activeTags, topic, language })
+  /** Search has no sort: with a keyword or a tag the order is relevance and `sort` is not sent. */
+  const sortApplies = !query && activeTags.length === 0
 
   useEffect(() => {
     setSearchInput(query)
@@ -78,6 +93,17 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => window.clearTimeout(timeoutId)
   }, [searchInput, searchParams, setSearchParams])
 
+  /*
+   * A `language`, `sort` or `topic` the backend would refuse is dropped from the URL before any
+   * request: the load below waits for the clean URL, so it asks once, without it.
+   */
+  useEffect(() => {
+    if (!hasInvalidFilters) return
+    const next = new URLSearchParams(searchParams)
+    for (const key of invalidKeysText.split(',')) next.delete(key)
+    setSearchParams(next, { replace: true })
+  }, [hasInvalidFilters, invalidKeysText, searchParams, setSearchParams])
+
   const resettingPage = useLanguageOrderPageReset(priority, page, () => {
     const next = new URLSearchParams(searchParams)
     next.delete('page')
@@ -85,7 +111,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   })
 
   useEffect(() => {
-    if (resettingPage) return undefined
+    if (resettingPage || hasInvalidFilters) return undefined
 
     let cancelled = false
 
@@ -96,6 +122,9 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         const response = await getBlogService().getPublishedArchivePosts({
           q: query || undefined,
           tags: activeTags,
+          topic,
+          language,
+          sort: sortApplies ? sort : undefined,
           page,
           limit: pageSize,
           languagePriority: priority,
@@ -105,6 +134,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
         setApplied({
           languagePriority: response.languagePriority,
+          sort: response.sort,
           grouped: response.grouped === true,
           page: response.page,
         })
@@ -130,7 +160,20 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => {
       cancelled = true
     }
-  }, [activeTags, page, pageSize, priority, query, requestVersion, resettingPage])
+  }, [
+    activeTags,
+    hasInvalidFilters,
+    language,
+    page,
+    pageSize,
+    priority,
+    query,
+    requestVersion,
+    resettingPage,
+    sort,
+    sortApplies,
+    topic,
+  ])
 
   useEffect(() => {
     let cancelled = false
@@ -213,11 +256,22 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     setSearchParams(next)
   }
 
+  const setFilter = (key: ArchiveFilterKey, value: string | undefined) =>
+    setSearchParams(writeArchiveFilter(searchParams, key, value))
+
+  const setTopic = (value: string | undefined) => setFilter('topic', value)
+  const setLanguage = (value: string | undefined) => setFilter('language', value)
+  const setSort = (value: string | undefined) => setFilter('sort', value)
+
+  /** The remove button of a topic or language chip. */
+  const removeFacet = (id: string) => {
+    if (id === 'topic' || id === 'language') setFilter(id, undefined)
+  }
+
   const clearAllFilters = () => {
-    const next = new URLSearchParams(searchParams)
+    const next = removeArchiveFilters(searchParams, ['topic', 'language', 'sort'])
     next.delete('q')
     next.delete('tags')
-    next.delete('page')
     setSearchParams(next)
   }
 
@@ -227,10 +281,10 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         posts,
         echo: applied.languagePriority,
         grouped: applied.grouped,
-        languageFiltered: false,
+        languageFiltered: Boolean(language),
         page: applied.page,
       }),
-    [applied, posts],
+    [applied, language, posts],
   )
 
   const retry = () => setRequestVersion((value) => value + 1)
@@ -251,7 +305,17 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     total,
     activeTags,
     hasActiveFilters,
+    topic,
+    language,
+    sort,
+    /** The sort the backend applied to the loaded list, when it said. */
+    appliedSort: applied.sort,
+    sortApplies,
     languageDivider,
+    setTopic,
+    setLanguage,
+    setSort,
+    removeFacet,
     setPage,
     toggleTag,
     clearQuery,
