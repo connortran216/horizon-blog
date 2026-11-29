@@ -39,6 +39,8 @@ vi.mock('../../../design-system', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../design-system')>()
   return {
     ...actual,
+    // The synapse field needs canvas and observers jsdom does not provide.
+    SynapseField: ({ children }: { children: ReactNode }) => <header>{children}</header>,
     Reveal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   }
 })
