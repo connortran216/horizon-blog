@@ -20,6 +20,9 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 ## Layout
 
 - one top hero shell with headline, short support copy, and search
+- a topic row sits between the hero and the filter bar: link chips to topic pages, one per topic that
+  has at least one blog, labelled by the "Topics" eyebrow (no heading); it is navigation, not a filter,
+  and it renders nothing while loading, on failure, or when no topic has a blog
 - the hero should not repeat the same metadata in multiple places
 - show the compact Series shelf before results only on the unfiltered first page
 - hide the Series shelf during search, tag filters, later pages, empty data, or Series request failure
@@ -64,6 +67,8 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 ## Content Notes
 
 - use `blog` and `blogs`, not `posts`
+- tags are "tags" (the filter chips, their list, their filters); topics are "topics" (the row of links
+  to topic pages and the topic pages); the two words are never swapped
 - use `Series` and `Part X of Y`; never `learning path` or `collection`
 - public cards do not need `published` labels
 - the page should feel like a blog index, not a generic archive tool
