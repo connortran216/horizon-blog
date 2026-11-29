@@ -32,7 +32,7 @@ import {
   ApiRelatedPostsResponse,
   ApiTrendingPostsResponse,
 } from '../types/blog-service.types'
-import { ApiError, apiService } from '../services/api.service'
+import { ApiError, ApiTimeoutError, apiService } from '../services/api.service'
 import { ApiRequestOptions } from '../types/auth.types'
 import {
   extractFirstImageFromMarkdown,
@@ -61,8 +61,15 @@ const PUBLIC_OPTIONAL_AUTH: ApiRequestOptions = {
 }
 
 /**
- * How long Home waits for the most-read list. Past this the block is simply
- * absent: it is a nicety, and a slow answer must never be allowed to appear late.
+ * Budget for the WHOLE most-read request: connect, headers and the body read
+ * together, measured from the moment the call starts. Past this the request is
+ * aborted and the block is simply absent for that page view: it is a nicety,
+ * and a slow answer must never be allowed to appear late. (ApiService's own
+ * deadline stops at the headers, so `getTrendingPosts` also passes a signal
+ * that stays armed until the body has been read.)
+ *
+ * The block is inserted without reserved space, so it shifts the content below
+ * the Signature when it lands. That shift is accepted by design.
  */
 const TRENDING_TIMEOUT_MS = 3000
 
@@ -496,7 +503,18 @@ export class ApiBlogRepository implements IBlogRepository {
     }
   }
 
-  async getTrendingPosts(limit: number = 6): Promise<RepositoryResult<TrendingPosts>> {
+  async getTrendingPosts(
+    limit: number = 6,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<RepositoryResult<TrendingPosts>> {
+    const budget = new AbortController()
+    const timer = setTimeout(() => {
+      budget.abort(
+        new DOMException(`Request timed out after ${TRENDING_TIMEOUT_MS}ms`, 'TimeoutError'),
+      )
+    }, TRENDING_TIMEOUT_MS)
+    const signal = options.signal ? AbortSignal.any([budget.signal, options.signal]) : budget.signal
+
     try {
       const cacheKey = this.generateCacheKey('trending', { limit })
       const cached = this.getFromCache(cacheKey) as TrendingPosts | null
@@ -508,7 +526,7 @@ export class ApiBlogRepository implements IBlogRepository {
       const response = await apiService.get<ApiTrendingPostsResponse>(
         '/posts/trending',
         { limit },
-        { ...PUBLIC_OPTIONAL_AUTH, timeoutMs: TRENDING_TIMEOUT_MS },
+        { ...PUBLIC_OPTIONAL_AUTH, timeoutMs: TRENDING_TIMEOUT_MS, signal },
       )
 
       if (response.source !== 'most_read' && response.source !== 'latest') {
@@ -526,12 +544,24 @@ export class ApiBlogRepository implements IBlogRepository {
 
       return { success: true, data: trending }
     } catch (error: unknown) {
-      console.error('Failed to fetch trending posts:', error)
+      // Expected, per-visit outcomes stay quiet: a slow or cancelled request,
+      // and a 404 while the endpoint is not deployed yet.
+      const expected =
+        signal.aborted ||
+        error instanceof ApiTimeoutError ||
+        (error instanceof DOMException &&
+          (error.name === 'TimeoutError' || error.name === 'AbortError')) ||
+        (error instanceof ApiError && error.status === 404)
+      if (!expected) {
+        console.error('Failed to fetch trending posts:', error)
+      }
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch trending posts',
         statusCode: this.getStatusCode(error),
       }
+    } finally {
+      clearTimeout(timer)
     }
   }
 

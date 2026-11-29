@@ -89,7 +89,10 @@ export interface IBlogRepository {
   searchPostRecords(options: BlogArchiveOptions): Promise<RepositoryResult<PublicPostsPage>>
   getPopularTags(limit?: number): Promise<RepositoryResult<PublicPostTag[]>>
   getRelatedPosts(postId: string, limit?: number): Promise<RepositoryResult<RelatedPostItem[]>>
-  getTrendingPosts(limit?: number): Promise<RepositoryResult<TrendingPosts>>
+  getTrendingPosts(
+    limit?: number,
+    options?: { signal?: AbortSignal },
+  ): Promise<RepositoryResult<TrendingPosts>>
 
   // Utility operations
   clearCache(): Promise<void>

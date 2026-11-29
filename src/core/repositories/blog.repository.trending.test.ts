@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AccessTokenStore } from '../services/access-token.store'
-import { ApiService, ApiTimeoutError, apiService } from '../services/api.service'
+import { ApiError, ApiService, ApiTimeoutError, apiService } from '../services/api.service'
 import { AuthInterceptor } from '../services/auth.interceptor'
 import { ApiTrendingPostsResponse } from '../types/blog-service.types'
 import { ApiBlogRepository } from './blog.repository'
@@ -43,7 +43,12 @@ describe('blog repository trending contract', () => {
     expect(get).toHaveBeenCalledWith(
       '/posts/trending',
       { limit: 4 },
-      { authMode: 'optional', allowGuestFallback: true, timeoutMs: 3000 },
+      {
+        authMode: 'optional',
+        allowGuestFallback: true,
+        timeoutMs: 3000,
+        signal: expect.any(AbortSignal),
+      },
     )
   })
 
@@ -145,5 +150,91 @@ describe('blog repository trending contract', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect(fetcher).toHaveBeenCalledTimes(1)
     vi.useRealTimers()
+  })
+  describe('whole-request budget', () => {
+    const apiWith = (fetcher: typeof fetch) =>
+      new ApiService(
+        'https://api.example.com',
+        new AuthInterceptor(new AccessTokenStore()),
+        { refreshAccessToken: vi.fn() },
+        fetcher,
+      )
+
+    it('aborts a body that is still streaming after 3 seconds', async () => {
+      vi.useFakeTimers()
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      let bodySignal: AbortSignal | undefined
+      // Headers arrive at 1s; the body would finish at 6s and rejects on abort.
+      const fetcher = vi.fn<typeof fetch>(
+        (_input, init) =>
+          new Promise<Response>((resolve) => {
+            setTimeout(() => {
+              bodySignal = init?.signal ?? undefined
+              const response = new Response(null, { status: 200 })
+              response.json = () =>
+                new Promise((res, reject) => {
+                  init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+                  setTimeout(() => res(trendingResponse()), 5000)
+                })
+              resolve(response)
+            }, 1000)
+          }),
+      )
+      const api = apiWith(fetcher)
+      vi.spyOn(apiService, 'get').mockImplementation((...args) => api.get(...args))
+      const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+      const pending = repository.getTrendingPosts()
+      await vi.advanceTimersByTimeAsync(2999)
+      expect(bodySignal?.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+
+      await expect(pending).resolves.toMatchObject({ success: false })
+      expect(bodySignal?.aborted).toBe(true)
+      expect(error).not.toHaveBeenCalled()
+    })
+
+    it('stops when the caller aborts, without logging', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      const fetcher = vi.fn<typeof fetch>(
+        (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal!.reason))
+          }),
+      )
+      const api = apiWith(fetcher)
+      vi.spyOn(apiService, 'get').mockImplementation((...args) => api.get(...args))
+      const repository = new ApiBlogRepository({ cache: { enabled: false } })
+      const controller = new AbortController()
+
+      const pending = repository.getTrendingPosts(6, { signal: controller.signal })
+      controller.abort()
+
+      await expect(pending).resolves.toMatchObject({ success: false })
+      expect(error).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('failure logging', () => {
+    const logged = async (failure: unknown) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+      vi.spyOn(apiService, 'get').mockRejectedValue(failure)
+      const repository = new ApiBlogRepository({ cache: { enabled: false } })
+      await repository.getTrendingPosts()
+      return error.mock.calls.length
+    }
+
+    it('does not log an HTTP 404 (endpoint not deployed yet)', async () => {
+      expect(await logged(new ApiError('Not Found', 404))).toBe(0)
+    })
+
+    it('does not log a timeout or abort', async () => {
+      expect(await logged(new ApiTimeoutError(3000))).toBe(0)
+      expect(await logged(new DOMException('aborted', 'AbortError'))).toBe(0)
+    })
+
+    it('still logs other failures', async () => {
+      expect(await logged(new ApiError('Server Error', 500))).toBe(1)
+    })
   })
 })

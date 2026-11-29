@@ -185,9 +185,12 @@ export class BlogService implements IBlogService {
    * or a thrown error. Home treats "no list" as "no block", so the source rule
    * lives here rather than in the component.
    */
-  async getMostReadPosts(limit: number = 6): Promise<BlogPostSummary[]> {
+  async getMostReadPosts(
+    limit: number = 6,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<BlogPostSummary[]> {
     try {
-      const result = await this.repository.getTrendingPosts(limit)
+      const result = await this.repository.getTrendingPosts(limit, options)
       return result.success && result.data?.source === 'most_read' ? result.data.posts : []
     } catch (error) {
       console.error('Failed to fetch most-read posts:', error)

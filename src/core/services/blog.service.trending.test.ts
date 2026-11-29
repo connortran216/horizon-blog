@@ -35,8 +35,17 @@ describe('blog service most-read gate', () => {
 
     const posts = await serviceWith(getTrendingPosts).getMostReadPosts(6)
 
-    expect(getTrendingPosts).toHaveBeenCalledWith(6)
+    expect(getTrendingPosts).toHaveBeenCalledWith(6, {})
     expect(posts.map((item) => item.id)).toEqual(['2', '1'])
+  })
+
+  it('forwards the caller signal to the repository', async () => {
+    const getTrendingPosts = vi.fn().mockResolvedValue({ success: false })
+    const { signal } = new AbortController()
+
+    await serviceWith(getTrendingPosts).getMostReadPosts(6, { signal })
+
+    expect(getTrendingPosts).toHaveBeenCalledWith(6, { signal })
   })
 
   it('returns [] for a latest source', async () => {

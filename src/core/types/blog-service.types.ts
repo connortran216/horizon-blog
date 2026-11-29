@@ -79,7 +79,7 @@ export interface IBlogService {
   getPublicPostDetail(id: string): Promise<PublicPostRecord>
   getRelatedPosts(id: string, limit?: number): Promise<BlogPostSummary[]>
   /** The most-read list, or `[]` when the backend answered with anything else. Never throws. */
-  getMostReadPosts(limit?: number): Promise<BlogPostSummary[]>
+  getMostReadPosts(limit?: number, options?: { signal?: AbortSignal }): Promise<BlogPostSummary[]>
   getPopularTags(limit?: number): Promise<PublicPostTag[]>
   resolveAuthorIdBySlug(slug: string): Promise<string>
   getPublicAuthorProfile(authorId: string): Promise<PublicAuthor>
