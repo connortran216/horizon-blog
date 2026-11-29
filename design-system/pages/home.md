@@ -20,6 +20,17 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
 
 - the first screen is the synapse field itself, edge to edge, with the message on it
 - the Signature below it is the real blog preview; the hero itself carries no post
+- order below the hero: Signature, Most read, Recent blogs, Series
+- Most read sits between the Signature and Recent blogs, is fed by the backend's most-read list, and
+  is hidden entirely when it is absent: a `latest` answer, an empty list, a failed or malformed
+  request, or one slower than 3 seconds leave no heading, no gap, no error and no retry. The
+  3-second budget covers the whole request (headers and body together, from the moment it starts),
+  not just time-to-headers. A late answer never makes it appear afterwards.
+- Most read is inserted without reserved space; the resulting shift of the content below the
+  Signature is accepted by design.
+- Most read shows its blogs in the order the backend sent, with a position-only rank label
+  ("No. 1"); a view count is never shown. A blog may repeat the Signature or a recent blog here, and
+  these cards carry no cover view-transition name for that reason.
 - place the compact Series shelf after Recent Blogs
 - hide the entire Series shelf when the discovery request is empty or unavailable
 - below the hero, blog previews should tighten into a cleaner reading rhythm
@@ -36,6 +47,7 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
 ## Core Components
 
 - `HeroArchivePreview`
+- `MostReadSection` (self-loading; reuses `StoryCard` with the `label` and `coverTransition` props)
 - `SeriesShelf`
 - `StoryCard`
 - optional `StatChip` only when it adds real context

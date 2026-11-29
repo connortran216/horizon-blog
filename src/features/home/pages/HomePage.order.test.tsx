@@ -47,7 +47,11 @@ vi.mock('../../../core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../core')>()
   return {
     ...actual,
-    getBlogService: () => ({ getPublishedPosts: async () => posts }),
+    // Home now also asks for the most-read list; no list means no block.
+    getBlogService: () => ({
+      getPublishedPosts: async () => posts,
+      getMostReadPosts: async () => [],
+    }),
   }
 })
 

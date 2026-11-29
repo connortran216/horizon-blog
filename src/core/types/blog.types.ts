@@ -147,6 +147,14 @@ export interface RelatedPostItem {
   score: number
 }
 
+/** Which list `/posts/trending` answered with: ranked by reads, or just the latest. */
+export type TrendingSource = 'most_read' | 'latest'
+
+export interface TrendingPosts {
+  posts: BlogPostSummary[]
+  source: TrendingSource
+}
+
 export interface BlogArchiveOptions {
   q?: string
   tags?: string[]
