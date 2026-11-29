@@ -36,6 +36,8 @@ import { ApiError, ApiTimeoutError, apiService } from '../services/api.service'
 import { ApiRequestOptions } from '../types/auth.types'
 import type { PublicTopic, PublicTopicAuthor, PublicTopicDetail } from '../types/topic.types'
 import { isTopicSlug, toTopicApiPath } from '../utils/public-topic-path.mjs'
+import { languagePriorityParam, parseLanguagePriority } from '../utils/language-priority'
+import type { LanguagePriority } from '../utils/language-priority'
 import {
   extractFirstImageFromMarkdown,
   mapApiPostSummaryToBlogSummary,
@@ -74,6 +76,12 @@ const PUBLIC_OPTIONAL_AUTH: ApiRequestOptions = {
  * the Signature when it lands. That shift is accepted by design.
  */
 const TRENDING_TIMEOUT_MS = 3000
+
+/** `language_priority` only for `en`/`vi`: default requests stay byte-identical to before. */
+const languagePriorityQuery = (priority: LanguagePriority | undefined) => {
+  const param = languagePriorityParam(priority)
+  return param ? { language_priority: param } : {}
+}
 
 /**
  * API Blog Repository Implementation
@@ -199,6 +207,11 @@ export class ApiBlogRepository implements IBlogRepository {
       page: response.page,
       limit: response.limit,
       total: response.total,
+      // The echo is what the backend APPLIED. It stays absent (undefined) when the response has none.
+      ...(response.language_priority !== undefined
+        ? { languagePriority: parseLanguagePriority(response.language_priority) }
+        : {}),
+      ...(response.sort === 'latest' || response.sort === 'most_read' ? { sort: response.sort } : {}),
     }
   }
 
@@ -322,6 +335,7 @@ export class ApiBlogRepository implements IBlogRepository {
           ...(options.userId !== undefined ? { user_id: options.userId } : {}),
           ...(options.tags?.length ? { tags: options.tags.join(',') } : {}),
           ...(options.topic ? { topic: options.topic } : {}),
+          ...languagePriorityQuery(options.languagePriority),
         },
         PUBLIC_OPTIONAL_AUTH,
       )
@@ -477,9 +491,11 @@ export class ApiBlogRepository implements IBlogRepository {
   async getRelatedPosts(
     postId: string,
     limit: number = 3,
+    languagePriority?: LanguagePriority,
   ): Promise<RepositoryResult<RelatedPostItem[]>> {
     try {
-      const cacheKey = this.generateCacheKey('related-posts', { postId, limit })
+      const priorityQuery = languagePriorityQuery(languagePriority)
+      const cacheKey = this.generateCacheKey('related-posts', { postId, limit, ...priorityQuery })
       const cached = this.getFromCache(cacheKey) as RelatedPostItem[] | null
 
       if (cached) {
@@ -488,7 +504,7 @@ export class ApiBlogRepository implements IBlogRepository {
 
       const response = await apiService.get<ApiRelatedPostsResponse>(
         `/posts/${postId}/related`,
-        { limit },
+        { limit, ...priorityQuery },
         PUBLIC_OPTIONAL_AUTH,
       )
       const items = response.data.map((item) => ({
@@ -976,6 +992,7 @@ export class ApiBlogRepository implements IBlogRepository {
           tags: options.tags?.join(',') || undefined,
           page: options.page,
           limit: options.limit,
+          ...languagePriorityQuery(options.languagePriority),
         },
         PUBLIC_OPTIONAL_AUTH,
       )

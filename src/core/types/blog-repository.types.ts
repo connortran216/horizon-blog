@@ -19,6 +19,7 @@ import {
   TrendingPosts,
 } from './blog.types'
 import type { PublicTopic, PublicTopicDetail } from './topic.types'
+import type { LanguagePriority } from '../utils/language-priority'
 
 /**
  * Repository result wrapper
@@ -91,7 +92,11 @@ export interface IBlogRepository {
   getPopularTags(limit?: number): Promise<RepositoryResult<PublicPostTag[]>>
   getPublicTopic(slug: string): Promise<RepositoryResult<PublicTopicDetail>>
   getPublicTopics(): Promise<RepositoryResult<PublicTopic[]>>
-  getRelatedPosts(postId: string, limit?: number): Promise<RepositoryResult<RelatedPostItem[]>>
+  getRelatedPosts(
+    postId: string,
+    limit?: number,
+    languagePriority?: LanguagePriority,
+  ): Promise<RepositoryResult<RelatedPostItem[]>>
   getTrendingPosts(
     limit?: number,
     options?: { signal?: AbortSignal },

@@ -26,6 +26,7 @@ import { RepositoryResult } from '../types/blog-repository.types'
 import type { PublicTopic, PublicTopicDetail } from '../types/topic.types'
 import { ApiError } from './api.service'
 import { isTopicSlug } from '../utils/public-topic-path.mjs'
+import type { LanguagePriority } from '../utils/language-priority'
 import { matchAuthorIdBySlug } from '../utils/author-slug.utils'
 import {
   calculateReadingTime,
@@ -136,10 +137,12 @@ export class BlogService implements IBlogService {
   async getPublishedArchivePosts(options: BlogArchiveOptions): Promise<BlogPostSummariesPage> {
     const hasSearchFilters = Boolean(options.q || options.tags?.length)
     if (!hasSearchFilters) {
-      return this.unwrapResult(
+      const summaries = this.unwrapResult(
         await this.repository.getPublishedPostSummaries(options),
         'Failed to fetch published post summaries',
       )
+      // Browse lists are grouped by the backend (preferred language first).
+      return { ...summaries, grouped: true }
     }
 
     const page = this.unwrapResult(
@@ -150,6 +153,8 @@ export class BlogService implements IBlogService {
     return {
       ...page,
       posts: page.posts.map((post) => mapApiPostToSummary(post)),
+      // Search boosts the preferred language inside equal relevance; it never groups.
+      grouped: false,
     }
   }
 
@@ -172,9 +177,15 @@ export class BlogService implements IBlogService {
     return this.unwrapResult(result, 'Failed to fetch blog post')
   }
 
-  async getRelatedPosts(id: string, limit: number = 3): Promise<BlogPostSummary[]> {
+  async getRelatedPosts(
+    id: string,
+    limit: number = 3,
+    languagePriority?: LanguagePriority,
+  ): Promise<BlogPostSummary[]> {
     try {
-      const result = await this.repository.getRelatedPosts(id, limit)
+      const result = languagePriority
+        ? await this.repository.getRelatedPosts(id, limit, languagePriority)
+        : await this.repository.getRelatedPosts(id, limit)
       return result.success && result.data ? result.data.map((item) => item.post) : []
     } catch (error) {
       console.error(`Failed to fetch related posts for ${id}:`, error)
@@ -272,8 +283,14 @@ export class BlogService implements IBlogService {
     tag: string,
     page: number = 1,
     limit: number = 10,
+    languagePriority?: LanguagePriority,
   ): Promise<BlogPostSummariesPage> {
-    const result = await this.repository.getPublishedPostSummaries({ tags: [tag], page, limit })
+    const result = await this.repository.getPublishedPostSummaries({
+      tags: [tag],
+      page,
+      limit,
+      languagePriority,
+    })
 
     if (!result.success || !result.data) {
       if (result.statusCode) {
@@ -304,10 +321,16 @@ export class BlogService implements IBlogService {
     slug: string,
     page: number = 1,
     limit: number = 10,
+    languagePriority?: LanguagePriority,
   ): Promise<BlogPostSummariesPage> {
     if (!isTopicSlug(slug)) throw new RangeError('Topic slug is not a valid slug')
     return this.unwrapResult(
-      await this.repository.getPublishedPostSummaries({ topic: slug, page, limit }),
+      await this.repository.getPublishedPostSummaries({
+        topic: slug,
+        page,
+        limit,
+        languagePriority,
+      }),
       'Failed to fetch topic posts',
     )
   }
