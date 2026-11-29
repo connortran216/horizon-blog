@@ -18,8 +18,10 @@ export const usePublicTopics = (): TopicLink[] => {
   useEffect(() => {
     let current = true
 
-    getBlogService()
-      .getPublicTopics()
+    // Started inside a promise, so a service that cannot answer (a thrown error, not
+    // just a rejection) is an absent row like any other failure, never a crashed page.
+    Promise.resolve()
+      .then(() => getBlogService().getPublicTopics())
       .then((items) => {
         if (current) setTopics(topicsWithPosts(items))
       })
