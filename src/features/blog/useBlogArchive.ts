@@ -43,6 +43,8 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     sort?: ArchiveSort
     /** The sort that was asked for when this list loaded, so a stale echo is never trusted. */
     requestedSort?: ArchiveSort
+    /** The language filter that was asked for when this list loaded: the list is filtered by it, not by the URL now. */
+    requestedLanguage?: string
     grouped: boolean
     page: number
   }>({ grouped: false, page: 1 })
@@ -138,6 +140,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
           languagePriority: response.languagePriority,
           sort: response.sort,
           requestedSort: sortApplies ? sort : undefined,
+          requestedLanguage: language,
           grouped: response.grouped === true,
           page: response.page,
         })
@@ -284,10 +287,10 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         posts,
         echo: applied.languagePriority,
         grouped: applied.grouped,
-        languageFiltered: Boolean(language),
+        languageFiltered: Boolean(applied.requestedLanguage),
         page: applied.page,
       }),
-    [applied, language, posts],
+    [applied, posts],
   )
 
   const retry = () => setRequestVersion((value) => value + 1)

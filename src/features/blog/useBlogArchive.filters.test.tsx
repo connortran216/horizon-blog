@@ -19,9 +19,12 @@ vi.mock('../../core', async (importOriginal) => {
 
 type Archive = ReturnType<typeof useBlogArchive>
 let archive: Archive
+/** Every commit's language filter and divider, to see the one commit between a URL change and its request. */
+let commits: Array<{ language: string | undefined; divider: Archive['languageDivider'] }> = []
 
 const Probe = () => {
   archive = useBlogArchive(10)
+  commits.push({ language: archive.language, divider: archive.languageDivider })
   const { pathname, search } = useLocation()
   return <output>{`${pathname}${search}`}</output>
 }
@@ -31,6 +34,7 @@ describe('useBlogArchive filters', () => {
   let root: Root
 
   beforeEach(() => {
+    commits = []
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     window.localStorage.clear()
     service.getPublishedArchivePosts.mockReset().mockResolvedValue({
@@ -197,5 +201,48 @@ describe('useBlogArchive filters', () => {
 
     await open('/blog')
     expect(archive.languageDivider).toMatchObject({ kind: 'divider', index: 1 })
+  })
+
+  it('draws no divider or notice for a list loaded under a language filter once the filter is gone', async () => {
+    service.getPublishedArchivePosts.mockResolvedValue({
+      posts: [
+        { id: '1', language: 'vi' },
+        { id: '2', language: 'vi' },
+      ],
+      page: 1,
+      limit: 10,
+      total: 2,
+      grouped: true,
+      languagePriority: 'en',
+    })
+    await open('/blog?language=vi')
+
+    let release: (value: unknown) => void = () => undefined
+    service.getPublishedArchivePosts.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve
+      }),
+    )
+    commits = []
+    await act(async () => archive.setLanguage(undefined))
+
+    // The URL is unfiltered, the posts are still the filtered ones: no commit may call that a notice.
+    expect(commits.length).toBeGreaterThan(0)
+    expect(commits.every((commit) => commit.divider.kind === 'none')).toBe(true)
+
+    await act(async () => {
+      release({
+        posts: [
+          { id: '3', language: 'vi' },
+          { id: '4', language: 'vi' },
+        ],
+        page: 1,
+        limit: 10,
+        total: 2,
+        grouped: true,
+        languagePriority: 'en',
+      })
+    })
+    expect(archive.languageDivider).toEqual({ kind: 'notice', language: 'en' })
   })
 })
