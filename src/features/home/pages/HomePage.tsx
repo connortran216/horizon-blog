@@ -1,14 +1,17 @@
 /**
  * Home.
  *
- * Four runs, in the order a first-time reader meets them: what the site is, the
- * Signature story, the latest writing, and Series discovery. The Signature is
- * the single most prominent piece of writing on the page and is deliberately a
- * different editorial object from the cards beneath it - not a larger one.
+ * Five runs, in the order a first-time reader meets them: what the site is, the
+ * Signature story, what readers are reading, the latest writing, and Series
+ * discovery. The Signature is the single most prominent piece of writing on the
+ * page and is deliberately a different editorial object from the cards beneath
+ * it - not a larger one.
  *
  * The latest list excludes the Signature, so nothing appears twice, and the
  * cards carry no "Lead blog" / "Recent blog" badges: the section above them
- * already says what they are.
+ * already says what they are. The most-read run is the one place a blog may
+ * repeat: it is the backend's ranking, shown as given, and it loads and hides
+ * itself so nothing here ever waits for it.
  */
 
 import { useEffect, useState } from 'react'
@@ -44,6 +47,7 @@ import { BlogPostSummary, getBlogService } from '../../../core'
 import { useAuth } from '../../../context/AuthContext'
 import { can } from '../../../core/authorization/authorization'
 import HeroArchivePreview from '../components/HeroArchivePreview'
+import MostReadSection from '../components/MostReadSection'
 import StoryCard from '../components/StoryCard'
 import SeriesShelf from '../../series/components/SeriesShelf'
 
@@ -283,6 +287,9 @@ const HomePage = () => {
                 </ActionLink>
               </EmptyState>
             )}
+
+            {/* Loads itself and renders nothing when there is no most-read list. */}
+            <MostReadSection />
 
             {!isLoading && !loadError && latestPosts.length > 0 ? (
               <Stack as="section" gap={6} aria-labelledby="home-latest-heading">
