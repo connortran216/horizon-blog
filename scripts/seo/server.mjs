@@ -800,7 +800,7 @@ export const createSeoServer = ({
               return [];
             });
           const [posts, series, topics] = await Promise.all([
-            backend.listAllPublishedPosts(),
+            backend.listAllPublishedPosts({ language: policy.language }),
             isSitemap ? backend.listAllPublicSeries() : Promise.resolve([]),
             isSitemap ? loadTopics() : Promise.resolve([]),
           ]);
@@ -819,7 +819,7 @@ export const createSeoServer = ({
             },
             isSitemap
               ? renderSitemap({ origin, posts, series, topics })
-              : renderRss({ origin, posts, config }),
+              : renderRss({ origin, posts, config, language: policy.language }),
           );
         } catch (error) {
           logger.error(`Failed to render ${policy.kind}:`, error);
