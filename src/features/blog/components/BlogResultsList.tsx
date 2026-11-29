@@ -31,6 +31,8 @@ import {
 import type { BlogArchiveSummary } from '../blog.types'
 import EditorialCard from './EditorialCard'
 import FeaturedStory from './FeaturedStory'
+import { LanguageDivider, LanguageNotice } from './LanguageDivider'
+import type { LanguageDividerPlacement } from '../languageDivider.logic'
 
 const GRID_COLUMNS = 3
 
@@ -53,6 +55,8 @@ interface BlogResultsListProps {
   subject?: string
   /** Leave the topic kicker off every card - a topic's own page. */
   withTopic?: boolean
+  /** Where the language divider or notice goes, from `languageDividerPlacement`. */
+  languageDivider?: LanguageDividerPlacement
 }
 
 const BlogResultsList = ({
@@ -69,6 +73,7 @@ const BlogResultsList = ({
   emptyState,
   subject = 'the blog archive',
   withTopic = true,
+  languageDivider,
 }: BlogResultsListProps) => {
   const motionPolicy = useMotionPolicy()
   /*
@@ -89,6 +94,17 @@ const BlogResultsList = ({
    * `posts` is built rather than just to today's shape of it.
    */
   const remainingPosts = posts.slice(1).filter((post) => post.id !== featuredPost?.id)
+  /*
+   * The divider sits before the post at `languageDivider.index`: before the featured story (0),
+   * between it and the grid (1), or between two grids that split the remaining cards (2+).
+   */
+  const dividerIndex = languageDivider?.kind === 'divider' ? languageDivider.index : -1
+  const dividerLanguage = languageDivider?.kind === 'divider' ? languageDivider.language : 'en'
+  const splitAt = Math.max(0, dividerIndex - 1)
+  const gridGroups: BlogArchiveSummary[][] =
+    dividerIndex >= 2
+      ? [remainingPosts.slice(0, splitAt), remainingPosts.slice(splitAt)]
+      : [remainingPosts]
   const sectionLabels = hierarchyContext(eyebrow, heading)
   const reflowTransition = {
     duration: durationSeconds('layout', motionPolicy),
@@ -127,6 +143,12 @@ const BlogResultsList = ({
                 </Heading>
               </Stack>
 
+              {languageDivider?.kind === 'notice' ? (
+                <LanguageNotice language={languageDivider.language} />
+              ) : null}
+
+              {dividerIndex === 0 ? <LanguageDivider language={dividerLanguage} /> : null}
+
               <AnimatePresence mode="popLayout" initial={false}>
                 {featuredPost ? (
                   <LayoutTransition
@@ -148,42 +170,49 @@ const BlogResultsList = ({
                 ) : null}
               </AnimatePresence>
 
-              {remainingPosts.length > 0 ? (
-                <Grid columns={GRID_COLUMNS} gap={8}>
-                  <AnimatePresence mode="popLayout" initial={false}>
-                    {remainingPosts.map((post, index) => (
-                      <LayoutTransition
-                        key={post.id}
-                        layoutGroupId={`blog-result-${post.id}`}
-                        data-blog-result={post.id}
-                        data-blog-result-kind="card"
-                        initial={{ opacity: 0, scale: reflowScale }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: reflowScale }}
-                        transition={reflowTransition}
-                        style={{ height: '100%' }}
-                      >
-                        {/*
-                          Each row arrives left to right as it scrolls into
-                          view - two ticks between neighbours - rather than
-                          the whole archive landing at once.
-                        */}
-                        <Reveal
-                          duration="reveal"
-                          delay={(index % GRID_COLUMNS) * columnBeat}
-                          style={{ height: '100%' }}
-                        >
-                          <EditorialCard
-                            post={post}
-                            sectionLabels={sectionLabels}
-                            withTopic={withTopic}
-                          />
-                        </Reveal>
-                      </LayoutTransition>
-                    ))}
-                  </AnimatePresence>
-                </Grid>
-              ) : null}
+              {dividerIndex === 1 ? <LanguageDivider language={dividerLanguage} /> : null}
+
+              {gridGroups.map((group, groupIndex) =>
+                group.length > 0 ? (
+                  <Stack key={`blog-grid-${groupIndex}`} gap={8}>
+                    {groupIndex === 1 ? <LanguageDivider language={dividerLanguage} /> : null}
+                    <Grid columns={GRID_COLUMNS} gap={8}>
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        {group.map((post, index) => (
+                          <LayoutTransition
+                            key={post.id}
+                            layoutGroupId={`blog-result-${post.id}`}
+                            data-blog-result={post.id}
+                            data-blog-result-kind="card"
+                            initial={{ opacity: 0, scale: reflowScale }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: reflowScale }}
+                            transition={reflowTransition}
+                            style={{ height: '100%' }}
+                          >
+                            {/*
+                              Each row arrives left to right as it scrolls into
+                              view - two ticks between neighbours - rather than
+                              the whole archive landing at once.
+                            */}
+                            <Reveal
+                              duration="reveal"
+                              delay={(index % GRID_COLUMNS) * columnBeat}
+                              style={{ height: '100%' }}
+                            >
+                              <EditorialCard
+                                post={post}
+                                sectionLabels={sectionLabels}
+                                withTopic={withTopic}
+                              />
+                            </Reveal>
+                          </LayoutTransition>
+                        ))}
+                      </AnimatePresence>
+                    </Grid>
+                  </Stack>
+                ) : null,
+              )}
             </Stack>
           </LayoutGroup>
         )}
