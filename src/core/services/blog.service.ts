@@ -23,7 +23,7 @@ import {
 } from '../types/blog.types'
 import { IBlogRepository } from '../types/blog-repository.types'
 import { RepositoryResult } from '../types/blog-repository.types'
-import type { PublicTopicDetail } from '../types/topic.types'
+import type { PublicTopic, PublicTopicDetail } from '../types/topic.types'
 import { ApiError } from './api.service'
 import { isTopicSlug } from '../utils/public-topic-path.mjs'
 import { matchAuthorIdBySlug } from '../utils/author-slug.utils'
@@ -284,6 +284,10 @@ export class BlogService implements IBlogService {
     }
 
     return result.data
+  }
+
+  async getPublicTopics(): Promise<PublicTopic[]> {
+    return this.unwrapResult(await this.repository.getPublicTopics(), 'Failed to fetch topics')
   }
 
   /** One topic's detail, hidden topics included. A 404 keeps its status. */

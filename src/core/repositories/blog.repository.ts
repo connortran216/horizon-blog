@@ -34,7 +34,7 @@ import {
 } from '../types/blog-service.types'
 import { ApiError, ApiTimeoutError, apiService } from '../services/api.service'
 import { ApiRequestOptions } from '../types/auth.types'
-import type { PublicTopicAuthor, PublicTopicDetail } from '../types/topic.types'
+import type { PublicTopic, PublicTopicAuthor, PublicTopicDetail } from '../types/topic.types'
 import { isTopicSlug, toTopicApiPath } from '../utils/public-topic-path.mjs'
 import {
   extractFirstImageFromMarkdown,
@@ -1035,6 +1035,43 @@ export class ApiBlogRepository implements IBlogRepository {
   }
 
   /**
+   * The visible topics (`GET /topics`), busiest first. Cached like the popular tags;
+   * an item with a bad slug, name, id or count is dropped. The two topic routes share
+   * a small rate limit, so one request serves every reader of this repository.
+   */
+  async getPublicTopics(): Promise<RepositoryResult<PublicTopic[]>> {
+    try {
+      const cacheKey = this.generateCacheKey('public-topics')
+      const cached = this.getFromCache(cacheKey) as PublicTopic[] | null
+
+      if (cached) {
+        return { success: true, data: cached }
+      }
+
+      const response = await apiService.get<{ data?: unknown }>(
+        '/topics',
+        undefined,
+        PUBLIC_OPTIONAL_AUTH,
+      )
+      const topics = (Array.isArray(response?.data) ? response.data : [])
+        .map(mapPublicTopic)
+        .filter((topic): topic is PublicTopic => topic !== null)
+
+      this.setCache(cacheKey, topics)
+      this.lastUpdate = new Date()
+
+      return { success: true, data: topics }
+    } catch (error: unknown) {
+      console.error('Failed to fetch topics:', error)
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch topics',
+        statusCode: this.getStatusCode(error),
+      }
+    }
+  }
+
+  /**
    * One topic by slug (`GET /topics/{slug}`), hidden topics included. An answer for
    * another slug is treated as unknown, so the page never shows another topic.
    */
@@ -1101,6 +1138,25 @@ const mapTopicAuthor = (value: unknown): PublicTopicAuthor | null => {
     id,
     name,
     ...(typeof avatarUrl === 'string' && avatarUrl ? { avatarUrl } : {}),
+    postCount,
+  }
+}
+
+/** A topic of the list, or null when it is not a usable one. */
+const mapPublicTopic = (value: unknown): PublicTopic | null => {
+  if (typeof value !== 'object' || value === null) return null
+  const record = value as Record<string, unknown>
+  const { id, slug, name, post_count: postCount } = record
+  if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return null
+  if (!isTopicSlug(slug)) return null
+  if (typeof name !== 'string' || !name.trim()) return null
+  if (!isCount(postCount)) return null
+
+  return {
+    id,
+    slug,
+    name,
+    description: typeof record.description === 'string' ? record.description : '',
     postCount,
   }
 }

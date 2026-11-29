@@ -110,3 +110,51 @@ describe('getPublishedPostSummaries topic', () => {
     expect(get).not.toHaveBeenCalled()
   })
 })
+
+describe('getPublicTopics', () => {
+  it('lists /topics and drops malformed items', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue({
+      data: [
+        { id: 3, slug: 'engineering', name: 'Engineering', description: 'x', post_count: 12 },
+        { id: 4, slug: 'ai', name: 'AI', post_count: 0 },
+        { id: 5, slug: 'Bad Slug', name: 'Bad', post_count: 2 },
+        { id: 6, slug: 'design', name: '   ', post_count: 2 },
+        { id: 7, slug: 'life', name: 'Life', post_count: 'many' },
+        { id: 8, slug: 'career', name: 'Career', post_count: -1 },
+        { id: 0, slug: 'product', name: 'Product', post_count: 1 },
+        null,
+      ],
+    })
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    const result = await repository.getPublicTopics()
+
+    expect(get).toHaveBeenCalledWith('/topics', undefined, optionalAuth)
+    expect(result.success).toBe(true)
+    expect(result.data).toEqual([
+      { id: 3, slug: 'engineering', name: 'Engineering', description: 'x', postCount: 12 },
+      { id: 4, slug: 'ai', name: 'AI', description: '', postCount: 0 },
+    ])
+  })
+
+  it('reports a failure with its status', async () => {
+    vi.spyOn(apiService, 'get').mockRejectedValue(new ApiError('slow down', 429))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    const result = await repository.getPublicTopics()
+
+    expect(result.success).toBe(false)
+    expect(result.statusCode).toBe(429)
+  })
+
+  it('answers a second call from its cache', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue({ data: [] })
+    const repository = new ApiBlogRepository()
+
+    await repository.getPublicTopics()
+    await repository.getPublicTopics()
+
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+})

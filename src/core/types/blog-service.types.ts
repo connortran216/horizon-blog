@@ -16,7 +16,7 @@ import {
   OwnerPublicationView,
   TrendingSource,
 } from './blog.types'
-import type { PublicTopicDetail } from './topic.types'
+import type { PublicTopic, PublicTopicDetail } from './topic.types'
 
 /**
  * API response format for blog posts (matches backend API)
@@ -78,6 +78,8 @@ export interface IBlogService {
   getPublishedTagPosts(tag: string, page?: number, limit?: number): Promise<BlogPostSummariesPage>
   /** One topic's detail; a 404 is an `ApiError` with `status` 404. */
   getPublicTopic(slug: string): Promise<PublicTopicDetail>
+  /** The visible topics, busiest first. Throws on failure, like `getPopularTags`. */
+  getPublicTopics(): Promise<PublicTopic[]>
   getPublishedTopicPosts(
     slug: string,
     page?: number,

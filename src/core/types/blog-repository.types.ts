@@ -18,7 +18,7 @@ import {
   OwnerPublicationView,
   TrendingPosts,
 } from './blog.types'
-import type { PublicTopicDetail } from './topic.types'
+import type { PublicTopic, PublicTopicDetail } from './topic.types'
 
 /**
  * Repository result wrapper
@@ -90,6 +90,7 @@ export interface IBlogRepository {
   searchPostRecords(options: BlogArchiveOptions): Promise<RepositoryResult<PublicPostsPage>>
   getPopularTags(limit?: number): Promise<RepositoryResult<PublicPostTag[]>>
   getPublicTopic(slug: string): Promise<RepositoryResult<PublicTopicDetail>>
+  getPublicTopics(): Promise<RepositoryResult<PublicTopic[]>>
   getRelatedPosts(postId: string, limit?: number): Promise<RepositoryResult<RelatedPostItem[]>>
   getTrendingPosts(
     limit?: number,
