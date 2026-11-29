@@ -14,6 +14,7 @@ import {
   PublicPostRecord,
   PublicPostSummaryRecord,
   OwnerPublicationView,
+  TrendingSource,
 } from './blog.types'
 
 /**
@@ -50,6 +51,12 @@ export interface ApiRelatedPostsResponse {
   limit: number
 }
 
+export interface ApiTrendingPostsResponse {
+  data: ApiPostSummary[]
+  limit: number
+  source: TrendingSource
+}
+
 export interface ApiPublicAuthorProfileResponse {
   data: PublicAuthor
 }
@@ -71,6 +78,8 @@ export interface IBlogService {
   getPostById(id: string): Promise<BlogPost | null>
   getPublicPostDetail(id: string): Promise<PublicPostRecord>
   getRelatedPosts(id: string, limit?: number): Promise<BlogPostSummary[]>
+  /** The most-read list, or `[]` when the backend answered with anything else. Never throws. */
+  getMostReadPosts(limit?: number, options?: { signal?: AbortSignal }): Promise<BlogPostSummary[]>
   getPopularTags(limit?: number): Promise<PublicPostTag[]>
   resolveAuthorIdBySlug(slug: string): Promise<string>
   getPublicAuthorProfile(authorId: string): Promise<PublicAuthor>

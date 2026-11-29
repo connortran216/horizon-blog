@@ -78,4 +78,18 @@ describe('StoryCard', () => {
     expect(markup).not.toContain('Lead blog')
     expect(markup).not.toContain('Recent blog')
   })
+
+  it('forwards the rank label', () => {
+    const markup = render(<StoryCard post={summary} label="No. 3" />)
+
+    expect(markup).toContain('No. 3')
+  })
+
+  it('omits the cover transition name when coverTransition is false', () => {
+    const withName = render(<StoryCard post={summary} />)
+    const withoutName = render(<StoryCard post={summary} coverTransition={false} />)
+
+    expect(withName).toMatch(/view-transition-name/)
+    expect(withoutName).not.toMatch(/view-transition-name/)
+  })
 })

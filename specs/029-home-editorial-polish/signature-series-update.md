@@ -18,4 +18,4 @@ Validation on 2026-11-26:
 - Browser gallery: complete-artwork Signature computes object-fit contain; Home Series has no Updated dates, retains authors, and both controls measure 44x44.
 - Local frontend preview runs from B3 on localhost:5173. Live Home data did not resolve during the check; component verification uses gallery fixtures.
 - Gallery emitted unrelated existing PostMetadata DOM-nesting and CommentThread prop warnings; no changes made outside approved scope.
-- No commit, push or deploy.
+- The release packages Signature and Series on top of main.
