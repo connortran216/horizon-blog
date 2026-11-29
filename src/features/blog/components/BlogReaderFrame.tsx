@@ -58,6 +58,8 @@ import {
 } from '../../../design-system'
 import { componentTokens, space, transitionFor } from '../../../theme/tokens'
 import { ErrorBoundary } from '../../../core/components/ErrorBoundary'
+import { normalizeTopicRef } from '../../../core/utils/blog-mapping.utils'
+import { toPublicTopicPath } from '../../../core/utils/public-topic-path.mjs'
 import { resolvePublicTagKey, toPublicTagPath } from '../../../core/utils/public-tag-path.mjs'
 import { BlogArchivePost } from '../blog.types'
 import { getPostAuthorAvatar, getPostAuthorName } from '../blog.utils'
@@ -262,6 +264,7 @@ const BlogReaderFrame = ({
     )
   }
 
+  const topic = normalizeTopicRef(post.topic)
   const authorName = getPostAuthorName(post)
   const authorAvatar = getPostAuthorAvatar(post)
   const tags = post.tags?.filter((tag) => tag.name.trim()) || []
@@ -298,6 +301,23 @@ const BlogReaderFrame = ({
               >
                 {backLabel}
               </Button>
+
+              {topic ? (
+                <Box>
+                  <ActionLink
+                    to={toPublicTopicPath(topic.slug)}
+                    underline="hover"
+                    color="action.primary"
+                    aria-label={`Topic: ${topic.name}`}
+                    textStyle="meta"
+                    textTransform="uppercase"
+                    letterSpacing="wider"
+                    fontWeight="semibold"
+                  >
+                    {topic.name}
+                  </ActionLink>
+                </Box>
+              ) : null}
 
               {titleSection || (
                 <Heading as="h1" recipe="pageTitle">

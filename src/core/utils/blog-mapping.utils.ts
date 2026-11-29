@@ -51,7 +51,7 @@ export function generateMarkdownExcerpt(
 }
 
 /** A topic reference, or null when the API sent none or a malformed one. */
-function normalizeTopicRef(value: unknown): PostTopicRef | null {
+export function normalizeTopicRef(value: unknown): PostTopicRef | null {
   if (typeof value !== 'object' || value === null) return null
   const { id, slug, name } = value as Record<string, unknown>
   if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return null
