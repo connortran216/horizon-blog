@@ -21,6 +21,7 @@ import {
   PublicPostsPage,
   PublicPostRecord,
   RelatedPostItem,
+  TrendingPosts,
   OwnerPublicationView,
 } from '../types/blog.types'
 import {
@@ -29,6 +30,7 @@ import {
   ApiListPostsResponse,
   ApiPublicAuthorProfileResponse,
   ApiRelatedPostsResponse,
+  ApiTrendingPostsResponse,
 } from '../types/blog-service.types'
 import { ApiError, apiService } from '../services/api.service'
 import { ApiRequestOptions } from '../types/auth.types'
@@ -57,6 +59,12 @@ const PUBLIC_OPTIONAL_AUTH: ApiRequestOptions = {
   authMode: 'optional',
   allowGuestFallback: true,
 }
+
+/**
+ * How long Home waits for the most-read list. Past this the block is simply
+ * absent: it is a nicety, and a slow answer must never be allowed to appear late.
+ */
+const TRENDING_TIMEOUT_MS = 3000
 
 /**
  * API Blog Repository Implementation
@@ -483,6 +491,45 @@ export class ApiBlogRepository implements IBlogRepository {
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch related posts',
+        statusCode: this.getStatusCode(error),
+      }
+    }
+  }
+
+  async getTrendingPosts(limit: number = 6): Promise<RepositoryResult<TrendingPosts>> {
+    try {
+      const cacheKey = this.generateCacheKey('trending', { limit })
+      const cached = this.getFromCache(cacheKey) as TrendingPosts | null
+
+      if (cached) {
+        return { success: true, data: cached }
+      }
+
+      const response = await apiService.get<ApiTrendingPostsResponse>(
+        '/posts/trending',
+        { limit },
+        { ...PUBLIC_OPTIONAL_AUTH, timeoutMs: TRENDING_TIMEOUT_MS },
+      )
+
+      if (response.source !== 'most_read' && response.source !== 'latest') {
+        throw new Error('Unexpected trending source')
+      }
+
+      // Order is the ranking; nothing here may sort, de-duplicate or add a count.
+      const trending: TrendingPosts = {
+        posts: response.data.map(mapApiPostSummaryToBlogSummary),
+        source: response.source,
+      }
+
+      this.setCache(cacheKey, trending)
+      this.lastUpdate = new Date()
+
+      return { success: true, data: trending }
+    } catch (error: unknown) {
+      console.error('Failed to fetch trending posts:', error)
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch trending posts',
         statusCode: this.getStatusCode(error),
       }
     }

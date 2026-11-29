@@ -16,6 +16,7 @@ import {
   PublicPostRecord,
   RelatedPostItem,
   OwnerPublicationView,
+  TrendingPosts,
 } from './blog.types'
 
 /**
@@ -88,6 +89,7 @@ export interface IBlogRepository {
   searchPostRecords(options: BlogArchiveOptions): Promise<RepositoryResult<PublicPostsPage>>
   getPopularTags(limit?: number): Promise<RepositoryResult<PublicPostTag[]>>
   getRelatedPosts(postId: string, limit?: number): Promise<RepositoryResult<RelatedPostItem[]>>
+  getTrendingPosts(limit?: number): Promise<RepositoryResult<TrendingPosts>>
 
   // Utility operations
   clearCache(): Promise<void>

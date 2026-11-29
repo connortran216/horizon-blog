@@ -1,0 +1,108 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { ApiTimeoutError, apiService } from '../services/api.service'
+import { ApiTrendingPostsResponse } from '../types/blog-service.types'
+import { ApiBlogRepository } from './blog.repository'
+
+const item = (id: number, extra: Record<string, unknown> = {}) => ({
+  id,
+  user_id: 7,
+  title: `Blog ${id}`,
+  excerpt: `Excerpt ${id}`,
+  reading_time: 4,
+  owner: { id: 7, name: 'Author' },
+  tags: [{ id: 3, name: 'performance' }],
+  status: 'published' as const,
+  created_at: '2026-06-01T00:00:00Z',
+  updated_at: '2026-06-02T00:00:00Z',
+  ...extra,
+})
+
+const trendingResponse = (
+  source: ApiTrendingPostsResponse['source'] = 'most_read',
+): ApiTrendingPostsResponse => ({
+  data: [item(30), item(10), item(20)],
+  limit: 6,
+  source,
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('blog repository trending contract', () => {
+  it('requests /posts/trending with the limit and optional auth', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(trendingResponse())
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    await repository.getTrendingPosts(4)
+
+    expect(get).toHaveBeenCalledWith(
+      '/posts/trending',
+      { limit: 4 },
+      { authMode: 'optional', allowGuestFallback: true, timeoutMs: 3000 },
+    )
+  })
+
+  it('maps items in returned order and keeps the source', async () => {
+    vi.spyOn(apiService, 'get').mockResolvedValue(trendingResponse('latest'))
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    const result = await repository.getTrendingPosts()
+
+    expect(result.success).toBe(true)
+    expect(result.data?.source).toBe('latest')
+    expect(result.data?.posts.map((post) => post.id)).toEqual(['30', '10', '20'])
+    expect(result.data?.posts[0]).toMatchObject({ title: 'Blog 30', tags: ['performance'] })
+  })
+
+  it('drops view counts the backend may send', async () => {
+    vi.spyOn(apiService, 'get').mockResolvedValue({
+      ...trendingResponse(),
+      data: [item(1, { view_count: 1234, views: 99 })],
+    })
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    const result = await repository.getTrendingPosts()
+
+    expect(JSON.stringify(result.data)).not.toMatch(/1234|view/i)
+  })
+
+  it('returns a failed result when the request rejects or times out', async () => {
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const get = vi.spyOn(apiService, 'get')
+
+    get.mockRejectedValueOnce(new Error('boom'))
+    expect(await repository.getTrendingPosts()).toMatchObject({ success: false })
+
+    get.mockRejectedValueOnce(new ApiTimeoutError(3000))
+    expect(await repository.getTrendingPosts()).toMatchObject({ success: false })
+  })
+
+  it('returns a failed result for a malformed payload', async () => {
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const get = vi.spyOn(apiService, 'get')
+
+    get.mockResolvedValueOnce({ source: 'most_read' } as unknown as ApiTrendingPostsResponse)
+    expect(await repository.getTrendingPosts()).toMatchObject({ success: false })
+
+    get.mockResolvedValueOnce({ data: [null], source: 'most_read' } as never)
+    expect(await repository.getTrendingPosts()).toMatchObject({ success: false })
+
+    get.mockResolvedValueOnce({ data: [item(1)], source: 'nonsense' } as never)
+    expect(await repository.getTrendingPosts()).toMatchObject({ success: false })
+  })
+
+  it('caches by limit', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(trendingResponse())
+    const repository = new ApiBlogRepository()
+
+    await repository.getTrendingPosts(6)
+    await repository.getTrendingPosts(6)
+    await repository.getTrendingPosts(3)
+
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+})

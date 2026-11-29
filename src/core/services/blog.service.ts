@@ -180,6 +180,21 @@ export class BlogService implements IBlogService {
     }
   }
 
+  /**
+   * The most-read list, or `[]` for anything else: a `latest` answer, a failure,
+   * or a thrown error. Home treats "no list" as "no block", so the source rule
+   * lives here rather than in the component.
+   */
+  async getMostReadPosts(limit: number = 6): Promise<BlogPostSummary[]> {
+    try {
+      const result = await this.repository.getTrendingPosts(limit)
+      return result.success && result.data?.source === 'most_read' ? result.data.posts : []
+    } catch (error) {
+      console.error('Failed to fetch most-read posts:', error)
+      return []
+    }
+  }
+
   async getPopularTags(limit: number = 8): Promise<PublicPostTag[]> {
     const result = await this.repository.getPopularTags(limit)
     return this.unwrapResult(result, 'Failed to fetch popular tags')
