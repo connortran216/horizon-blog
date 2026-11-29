@@ -1,0 +1,28 @@
+import type { PostLanguage } from '../types/blog.types'
+
+/** Which language a reader wants first. `both` is the default and is never sent to the API. */
+export type LanguagePriority = 'both' | PostLanguage
+
+export const LANGUAGE_PRIORITY_STORAGE_KEY = 'horizon_blog_language_priority'
+
+export const LANGUAGE_PRIORITY_OPTIONS: readonly LanguagePriority[] = ['both', 'en', 'vi']
+
+export const parseLanguagePriority = (value: unknown): LanguagePriority =>
+  value === 'en' || value === 'vi' ? value : 'both'
+
+/** The `language_priority` request value; undefined for `both` so default requests stay unchanged. */
+export const languagePriorityParam = (priority: LanguagePriority | undefined): PostLanguage | undefined =>
+  priority === 'en' || priority === 'vi' ? priority : undefined
+
+export const languageOptionLabel = (priority: LanguagePriority): string => {
+  if (priority === 'en') return 'English first'
+  if (priority === 'vi') return 'Vietnamese first'
+  return 'Both languages'
+}
+
+/** Short label shown beside the header icon from `lg`. */
+export const languageOptionShortLabel = (priority: LanguagePriority): string =>
+  priority === 'both' ? 'Both' : languageOptionLabel(priority)
+
+export const languageName = (language: PostLanguage): string =>
+  language === 'en' ? 'English' : 'Vietnamese'
