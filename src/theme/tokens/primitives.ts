@@ -262,6 +262,12 @@ export const layout = {
 export const breakpoints = {
   sm: '681px',
   md: '801px',
+  /**
+   * Header only, not from the prototype: the guest header's links, search and
+   * actions overflow up to 830px, so About stays out of the bar through 830px
+   * and returns a pixel above it.
+   */
+  navAbout: '831px',
   lg: '1001px',
   xl: '1169px',
   /**

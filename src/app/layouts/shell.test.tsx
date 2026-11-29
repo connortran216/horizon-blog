@@ -413,3 +413,51 @@ describe('the language order control in the header', () => {
     expect(theme).toBeGreaterThan(language)
   })
 })
+
+describe('the search control in the header', () => {
+  it('hides the search button below sm and shows it from sm', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const tag = html.match(/<button[^>]*aria-label="Search Horizon"[^>]*>/)?.[0]
+    expect(tag).toBeDefined()
+    const cls = tag!
+      .match(/class="([^"]+)"/)![1]
+      .split(' ')
+      .find((t) => t.startsWith('css-'))!
+    const rules = rulesForClass(html, cls)
+
+    // Not in the 320px bar (it is the first thing in the mobile menu); shown from `sm`.
+    expect(rules).toContain('display:none')
+    expect(rules).toContain('display:inline-flex')
+    expect(rules).toContain('min-width:44px')
+    expect(rules).toContain('min-height:44px')
+    expect(tag).toContain('aria-expanded="false"')
+  })
+
+  it('sits first in the right group, before the language order button', () => {
+    const html = render(<Navbar />)
+
+    const search = html.indexOf('aria-label="Search Horizon"')
+    const language = html.indexOf('aria-label="Language order: Both languages"')
+    expect(search).toBeGreaterThan(-1)
+    expect(language).toBeGreaterThan(search)
+  })
+
+  it('drops About from the bar from sm up to and including 830px to make room for it', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const about = html.match(/<a class="(css-[a-z0-9]+)" href="\/about">About<\/a>/)?.[1]
+    const blog = html.match(/<a class="(css-[a-z0-9]+)" href="\/blog">Blog<\/a>/)?.[1]
+    expect(about).toBeDefined()
+    // About is hidden until 831px (so through 830px); Blog and Home stay from sm.
+    expect(about).not.toBe(blog)
+    expect(rulesForClass(html, about!)).toContain('display:none')
+    expect(html).toMatch(
+      new RegExp(
+        `@media screen and \\(min-width: 831px\\)\\{\\.${about}\\{display:[^}]*inline-flex`,
+      ),
+    )
+  })
+})

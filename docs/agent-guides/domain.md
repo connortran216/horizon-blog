@@ -52,6 +52,7 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Authors: `GET /users/:id/public-profile`, `GET /users/:id/posts`.
 - Topics: `GET /topics` (visible topics with `post_count`, busiest first), `GET /topics/{slug}` (name, description, `hidden`, `post_count`, `top_authors`; 404 for an unknown slug), and `topic=<slug>` on `/posts` and `/posts/summaries` (an empty `topic=` means no filter and must never be sent). The two topic routes share one rate limit per client IP, so the SEO gateway caches them. Every post and post summary carries `topic` (`{ id, slug, name }` or `null`) and `language` (`'en'`, `'vi'` or `null`); both can be null for a published post, and the app maps anything malformed to `null`.
 - Language order: the reader's `both | en | vi` choice is browser-only in E1 (`localStorage` key `horizon_blog_language_priority`, read and written inside `try/catch`, default `both`; no account sync until E2). It is sent as `language_priority` only when it is `en` or `vi`, on Home's latest list, `/blog` (summaries and search), tag and topic pages and related posts; never on Most read, the author archive or owner lists. The backend orders the list and echoes the applied `language_priority`; the frontend never re-sorts and draws the divider from the echo and each post's `language` (`null` counts as another language).
+- Navbar search: `GET /search?q=&limit=5&language_priority=` returns `posts` (`data`, `total`), `authors` and `topics`, every group always present. It has its own rate limit per client IP (burst 20, then 1 per second), so the client debounces and aborts. Matching is exact on diacritics; the query is sent as typed (trimmed) and never accent-folded.
 - Authorization admin: `GET /admin/users`, `PATCH /admin/users/:user_id/role`.
 - Topic admin (`taxonomy:manage`): `GET /admin/topics`, `POST /admin/topics`, `PATCH /admin/topics/:id`. The slug is set only on create and never sent on PATCH; there is no delete, topics are hidden instead.
 - Media/images: `POST /images/upload` and media endpoints in `src/features/media/media.api.ts`.
@@ -81,6 +82,13 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Editor and analytics routes require their matching permissions. `/admin/access` requires `roles:assign`.
 - A protected `403` keeps the user signed in. In the editor it also stops backend autosave, preserves a local draft, refreshes `/users/me`, and shows persistent access-loss guidance.
 - Comment actions continue to use backend-projected capability flags such as `can_edit`, `can_remove`, and `can_manage_comments`; do not duplicate comment ownership rules in the frontend.
+
+## Navbar Search
+
+- Rules live in `src/features/search/search.logic.ts` and `useSiteSearch.ts`: trim, request from 2 characters, cap at 100, 300 ms debounce, one request in flight (the previous one is aborted and an older answer is never applied), no request for blank text or the literal `undefined` or `null` (the backend answers 400), no automatic retry after a 429 or a failure. An aborted request is not an error and is never logged.
+- `language_priority` is the reader's stored order, sent only for `en` or `vi`; it orders the blogs group only.
+- Enter goes to `/blog?q=` (the full, paginated blog search) for any non-empty query, including one character. A result link uses the shared path helpers (`toPublicPostPath`, `toPublicAuthorPath`, `toPublicTopicPath`); a row whose link cannot be built is dropped. Authors show only name, avatar and blog count.
+- The panel is a popover from `sm` and sits at the top of the mobile menu below it. It uses plain link lists, not an ARIA combobox; ArrowDown/ArrowUp move focus across the links, and the live region announces once per settled query.
 
 ## Content Pages
 

@@ -35,6 +35,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `src/context/`: global React context, including auth.
 - `src/core/`: DI, services, repositories, domain types, and core utilities.
 - `src/features/`: feature-owned pages, hooks, components, types, and API adapters.
+- `src/features/search/`: the navbar search (`GET /search`): API adapter, service, query rules, `useSiteSearch`, and the `NavbarSearch` popover, `SearchPanel` and `SearchResults` that `src/app/layouts/Navbar.tsx` mounts.
 - `src/pages/`: thin route entry points.
 - `src/theme/`: Chakra theme.
 - `src/utils/`: helper utilities.

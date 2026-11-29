@@ -43,6 +43,10 @@ describe('v2 Chakra adapter', () => {
     expect(horizonTheme.breakpoints.lg).toBe('1001px')
   })
 
+  it('has a header breakpoint a pixel above 830px, between md and lg', () => {
+    expect(horizonTheme.breakpoints.navAbout).toBe('831px')
+  })
+
   it('switches the type ramp where the prototype drops heading sizes', () => {
     expect(horizonTheme.textStyles.display.fontSize).toEqual({ base: '40px', sm: '64px' })
     expect(horizonTheme.textStyles.prose.lineHeight).toEqual({ base: '30px', sm: '32px' })

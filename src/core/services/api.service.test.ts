@@ -160,6 +160,30 @@ describe('ApiService authentication pipeline', () => {
     )
   })
 
+  it('keeps the Retry-After delay of a 429 on the error, in milliseconds', async () => {
+    const respond = (headers: Record<string, string>) =>
+      new ApiService(
+        'https://api.example.com',
+        new AuthInterceptor(new AccessTokenStore()),
+        { refreshAccessToken: vi.fn() },
+        vi.fn().mockResolvedValue(
+          new Response(JSON.stringify({ error: 'slow down' }), {
+            status: 429,
+            headers: { 'Content-Type': 'application/json', ...headers },
+          }),
+        ),
+      ).get('/search')
+
+    await expect(respond({ 'Retry-After': '3' })).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 3000,
+    })
+    await expect(respond({})).rejects.toMatchObject({ status: 429, retryAfterMs: undefined })
+    await expect(respond({ 'Retry-After': 'soon' })).rejects.toMatchObject({
+      retryAfterMs: undefined,
+    })
+  })
+
   it('never refreshes or clears access state for a 403', async () => {
     const tokens = new AccessTokenStore()
     tokens.install('valid-token', 900)

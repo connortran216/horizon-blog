@@ -12,10 +12,18 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    /** The server's `Retry-After` delay in milliseconds, when it sent a usable one. */
+    public retryAfterMs?: number,
   ) {
     super(message)
     this.name = 'ApiError'
   }
+}
+
+const retryAfterMs = (response: Response): number | undefined => {
+  const value = response.headers.get('Retry-After')?.trim()
+  if (!value || !/^\d+$/.test(value)) return undefined
+  return Number(value) * 1000
 }
 
 /**
@@ -186,7 +194,7 @@ export class ApiService {
       } catch {
         errorMessage = response.statusText || errorMessage
       }
-      throw new ApiError(errorMessage, response.status)
+      throw new ApiError(errorMessage, response.status, retryAfterMs(response))
     }
 
     if (response.status === 204) {
