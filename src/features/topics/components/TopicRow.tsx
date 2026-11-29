@@ -25,6 +25,10 @@ interface TopicRowProps {
   heading?: string
 }
 
+// A chip can truncate a long name, so the full name and count ride on the link's
+// accessible name and on its title (for a pointer).
+const label = (topic: TopicLink) => `${topic.name}, ${pluralise(topic.count, 'blog')}`
+
 const TopicRow = ({ topics, heading }: TopicRowProps) => {
   if (topics.length === 0) return null
 
@@ -57,14 +61,14 @@ const TopicRow = ({ topics, heading }: TopicRowProps) => {
         flexWrap="wrap"
         gap={space[2]}
         minW={0}
+        // The flex items are Stagger's Reveal wrappers, whose `min-width: auto` would
+        // keep a long name from shrinking; the chip inside truncates it.
+        sx={{ '& > *': { minW: 0, maxW: '100%' } }}
       >
         <Stagger>
           {topics.map((topic) => (
             <Box key={topic.slug} role="listitem" minW={0} maxW="100%">
-              <Chip
-                href={topic.href}
-                aria-label={`${topic.name}, ${pluralise(topic.count, 'blog')}`}
-              >
+              <Chip href={topic.href} aria-label={label(topic)} title={label(topic)}>
                 {topic.name}
                 <Box as="span" color="text.muted" marginInlineStart={space[2]}>
                   {topic.count}

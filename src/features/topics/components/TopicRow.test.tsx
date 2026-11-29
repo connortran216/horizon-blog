@@ -68,4 +68,47 @@ describe('TopicRow', () => {
 
     expect(doc.querySelector('nav')).toBeNull()
   })
+
+  describe('a 64-character name at 320 px', () => {
+    const long = 'a'.repeat(30) + '-' + 'b'.repeat(33)
+    const longTopics: TopicLink[] = [
+      {
+        slug: long,
+        name: 'Distributed systems and the long road to consistency in practice ok',
+        count: 1204,
+        href: `/topics/${long}`,
+      },
+    ]
+    const renderWithStyles = (node: JSX.Element) =>
+      new JSDOM(
+        renderToStaticMarkup(
+          <ChakraProvider theme={theme}>
+            <MemoryRouter>{node}</MemoryRouter>
+          </ChakraProvider>,
+        ),
+      ).window
+
+    it('lets every flex item of the list shrink and caps it at the row width', () => {
+      const window = renderWithStyles(<TopicRow topics={longTopics} />)
+      const list = window.document.querySelector('[role="list"]') as HTMLElement
+      // The flex items are Stagger's Reveal wrappers, not the listitems.
+      const items = Array.from(list.children) as HTMLElement[]
+
+      expect(items.length).toBeGreaterThan(0)
+      for (const item of items) {
+        const style = window.getComputedStyle(item)
+        expect(style.minWidth).toBe('0px')
+        expect(style.maxWidth).toBe('100%')
+      }
+    })
+
+    it('still names and titles the truncated chip with its full name and count', () => {
+      const doc = render(<TopicRow topics={longTopics} />)
+      const anchor = doc.querySelector('a') as HTMLElement
+      const full = `${longTopics[0].name}, 1204 blogs`
+
+      expect(anchor.getAttribute('aria-label')).toBe(full)
+      expect(anchor.getAttribute('title')).toBe(full)
+    })
+  })
 })
