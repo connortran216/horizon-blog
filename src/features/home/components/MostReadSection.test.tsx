@@ -12,6 +12,10 @@ import MostReadSection from './MostReadSection'
 
 const getMostReadPosts = vi.fn()
 
+// A view count: the word "view(s/ed)", or a number (with , . and a k suffix)
+// directly before read/reads/readers. "4 min read" and "Most read" are copy.
+const VIEW_COUNT = /\bviews?\b|\bviewed\b|\d[\d.,]*\s*k?\s*(?:reads?|readers?)\b/i
+
 vi.mock('../../../core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../core')>()
   return { ...actual, getBlogService: () => ({ getMostReadPosts }) }
@@ -136,13 +140,19 @@ describe('MostReadSection', () => {
     await mount()
 
     const text = container.textContent ?? ''
-    // "min read" (reading time) and the "Most read" eyebrow are legitimate
-    // copy, so the check is for a count: the word "view(s/ed)" or a number
-    // attached to "reads".
-    expect(text).not.toMatch(/\bviews?\b|\bviewed\b|\d[\d.,]*\s*k?\s*reads\b/i)
+    expect(text).not.toMatch(VIEW_COUNT)
     expect(text).not.toMatch(/4321/)
     expect(container.innerHTML).not.toMatch(/4321/)
   })
+
+  it.each(['1 read', '12 readers', '1,234 views', '1.2k reads'])(
+    'the view-count check catches "%s"',
+    (count) => expect(count).toMatch(VIEW_COUNT),
+  )
+
+  it.each(['4 min read', 'Most read', 'No. 1'])('the view-count check allows "%s"', (copy) =>
+    expect(copy).not.toMatch(VIEW_COUNT),
+  )
 
   it('gives no card a view-transition-name', async () => {
     getMostReadPosts.mockResolvedValue(posts(6))
