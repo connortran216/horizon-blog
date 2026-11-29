@@ -66,7 +66,7 @@ const TopicRow = ({ topics, heading }: TopicRowProps) => {
                 aria-label={`${topic.name}, ${pluralise(topic.count, 'blog')}`}
               >
                 {topic.name}
-                <Box as="span" color="text.muted">
+                <Box as="span" color="text.muted" marginInlineStart={space[2]}>
                   {topic.count}
                 </Box>
               </Chip>
