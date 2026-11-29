@@ -519,6 +519,11 @@ export const createBackendClient = (
       }
 
       return result;
+    }, {
+      // An empty page 1 is what the backend answers for any slug it does not know
+      // (and for a real topic with no blog yet); caching it would store an entry per
+      // made-up slug. It is a cheap request, and it is the topic call that is shared.
+      cacheable: (result) => result.total > 0,
     });
   };
 

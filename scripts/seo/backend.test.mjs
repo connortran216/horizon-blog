@@ -917,6 +917,18 @@ describe('SEO backend adapter topics', () => {
     ).resolves.toMatchObject({ posts: [], total: 0 });
   });
 
+  it('does not cache an empty page 1, which is what any made-up slug answers', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await backend.listTopicPostSummaries('made-up', { page: 1, limit: 9 });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('loads the visible topic list in one cached request', async () => {
     const fetchImpl = vi.fn().mockImplementation(async () =>
       jsonResponse({

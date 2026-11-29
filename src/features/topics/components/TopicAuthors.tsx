@@ -14,6 +14,15 @@ interface TopicAuthorsProps {
   topicName: string
 }
 
+/** An author's page, or undefined when none can be built (the author then shows unlinked). */
+const authorHref = (author: PublicTopicAuthor): string | undefined => {
+  try {
+    return toPublicAuthorPath(author.id, author.name)
+  } catch {
+    return undefined
+  }
+}
+
 const TopicAuthors = ({ authors, topicName }: TopicAuthorsProps) => {
   if (authors.length === 0) return null
 
@@ -42,7 +51,7 @@ const TopicAuthors = ({ authors, topicName }: TopicAuthorsProps) => {
                   author={{
                     name: author.name,
                     avatarUrl: author.avatarUrl ?? null,
-                    profileHref: toPublicAuthorPath(author.id, author.name),
+                    profileHref: authorHref(author),
                   }}
                 />
                 <Text as="p" recipe="metadata">

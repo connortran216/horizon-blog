@@ -158,6 +158,19 @@ describe('TopicPage', () => {
     expect(hrefs().some((href) => href?.startsWith('/authors/'))).toBe(true)
   })
 
+  it('shows an author whose page cannot be built without a link, and does not crash', async () => {
+    service.getPublicTopic.mockResolvedValue(
+      detail({ topAuthors: [{ id: 2 ** 40, name: 'Huge Id', postCount: 2 }] }),
+    )
+    service.getPublishedTopicPosts.mockResolvedValue(pageOf([summary(1)]))
+
+    await open('/topics/engineering')
+
+    expect(container.textContent).toContain('Huge Id')
+    expect(container.querySelector('h1')?.textContent).toBe('Engineering')
+    expect(hrefs().filter((href) => href?.startsWith('/authors/'))).toEqual([])
+  })
+
   it('hides Who writes here when there are no authors', async () => {
     service.getPublicTopic.mockResolvedValue(detail({ topAuthors: [] }))
     service.getPublishedTopicPosts.mockResolvedValue(pageOf([summary(1)]))
