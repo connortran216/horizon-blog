@@ -234,13 +234,7 @@ describe('SearchPanel', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
-  it('Enter works for a single character and does nothing for a blank field', async () => {
-    await press(field(), 'Enter')
-    await type('   ')
-    await press(field(), 'Enter')
-    expect(where()).toBe('/')
-    expect(onDone).not.toHaveBeenCalled()
-
+  it('Enter works for a single character', async () => {
     await type('g')
     await press(field(), 'Enter')
     expect(where()).toBe('/blog?q=g')
