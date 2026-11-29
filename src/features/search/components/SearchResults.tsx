@@ -150,7 +150,8 @@ const SearchResults = ({
 }: SearchResultsProps) => {
   const handleClick = (event: MouseEvent<HTMLElement>) => {
     // Cmd/Ctrl/Shift/Alt or a non-primary button opens the link elsewhere: the panel stays as it is.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)
+      return
     if ((event.target as HTMLElement).closest('a')) onDone()
   }
 
