@@ -26,6 +26,14 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
   nothing - no heading, no gap - while loading, on any failure (a 429 included), and when no topic
   has a blog; nothing else on the page waits for it. It enters with `Reveal` and `Stagger` and simply
   appears under reduced motion. It is not a navigation landmark.
+- the latest list follows the reader's language order (header "Language order": Both languages,
+  English first, Vietnamese first). The backend orders it and Home never re-sorts: when the answer
+  echoes English or Vietnamese first, a labelled "More blogs" divider sits before the first blog in
+  another language (top of Recent blogs, or between two grids when it falls inside), and when no blog
+  is in the preferred language a one-line status notice above the Signature says so. Most read is
+  never reordered. A failed latest request shows the error state with a retry.
+- every card says its language ("English" or "Vietnamese") in the metadata line after the reading
+  time; a blog with no detected language shows nothing there
 - Most read sits between the Signature and Recent blogs, is fed by the backend's most-read list, and
   is hidden entirely when it is absent: a `latest` answer, an empty list, a failed or malformed
   request, or one slower than 3 seconds leave no heading, no gap, no error and no retry. The

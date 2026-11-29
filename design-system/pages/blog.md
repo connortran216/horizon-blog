@@ -23,6 +23,11 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 - a topic row sits between the hero and the filter bar: link chips to topic pages, one per topic that
   has at least one blog, labelled by the "Topics" eyebrow (no heading); it is navigation, not a filter,
   and it renders nothing while loading, on failure, or when no topic has a blog
+- the results follow the reader's language order (header "Language order", kept in this browser):
+  the backend merges both groups into one paginated list; the page draws a labelled "More blogs"
+  divider before the first blog in another language, also at the top of a later page that starts
+  there, and a one-line notice instead when page 1 has none in the preferred language; search
+  results and any list under a language filter draw no divider
 - the hero should not repeat the same metadata in multiple places
 - show the compact Series shelf before results only on the unfiltered first page
 - hide the Series shelf during search, tag filters, later pages, empty data, or Series request failure
@@ -72,6 +77,9 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 - use `Series` and `Part X of Y`; never `learning path` or `collection`
 - public cards do not need `published` labels
 - the page should feel like a blog index, not a generic archive tool
+
+- the language label ("English" or "Vietnamese") sits in a card's metadata line after the reading time;
+  the card title and excerpt carry `lang` when the language is known, nothing for an unknown one
 
 ## Tag landing (`/tags/:tag`)
 
