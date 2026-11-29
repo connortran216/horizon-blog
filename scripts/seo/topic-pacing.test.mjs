@@ -1,0 +1,390 @@
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  NEGATIVE_CACHE_TTL_MS,
+  TOPIC_ROUTE_MIN_INTERVAL_MS,
+  UNKNOWN_TOPIC_QUEUE_MAX,
+  createBackendClient,
+} from './backend.mjs';
+import { createSeoConfig } from './config.mjs';
+import { createSeoServer } from './server.mjs';
+import { createGoRateLimiterPort } from './test-helpers/go-rate-limiter.mjs';
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+const indexHtml = `<!doctype html>
+<html lang="en"><head>
+<!--app-meta:start--><meta name="description" content="old"><!--app-meta:end-->
+<title>Horizon</title>
+</head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>`;
+
+const crawlerHeaders = { 'user-agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' };
+
+const VISIBLE = ['engineering', 'ai', 'product', 'design', 'career', 'teamwork', 'startup', 'productivity', 'learning', 'life'];
+
+const detailFor = (slug) => ({
+  id: 3,
+  slug,
+  name: slug.toUpperCase(),
+  description: `About ${slug}.`,
+  hidden: false,
+  post_count: 1,
+  top_authors: [],
+});
+
+const summaryFor = (slug) => ({
+  id: 76,
+  title: 'API Performance',
+  excerpt: 'Measure first.',
+  reading_time: 3,
+  published_at: '2026-05-31T15:57:35Z',
+  created_at: '2026-05-31T15:35:12Z',
+  updated_at: '2026-05-31T15:57:35Z',
+  status: 'published',
+  owner: { id: 1, name: 'Connor Tran' },
+  tags: [],
+  topic: { id: 3, slug, name: slug.toUpperCase() },
+});
+
+/**
+ * A backend whose /topics routes sit behind the Go limiter port, one bucket for
+ * everything the gateway sends (it forwards no client address).
+ */
+const createLimitedBackend = ({
+  visible = VISIBLE,
+  hidden = [],
+  listStatus = 200,
+  unknownGate,
+  unlimited = false,
+} = {}) => {
+  const port = createGoRateLimiterPort();
+  const topicCalls = [];
+  const fetchImpl = vi.fn(async (url) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === '/topics' || pathname.startsWith('/topics/')) {
+      const at = performance.now();
+      topicCalls.push({ pathname, at });
+      if (!unlimited && !port.isAllowed('gateway')) return json({ error: 'rate limited' }, 429);
+      if (pathname === '/topics') {
+        if (listStatus !== 200) return json({ error: 'nope' }, listStatus);
+        return json({
+          data: visible.map((slug) => ({ id: 1, slug, name: slug.toUpperCase(), post_count: 1 })),
+        });
+      }
+      const slug = pathname.slice('/topics/'.length);
+      if (visible.includes(slug)) return json({ data: detailFor(slug) });
+      if (hidden.includes(slug)) return json({ data: { ...detailFor(slug), hidden: true } });
+      if (unknownGate) await unknownGate;
+      return json({ error: 'Topic not found' }, 404);
+    }
+    if (pathname === '/posts/summaries') {
+      return json({ data: [summaryFor(searchParams.get('topic'))], page: 1, limit: 9, total: 1 });
+    }
+    if (pathname === '/series') {
+      return json({ data: [], pagination: { page: 1, limit: 50, total: 0, total_pages: 1 } });
+    }
+    if (pathname === '/posts') {
+      return json({ data: [], page: 1, limit: 100, total: 0 });
+    }
+    return json({ error: 'not found' }, 404);
+  });
+  return { fetchImpl, port, topicCalls };
+};
+
+const detailCalls = (calls) => calls.filter((call) => call.pathname !== '/topics');
+
+describe('topic route pacing against the backend limiter', () => {
+  it('keeps ten cold topic details in parallel inside the limiter', async () => {
+    const { fetchImpl, port, topicCalls } = createLimitedBackend();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const topics = await Promise.all(VISIBLE.map((slug) => backend.getPublicTopic(slug)));
+
+    expect(topics.map((topic) => topic.slug)).toEqual(VISIBLE);
+    expect(port.stats.refused).toBe(0);
+    for (let index = 1; index < topicCalls.length; index += 1) {
+      const gap = topicCalls[index].at - topicCalls[index - 1].at;
+      expect(gap).toBeGreaterThanOrEqual(TOPIC_ROUTE_MIN_INTERVAL_MS - 5);
+    }
+  }, 20_000);
+
+  it('paces every attempt, including the second host after a failure', async () => {
+    const { fetchImpl: inner, port, topicCalls } = createLimitedBackend();
+    let first = true;
+    const fetchImpl = vi.fn(async (url, init) => {
+      if (first && new URL(url).pathname === '/topics') {
+        first = false;
+        topicCalls.push({ pathname: '/topics', at: performance.now() });
+        port.isAllowed('gateway');
+        return json({ error: 'boom' }, 500);
+      }
+      return inner(url, init);
+    });
+    const config = createSeoConfig({ BE_HOST: 'https://one.example.com' });
+    expect(config.backendHosts.length).toBeGreaterThan(1);
+    const backend = createBackendClient(config, { fetchImpl });
+
+    await Promise.all([backend.listPublicTopics(), backend.getPublicTopic('ai')]);
+
+    expect(port.stats.refused).toBe(0);
+  }, 20_000);
+
+  it('answers 503 for a call that finds the queue full, and keeps no unbounded backlog', async () => {
+    // A fast pacer, so the test does not wait; the limiter port is not in play here.
+    const { fetchImpl } = createLimitedBackend({ unlimited: true });
+    const backend = createBackendClient(createSeoConfig({}), {
+      fetchImpl,
+      topicPacing: { intervalMs: 1 },
+    });
+
+    const attempts = 10_000;
+    const results = await Promise.allSettled(
+      Array.from({ length: attempts }, (_, index) => backend.getPublicTopic(`topic-${index}`)),
+    );
+
+    const refused503 = results.filter(
+      (result) => result.status === 'rejected' && result.reason.status === 503,
+    );
+    const served = results.length - refused503.length;
+    // One released at once plus a queue of fifty; everything else is turned away.
+    expect(served).toBeLessThanOrEqual(51);
+    expect(refused503.length).toBeGreaterThanOrEqual(attempts - 51);
+    expect(fetchImpl.mock.calls.length).toBeLessThanOrEqual(51);
+  }, 20_000);
+});
+
+describe('lookups of slugs that are not in the visible list', () => {
+  it('serves a real topic before a waiting unknown one', async () => {
+    const { fetchImpl, topicCalls } = createLimitedBackend();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+    await backend.listPublicTopics();
+    topicCalls.length = 0;
+
+    const settled = await Promise.allSettled([
+      backend.getPublicTopic('engineering'),
+      backend.getPublicTopic('made-up'),
+      backend.getPublicTopic('ai'),
+      backend.getPublicTopic('product'),
+    ]);
+
+    expect(settled.map((result) => result.status)).toEqual([
+      'fulfilled',
+      'rejected',
+      'fulfilled',
+      'fulfilled',
+    ]);
+    expect(detailCalls(topicCalls).map((call) => call.pathname)).toEqual([
+      '/topics/engineering',
+      '/topics/ai',
+      '/topics/product',
+      '/topics/made-up',
+    ]);
+  }, 20_000);
+
+  it('still finds a hidden topic, which the visible list does not carry', async () => {
+    const { fetchImpl } = createLimitedBackend({ hidden: ['secret'] });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+    await backend.listPublicTopics();
+
+    await expect(backend.getPublicTopic('secret')).resolves.toMatchObject({
+      slug: 'secret',
+      hidden: true,
+    });
+  });
+
+  it('asks the backend once per TTL for a repeated unknown slug', async () => {
+    let now = 1_000;
+    const { fetchImpl, topicCalls } = createLimitedBackend();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl, now: () => now });
+    await backend.listPublicTopics();
+    topicCalls.length = 0;
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await expect(backend.getPublicTopic('made-up')).rejects.toMatchObject({ status: 404 });
+      await expect(
+        backend.listTopicPostSummaries('made-up', { page: 1, limit: 9 }),
+      ).rejects.toMatchObject({ status: 404 });
+    }
+    expect(detailCalls(topicCalls)).toHaveLength(1);
+    // The topic's blog list is not asked for either, once the slug is known unknown.
+    expect(
+      fetchImpl.mock.calls.filter(([url]) => new URL(url).pathname === '/posts/summaries'),
+    ).toHaveLength(0);
+
+    now += NEGATIVE_CACHE_TTL_MS + 1;
+    await expect(backend.getPublicTopic('made-up')).rejects.toMatchObject({ status: 404 });
+    expect(detailCalls(topicCalls)).toHaveLength(2);
+  }, 20_000);
+
+  it('keeps the unknown-slug memory to its cap, apart from the main cache', async () => {
+    const { fetchImpl } = createLimitedBackend({ unlimited: true });
+    const backend = createBackendClient(createSeoConfig({}), {
+      fetchImpl,
+      topicPacing: { intervalMs: 0 },
+    });
+    await backend.listPublicTopics();
+
+    for (let index = 0; index < 260; index += 1) {
+      await expect(backend.getPublicTopic(`made-up-${index}`)).rejects.toMatchObject({
+        status: 404,
+      });
+    }
+    const before = fetchImpl.mock.calls.length;
+    // The oldest were evicted (cap 200); the newest are remembered.
+    await backend.getPublicTopic('made-up-259').catch(() => {});
+    expect(fetchImpl.mock.calls.length).toBe(before);
+    await backend.getPublicTopic('made-up-0').catch(() => {});
+    expect(fetchImpl.mock.calls.length).toBe(before + 1);
+  }, 30_000);
+
+  it('answers 503 for the request that finds the unknown budget full, and no other', async () => {
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    const { fetchImpl } = createLimitedBackend({ unknownGate: gate, unlimited: true });
+    const backend = createBackendClient(createSeoConfig({}), {
+      fetchImpl,
+      topicPacing: { intervalMs: 1 },
+    });
+    await backend.listPublicTopics();
+
+    const unknown = Array.from({ length: UNKNOWN_TOPIC_QUEUE_MAX + 4 }, (_, index) =>
+      backend.getPublicTopic(`made-up-${index}`).then(
+        () => 'ok',
+        (error) => error.status,
+      ),
+    );
+    await expect(backend.getPublicTopic('engineering')).resolves.toMatchObject({
+      slug: 'engineering',
+    });
+    release();
+    const statuses = await Promise.all(unknown);
+
+    // One in flight plus the queue, then 503 for the rest of this burst.
+    expect(statuses.filter((status) => status === 503)).toHaveLength(3);
+    expect(statuses.filter((status) => status === 404)).toHaveLength(UNKNOWN_TOPIC_QUEUE_MAX + 1);
+  }, 20_000);
+
+  it('falls back to the main queue while the visible list is unavailable', async () => {
+    const { fetchImpl, port } = createLimitedBackend({ listStatus: 500 });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+    await expect(backend.listPublicTopics()).rejects.toMatchObject({ status: 503 });
+
+    await expect(backend.getPublicTopic('engineering')).resolves.toMatchObject({
+      slug: 'engineering',
+    });
+    await expect(backend.getPublicTopic('made-up')).rejects.toMatchObject({ status: 404 });
+    expect(port.stats.refused).toBe(0);
+  }, 20_000);
+});
+
+describe('through the gateway', () => {
+  let distDir;
+  let server;
+  let baseUrl;
+  let logger;
+
+  const start = async (backend) => {
+    distDir = await mkdtemp(join(tmpdir(), 'horizon-seo-pacing-'));
+    await mkdir(join(distDir, 'assets'));
+    await writeFile(join(distDir, 'index.html'), indexHtml);
+    const config = createSeoConfig({ PUBLIC_SITE_URL: 'http://127.0.0.1' });
+    logger = { error: vi.fn(), info: vi.fn() };
+    server = createSeoServer({ config, distDir, backend, logger });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+    config.siteUrl = baseUrl;
+  };
+
+  afterEach(async () => {
+    if (server?.listening) {
+      await new Promise((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+    }
+  });
+
+  const get = (path) => fetch(`${baseUrl}${path}`, { headers: crawlerHeaders });
+
+  beforeEach(() => {
+    server = undefined;
+  });
+
+  it('serves ten cold topic pages requested together', async () => {
+    const { fetchImpl, port } = createLimitedBackend();
+    await start(createBackendClient(createSeoConfig({}), { fetchImpl }));
+
+    const responses = await Promise.all(VISIBLE.map((slug) => get(`/topics/${slug}`)));
+
+    expect(responses.map((response) => response.status)).toEqual(VISIBLE.map(() => 200));
+    expect(port.stats.refused).toBe(0);
+  }, 20_000);
+
+  it('keeps real topics at 200 through a flood of made-up slugs', async () => {
+    const { fetchImpl, port } = createLimitedBackend();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+    await backend.listPublicTopics();
+    await start(backend);
+
+    const floodSize = 520;
+    const realEvery = 52;
+    const gapMs = 3;
+    const real = [];
+    const flood = [];
+    const startedAt = performance.now();
+    let realIndex = 0;
+    for (let index = 0; index < floodSize; index += 1) {
+      flood.push(get(`/topics/made-up-${index}`).then((response) => response.status));
+      if (index % realEvery === 0 && realIndex < VISIBLE.length) {
+        const slug = VISIBLE[realIndex];
+        realIndex += 1;
+        real.push(get(`/topics/${slug}`).then((response) => response.status));
+      }
+      await new Promise((resolve) => setTimeout(resolve, gapMs));
+    }
+
+    const sentFor = performance.now() - startedAt;
+    // The flood really arrived at 200 requests a second or more.
+    expect(floodSize / (sentFor / 1000)).toBeGreaterThanOrEqual(200);
+    expect(await Promise.all(real)).toEqual(real.map(() => 200));
+    expect(real).toHaveLength(VISIBLE.length);
+    const floodStatuses = await Promise.all(flood);
+    expect(floodStatuses.every((status) => status === 404 || status === 503)).toBe(true);
+    expect(port.stats.refused).toBe(0);
+  }, 60_000);
+
+  it('serves the sitemap without topics when the topic list cannot be loaded', async () => {
+    const { fetchImpl, port } = createLimitedBackend({ listStatus: 429 });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+    await start(backend);
+
+    const response = await get('/sitemap.xml');
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/xml');
+    expect(response.headers.get('cache-control')).toBe('public, max-age=60');
+    expect(body).toContain(`<loc>${baseUrl}/</loc>`);
+    expect(body).not.toContain('/topics/');
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(port.stats.refused).toBe(0);
+  }, 20_000);
+
+  it('still gives the sitemap its topics, and the usual cache lifetime, when the list loads', async () => {
+    const { fetchImpl } = createLimitedBackend();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+    await start(backend);
+
+    const response = await get('/sitemap.xml');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe(
+      'public, max-age=300, stale-while-revalidate=3600',
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+  }, 20_000);
+});

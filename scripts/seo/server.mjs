@@ -789,12 +789,20 @@ export const createSeoServer = ({
       if (policy.kind === 'sitemap' || policy.kind === 'feed') {
         try {
           const isSitemap = policy.kind === 'sitemap';
-          // The sitemap makes one `/topics` request (cached); the topics share a small
-          // per-IP rate limit with every topic request, so it never asks per topic.
+          // The sitemap makes one `/topics` request (cached). Topics are an extra: when
+          // the list cannot be loaded the sitemap goes out without them, for a short
+          // time, rather than failing the posts and series with it.
+          let topicsUnavailable = false;
+          const loadTopics = () =>
+            backend.listPublicTopics().catch((error) => {
+              topicsUnavailable = true;
+              logger.error('Failed to load topics for the sitemap:', error);
+              return [];
+            });
           const [posts, series, topics] = await Promise.all([
             backend.listAllPublishedPosts(),
             isSitemap ? backend.listAllPublicSeries() : Promise.resolve([]),
-            isSitemap ? backend.listPublicTopics() : Promise.resolve([]),
+            isSitemap ? loadTopics() : Promise.resolve([]),
           ]);
           writeResponse(
             request,
@@ -805,7 +813,9 @@ export const createSeoServer = ({
               'content-type': isSitemap
                 ? 'application/xml; charset=utf-8'
                 : 'application/rss+xml; charset=utf-8',
-              'cache-control': 'public, max-age=300, stale-while-revalidate=3600',
+              'cache-control': topicsUnavailable
+                ? 'public, max-age=60'
+                : 'public, max-age=300, stale-while-revalidate=3600',
             },
             isSitemap
               ? renderSitemap({ origin, posts, series, topics })

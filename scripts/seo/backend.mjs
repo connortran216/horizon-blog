@@ -307,23 +307,177 @@ export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENT
     return promise;
   };
 
-  return { load };
+  // What the cache holds for a key, fresh or stale, without loading anything.
+  const peek = (key) => {
+    const cached = values.get(key);
+    return cached && now() - cached.timestamp < staleTtlMs ? cached.value : undefined;
+  };
+
+  return { load, peek };
 };
+
+/*
+ * The backend limits `GET /topics` and `GET /topics/:slug` together, per client
+ * address, with `RateLimitMiddleware(100*time.Millisecond, 5)` (views/topic_views.go
+ * RegisterRoutes; middleware/ratelimit.go RateLimiter.isAllowed). The gateway sends
+ * no client address, so every call it makes to those two routes shares one bucket.
+ *
+ * isAllowed refuses a call only when five calls in a row each arrived less than
+ * 100 ms after the one before; any gap of 100 ms or more starts the count again. The
+ * pacer below releases at most one call per TOPIC_ROUTE_MIN_INTERVAL_MS, so every
+ * gap is 150 ms at the sender. A refusal would need five consecutive gaps each to
+ * shrink by 50 ms or more on the way (network jitter), never a burst of our own.
+ * Queued calls wait their turn; they are never sent early.
+ */
+export const BACKEND_TOPIC_RATE_MS = 100;
+export const TOPIC_ROUTE_MIN_INTERVAL_MS = 150;
+// Calls waiting for a send slot: a full queue is a wait of 50 x 150 ms = 7.5 s for the
+// last of them; a call that finds it full gets a 503 at once instead.
+export const TOPIC_ROUTE_QUEUE_MAX = 50;
+// Slugs the visible topic list does not carry (hidden or made up): one lookup at a
+// time, a few waiting, so a flood of invented slugs cannot crowd out real topics.
+export const UNKNOWN_TOPIC_IN_FLIGHT_MAX = 1;
+export const UNKNOWN_TOPIC_QUEUE_MAX = 5;
+// Slugs the backend answered 404 for, remembered apart from the main cache.
+export const NEGATIVE_CACHE_MAX_ENTRIES = 200;
+export const NEGATIVE_CACHE_TTL_MS = 60 * 1000;
+
+const busyError = () =>
+  new BackendError('Backend topic requests are busy; try again shortly', {
+    status: 503,
+    transient: true,
+  });
+
+/**
+ * Releases queued callers one per `intervalMs`, first come first served within a
+ * priority. `acquire` resolves when the caller may send, and rejects at once, with
+ * a transient 503, when that priority's queue is full.
+ */
+export const createPacer = ({
+  intervalMs = TOPIC_ROUTE_MIN_INTERVAL_MS,
+  queueMax = TOPIC_ROUTE_QUEUE_MAX,
+  lowQueueMax = UNKNOWN_TOPIC_IN_FLIGHT_MAX,
+  clock = () => performance.now(),
+} = {}) => {
+  const queues = { normal: [], low: [] };
+  const limits = { normal: queueMax, low: lowQueueMax };
+  let lastRelease = -Infinity;
+  let timer;
+
+  const drain = () => {
+    timer = undefined;
+    const queue = queues.normal.length > 0 ? queues.normal : queues.low;
+    if (queue.length === 0) return;
+    const wait = lastRelease + intervalMs - clock();
+    if (wait > 0) {
+      timer = setTimeout(drain, wait);
+      return;
+    }
+    lastRelease = clock();
+    queue.shift()();
+    if (queues.normal.length > 0 || queues.low.length > 0) {
+      timer = setTimeout(drain, intervalMs);
+    }
+  };
+
+  const acquire = (priority = 'normal') => {
+    const queue = queues[priority];
+    if (queue.length >= limits[priority]) return Promise.reject(busyError());
+    return new Promise((resolve) => {
+      queue.push(resolve);
+      if (!timer) drain();
+    });
+  };
+
+  return { acquire };
+};
+
+/** At most `inFlightMax` tasks run at once; up to `queueMax` more wait their turn. */
+const createLane = ({ inFlightMax, queueMax }) => {
+  const waiting = [];
+  let running = 0;
+
+  const startNext = () => {
+    while (running < inFlightMax && waiting.length > 0) {
+      const { task, resolve, reject } = waiting.shift();
+      running += 1;
+      Promise.resolve()
+        .then(task)
+        .then(resolve, reject)
+        .finally(() => {
+          running -= 1;
+          startNext();
+        });
+    }
+  };
+
+  const run = (task) => {
+    if (running >= inFlightMax && waiting.length >= queueMax) return Promise.reject(busyError());
+    return new Promise((resolve, reject) => {
+      waiting.push({ task, resolve, reject });
+      startNext();
+    });
+  };
+
+  return { run };
+};
+
+// A small LRU of slugs known not to exist; entries expire after `ttlMs`.
+const createNegativeCache = ({ maxEntries, ttlMs, now }) => {
+  const entries = new Map();
+
+  const has = (key) => {
+    const storedAt = entries.get(key);
+    if (storedAt === undefined) return false;
+    if (now() - storedAt >= ttlMs) {
+      entries.delete(key);
+      return false;
+    }
+    entries.delete(key);
+    entries.set(key, storedAt);
+    return true;
+  };
+
+  const add = (key) => {
+    entries.delete(key);
+    entries.set(key, now());
+    while (entries.size > maxEntries) entries.delete(entries.keys().next().value);
+  };
+
+  return { has, add };
+};
+
+const isTopicRoute = (path) => path === '/topics' || path.startsWith('/topics/');
 
 export const createBackendClient = (
   config,
-  { fetchImpl = globalThis.fetch, now = Date.now } = {},
+  { fetchImpl = globalThis.fetch, now = Date.now, topicPacing = {} } = {},
 ) => {
   const cache = createCache({
     ttlMs: config.cacheTtlMs,
     staleTtlMs: config.staleTtlMs,
     now,
   });
+  const topicPacer = createPacer(topicPacing);
+  const unknownTopicLane = createLane({
+    inFlightMax: UNKNOWN_TOPIC_IN_FLIGHT_MAX,
+    queueMax: UNKNOWN_TOPIC_QUEUE_MAX,
+  });
+  const unknownTopics = createNegativeCache({
+    maxEntries: NEGATIVE_CACHE_MAX_ENTRIES,
+    ttlMs: NEGATIVE_CACHE_TTL_MS,
+    now,
+  });
 
-  const requestJson = async (path, options = {}) => {
+  // `priority: 'low'` is for lookups that must never delay a real topic's; they take
+  // a send slot only when no normal call is waiting.
+  const requestJson = async (path, options = {}, { priority = 'normal' } = {}) => {
     let lastError;
 
     for (const host of config.backendHosts) {
+      // Every attempt to a topic route, a retry on the next host included, takes a
+      // slot first. A full queue is a 503 for this caller, not a reason to try on.
+      if (isTopicRoute(path)) await topicPacer.acquire(priority);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), config.requestTimeoutMs);
 
@@ -482,7 +636,7 @@ export const createBackendClient = (
     });
 
   const listTopicPostSummaries = (slug, { page = 1, limit = 9 } = {}) => {
-    if (!isTopicSlug(slug)) return Promise.reject(topicNotFound());
+    if (!isTopicSlug(slug) || unknownTopics.has(slug)) return Promise.reject(topicNotFound());
 
     return cache.load(`topic-summaries:${slug}:${page}:${limit}`, async () => {
       const query = new URLSearchParams({
@@ -527,20 +681,43 @@ export const createBackendClient = (
     });
   };
 
-  // One request per topic, then served from the cache: the topic routes share a
-  // small per-IP rate limit with every other topic request this gateway makes. An
-  // unknown topic throws and is never stored.
+  // The slugs of the visible topic list as the cache holds it, fresh or stale; nothing
+  // is loaded here. Undefined while no list has been loaded (or it has aged out).
+  const peekVisibleTopicSlugs = () => {
+    const topics = cache.peek('topics:list');
+    return topics ? new Set(topics.map((topic) => topic.slug)) : undefined;
+  };
+
+  // One request per topic, then served from the cache. Every call to the topic
+  // routes goes through the pacer (see TOPIC_ROUTE_MIN_INTERVAL_MS). A slug the
+  // cached visible list does not carry (hidden, new, or made up) is looked up in its
+  // own small lane at low priority, and a 404 there is remembered for a minute; with
+  // no list at hand every lookup takes the main paced queue. An unknown topic throws
+  // and is never stored in the main cache.
   const getPublicTopic = (slug) => {
     if (!isTopicSlug(slug)) return Promise.reject(topicNotFound());
+    if (unknownTopics.has(slug)) return Promise.reject(topicNotFound());
 
     return cache.load(`topic:${slug}`, async () => {
-      try {
-        const payload = await requestJson(toTopicApiPath(slug));
-        return normalizeTopicDetail(payload?.data ?? payload, slug);
-      } catch (error) {
-        if (error instanceof BackendError && !error.transient && error.status !== 404) {
-          throw topicNotFound();
+      const lookup = async (pacing) => {
+        try {
+          const payload = await requestJson(toTopicApiPath(slug), {}, pacing);
+          return normalizeTopicDetail(payload?.data ?? payload, slug);
+        } catch (error) {
+          if (error instanceof BackendError && !error.transient && error.status !== 404) {
+            throw topicNotFound();
+          }
+          throw error;
         }
+      };
+
+      const visible = peekVisibleTopicSlugs();
+      if (!visible || visible.has(slug)) return lookup();
+
+      try {
+        return await unknownTopicLane.run(() => lookup({ priority: 'low' }));
+      } catch (error) {
+        if (error instanceof BackendError && error.status === 404) unknownTopics.add(slug);
         throw error;
       }
     });
