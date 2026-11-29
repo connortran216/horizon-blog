@@ -157,6 +157,43 @@ describe('SearchPanel', () => {
     )
   })
 
+  it('ignores Enter and the arrow keys while an IME composition is open', async () => {
+    await settle('go')
+    const compose = (key: string, init: KeyboardEventInit) =>
+      act(() => {
+        field().dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
+        )
+      })
+
+    await compose('Enter', { isComposing: true })
+    await compose('Enter', { keyCode: 229 })
+    await compose('ArrowDown', { isComposing: true })
+    await compose('ArrowDown', { keyCode: 229 })
+
+    expect(where()).toBe('/')
+    expect(onDone).not.toHaveBeenCalled()
+    expect(document.activeElement).not.toBe(links()[0])
+
+    await compose('Enter', {})
+    expect(where()).toBe('/blog?q=go')
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('Enter on an empty field goes to all blogs and closes, as the hint says', async () => {
+    await press(field(), 'Enter')
+
+    expect(where()).toBe('/blog')
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('Enter on a blank field goes to all blogs', async () => {
+    await type('   ')
+    await press(field(), 'Enter')
+
+    expect(where()).toBe('/blog')
+  })
+
   it('re-sends the same query from Try again on a 429, once the Retry-After delay has passed', async () => {
     search.mockRejectedValueOnce(new ApiError('slow', 429, 2000)).mockResolvedValueOnce(result)
     await type('go lang')

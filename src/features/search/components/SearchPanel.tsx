@@ -6,7 +6,8 @@
  * them, and the arrow keys are a convenience that moves real focus to the next or previous link
  * (down from the field to the first result, up from the first result back to the field).
  *
- * Enter takes any non-empty query to the full blog search. The live region stays mounted and only
+ * Enter takes the query to the full blog search (an empty field goes to all blogs), except while an
+ * IME composition is open. The live region stays mounted and only
  * its text changes: empty while a query is loading, then one announcement when it settles.
  */
 
@@ -61,9 +62,12 @@ const SearchPanel = ({ onDone, inputRef }: SearchPanelProps) => {
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    // Enter commits a word in an IME (Vietnamese Telex/VNI); keyCode 229 covers browsers that do not
+    // set isComposing on the final keydown.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+
     if (event.key === 'Enter' && event.target === fieldRef.current) {
       event.preventDefault()
-      if (typed.q === '') return
       navigate(fullSearchPath(typed.q))
       onDone()
       return
