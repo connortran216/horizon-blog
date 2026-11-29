@@ -124,6 +124,21 @@ afterEach(() => {
 const hrefs = () => Array.from(container.querySelectorAll('a')).map((a) => a.getAttribute('href'))
 
 describe('TopicPage', () => {
+  it('draws no results heading, only skeletons, while the topic is loading', async () => {
+    service.getPublicTopic.mockReturnValue(new Promise(() => undefined))
+    service.getPublishedTopicPosts.mockResolvedValue(pageOf([summary(1)]))
+
+    await open('/topics/engineering')
+
+    // The header skeleton stands in for the name, and the results are skeletons too:
+    // no heading is built from a name that has not arrived.
+    expect(container.querySelector('h1')).toBeNull()
+    expect(container.querySelector('h2')).toBeNull()
+    expect(container.textContent).not.toContain('Blogs in')
+    expect(container.querySelector('[aria-label="this topic"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="the blogs in this topic"]')).not.toBeNull()
+  })
+
   it('shows the name, description, count and posts', async () => {
     service.getPublicTopic.mockResolvedValue(detail())
     service.getPublishedTopicPosts.mockResolvedValue(pageOf([summary(1), summary(2), summary(3)]))
