@@ -63,6 +63,8 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `/series/manage` -> Create, edit, order, and delete owned series, protected.
 - `/analytics` -> Author analytics overview, protected.
 - `/analytics/blog/:id` -> Author blog analytics detail, protected.
+- `/admin/access` -> Access management (assign roles), protected by `roles:assign`.
+- `/admin/topics` -> Topic administration (list, add, edit, hide/show; no delete), protected by `taxonomy:manage`. The SEO gateway treats every `/admin/` path as private.
 - `/profile/:username` -> Profile, protected.
 - `/profile/:username/blog/:id` -> Profile blog detail, protected.
 

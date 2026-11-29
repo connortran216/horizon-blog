@@ -33,6 +33,7 @@ const NotFound = lazy(() => import('./features/errors/pages/NotFoundPage'))
 const AccessManagement = lazy(
   () => import('./features/access-management/pages/AccessManagementPage'),
 )
+const TopicAdmin = lazy(() => import('./pages/TopicAdmin'))
 
 const Routes = () => {
   return (
@@ -133,6 +134,14 @@ const Routes = () => {
           element={
             <ProtectedRoute requiredPermission="roles:assign">
               <AccessManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/topics"
+          element={
+            <ProtectedRoute requiredPermission="taxonomy:manage">
+              <TopicAdmin />
             </ProtectedRoute>
           }
         />

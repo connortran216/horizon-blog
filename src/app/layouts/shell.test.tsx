@@ -297,6 +297,30 @@ describe('the site header (Navbar)', () => {
   })
 })
 
+describe('account menu Topics entry', () => {
+  it.each([
+    ['roles:assign only', ['roles:assign'], false],
+    ['content:manage:any only', ['content:manage:any'], false],
+    ['taxonomy:manage', ['taxonomy:manage'], true],
+  ])(
+    'lists Topics in the account menu only for taxonomy:manage (%s)',
+    (_name, permissions, listed) => {
+      authState.user = {
+        id: 1,
+        username: 'reader',
+        authorization: { role: 'member', permissions },
+      } as unknown as User
+
+      try {
+        const html = render(<Navbar />)
+        expect(html.includes('href="/admin/topics"')).toBe(listed)
+      } finally {
+        authState.user = null
+      }
+    },
+  )
+})
+
 describe('mobile menu Escape handling (navbar.logic)', () => {
   // The Navbar component wires this straight to a `keydown` listener that
   // only exists while the menu is open (see Navbar.tsx); what is tested here

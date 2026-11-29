@@ -6,10 +6,10 @@ This inventory is the migration ledger. A production page may adopt v2 only afte
 
 ## Scope and counts
 
-- Total UI implementation and composition files: **125**
-- Non-page component and infrastructure files: **76**
-- Page/app composition files: **49** - of which **4** are still deferred.
-- Migrated to the v2 system so far: **101** across releases M2-M7, the app shell, and `horizon-blog-y2e.debt.1`.
+- Total UI implementation and composition files: **140**
+- Non-page component and infrastructure files: **85**
+- Page/app composition files: **55** - of which **4** are still deferred.
+- Migrated to the v2 system so far: **116** across releases M2-M7, the app shell, and `horizon-blog-y2e.debt.1`.
 - Test files are excluded from inventory counts; tests are coverage evidence for their owning row.
 
 ### By category
@@ -20,14 +20,15 @@ This inventory is the migration ledger. A production page may adopt v2 only afte
 | app-composition             |     3 |
 | app-shell                   |     4 |
 | behavior-infrastructure     |     5 |
-| data-admin-pattern          |     9 |
+| contact-pattern             |     1 |
+| data-admin-pattern          |    11 |
 | editor-integration          |     3 |
-| editor-publishing-pattern   |     4 |
+| editor-publishing-pattern   |     5 |
 | media-pattern               |     1 |
 | motion-primitive            |     9 |
 | navigation-primitive        |     2 |
-| page-composition            |    46 |
-| post-pattern                |    11 |
+| page-composition            |    55 |
+| post-pattern                |    14 |
 | reader-conversation-pattern |     8 |
 | reader-integration          |     2 |
 | series-pattern              |     6 |
@@ -39,7 +40,7 @@ This inventory is the migration ledger. A production page may adopt v2 only afte
 | ----------------------- | ----: |
 | adapt                   |     4 |
 | deferred-page-migration |     4 |
-| migrated                |   100 |
+| migrated                |   116 |
 | replace-with-adapter    |    11 |
 | retain-behavior         |     5 |
 
@@ -117,6 +118,9 @@ file; it leaves when the file does.
 | `src/features/topics/components/TopicAuthors.tsx` | page-composition | migrated | E1-FE-02 | Stack, Heading, Text, AuthorIdentity, Reveal | Who writes here: up to five top authors linking to their pages; renders nothing without authors |
 | `src/features/topics/components/TopicRow.tsx` | post-pattern | migrated | E1-FE-03 | Chip (link), Eyebrow, Heading, Stack, Reveal, Stagger | Topic link chips on Home and /blog; self-hiding while loading, on failure and when no topic has a blog; links, not filters |
 | `src/features/topics/pages/TopicPage.tsx` | page-composition | migrated | E1-FE-02 | ContentContainer, Section, Stack, Heading, Eyebrow, Text, Skeleton, SignalRoute, SignalLine, ErrorState, RetryAction, EmptyState, ActionLink | Topic landing page over BlogResultsList (topic kicker off); Dawn header like the tag page; no new card or list pattern |
+| `src/features/topics-admin/components/TopicForm.tsx`                    | data-admin-pattern          | migrated                | E1-FE-01                   | Field, Input, Textarea, Button, Heading, Text, Stack                                                                                                                     | Visible label, hint and error linked through `Field`; `aria-invalid` on an invalid field; typed values kept after a refused submit; focus to the first invalid field; the address is text, never an input, in edit mode                                                                                                                                    |
+| `src/features/topics-admin/components/TopicTable.tsx`                   | data-admin-pattern          | migrated                | E1-FE-01                   | DataTable, StatusBadge, Button, Stack, Text                                                                                                                              | Every topic listed with address, count and Visible/Hidden badge; each row action named after its topic; no delete control                                                                                                                                                                                                                                  |
+| `src/features/topics-admin/pages/TopicAdminPage.tsx`                    | page-composition            | migrated                | E1-FE-01                   | ContentContainer, Section, Stack, Heading, Text, Eyebrow, DestructiveAction, EmptyState, ErrorState, PermissionState, RetryAction, PageLoading                           | Rows change only from the server response; Hide stages a reversible `DestructiveAction`; loading, 403 `PermissionState`, error with retry and empty states; focus returned after each panel closes                                                                                                                                                         |
 | `src/features/comments/components/CommentActions.tsx`                   | reader-conversation-pattern | migrated                | M4 / horizon-blog-y2e      | Button (quiet and danger tones), Stack, canReplyTo                                                                                                                       | API capabilities plus the design system depth cap decide which controls exist; removal keeps its confirmation. The dialog is still Chakra `AlertDialog` - the system has no dialog primitive (gap reported)                                                                                                                                                |
 | `src/features/comments/components/CommentComposer.tsx`                  | reader-conversation-pattern | migrated                | M4 / horizon-blog-y2e      | Field, Textarea, Button, Stack, Text                                                                                                                                     | Label, hint and error wired by `Field`; vertical-only resize; submit success and failure unchanged. `AnimatedPrimaryButton` removed                                                                                                                                                                                                                        |
 | `src/features/comments/components/CommentItem.tsx`                      | reader-conversation-pattern | migrated                | M4 / horizon-blog-y2e      | AuthorIdentity, Text, Stack, commentBody, commentTimestamp, commentAuthorName, threadIndent                                                                              | Removed comments keep a tombstone; a deleted account is named; body wraps at 375px; indent stops at the API depth cap                                                                                                                                                                                                                                      |
@@ -167,6 +171,7 @@ file; it leaves when the file does.
 | `src/pages/AuthorArchive.tsx`                                           | page-composition            | migrated                | M3 / horizon-blog-y2e      | AuthorArchive                                                                                                                                                            | Consume completed v2 patterns after B6 gate                                                                                                                                                                                                                                                                                                                |
 | `src/pages/Tag.tsx`                                                     | page-composition            | migrated                | E0-FE-06                   | Tag                                                                                                                                                                      | Thin route wrapper                                                                                                                                                                                                                                                                                                                                         |
 | `src/pages/Topic.tsx` | page-composition | migrated | E1-FE-02 | Topic | Thin route wrapper |
+| `src/pages/TopicAdmin.tsx`                                              | page-composition            | migrated                | E1-FE-01                   | TopicAdminPage                                                                                                                                                           | Thin route wrapper                                                                                                                                                                                                                                                                                                                                         |
 | `src/pages/Blog.tsx`                                                    | page-composition            | migrated                | M3 / horizon-blog-y2e      | Blog                                                                                                                                                                     | Consume completed v2 patterns after B6 gate                                                                                                                                                                                                                                                                                                                |
 | `src/pages/BlogAnalytics.tsx`                                           | page-composition            | deferred-page-migration | page migration epic        | BlogAnalytics                                                                                                                                                            | Consume completed v2 patterns after B6 gate                                                                                                                                                                                                                                                                                                                |
 | `src/pages/BlogDetail.tsx`                                              | page-composition            | migrated                | M4 / horizon-blog-y2e      | BlogDetail                                                                                                                                                               | Route wrapper; re-exports the migrated `BlogDetailPage`                                                                                                                                                                                                                                                                                                    |

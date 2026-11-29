@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 /**
  * The route permission matrix, as markup.
  *
@@ -17,8 +19,10 @@
  */
 
 import { ChakraProvider } from '@chakra-ui/react'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
 import theme from './theme/horizon'
@@ -40,6 +44,7 @@ const DENIAL = 'This workspace is not available to your account'
 const MEMBER: Permission[] = ['profile:manage:self', 'comments:participate']
 const AUTHOR: Permission[] = [...MEMBER, 'content:manage:own', 'analytics:read:own']
 const ADMIN: Permission[] = [...AUTHOR, 'roles:assign']
+const ADMIN_WITH_TAXONOMY: Permission[] = [...ADMIN, 'taxonomy:manage']
 
 const renderAt = (path: string, permissions: Permission[] | null) => {
   auth.status = permissions === null ? AuthStatus.UNAUTHENTICATED : AuthStatus.AUTHENTICATED
@@ -68,6 +73,8 @@ describe('route permission matrix', () => {
     ['/analytics', MEMBER],
     ['/analytics/blog/7', MEMBER],
     ['/admin/access', AUTHOR],
+    ['/admin/topics', AUTHOR],
+    ['/admin/topics', ADMIN],
   ])('refuses %s without the permission it requires', (path, permissions) => {
     expect(renderAt(path, permissions)).toContain(DENIAL)
   })
@@ -77,8 +84,50 @@ describe('route permission matrix', () => {
     ['/analytics', AUTHOR],
     ['/analytics/blog/7', AUTHOR],
     ['/admin/access', ADMIN],
+    ['/admin/topics', ADMIN_WITH_TAXONOMY],
   ])('admits %s once the backend returns its permission', (path, permissions) => {
     expect(renderAt(path, permissions)).not.toContain(DENIAL)
+  })
+
+  it('sends a signed-out visitor from /admin/topics to the login page', async () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    // jsdom has no matchMedia; the lazy login page's loading signal reads it.
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: false,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    )
+    auth.status = AuthStatus.UNAUTHENTICATED
+    auth.user = null
+    const Where = () => <output data-testid="where">{useLocation().pathname}</output>
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/admin/topics']}>
+          <ChakraProvider theme={theme}>
+            <Routes />
+            <Where />
+          </ChakraProvider>
+        </MemoryRouter>,
+      ),
+    )
+
+    expect(container.querySelector('[data-testid="where"]')?.textContent).toBe('/login')
+    expect(container.textContent).not.toContain(DENIAL)
+
+    act(() => root.unmount())
+    container.remove()
+    vi.unstubAllGlobals()
   })
 
   it.each(['/profile/reader', '/profile/reader/blog/7'])(

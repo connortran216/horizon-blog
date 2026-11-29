@@ -337,6 +337,10 @@ describe('SEO URL policy', () => {
       '/series/manage',
       '/series/manage/',
       '/admin/access',
+      '/admin/topics',
+      '/admin/anything',
+      '/admin/anything/nested/',
+      '/admin',
       '/profile/connor',
       '/analytics',
       '/analytics/blog/76',
@@ -345,6 +349,11 @@ describe('SEO URL policy', () => {
         kind: 'private',
         indexing: 'noindex-nofollow',
       });
+    }
+
+    // Only `/admin` itself and paths under `/admin/` are private; look-alikes are not.
+    for (const pathname of ['/administer', '/admin-tools', '/tags/admin']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`)).kind).not.toBe('private');
     }
 
     for (const pathname of ['/blog/abc', '/authors/Bad Slug', '/blog?page=0', '/unknown']) {

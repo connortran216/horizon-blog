@@ -28,6 +28,7 @@ interface UserMenuProps {
 const UserMenu = ({ user, onLogout, isLoggingOut }: UserMenuProps) => {
   const canReadAnalytics = can(user.authorization, 'analytics:read:own')
   const canAssignRoles = can(user.authorization, 'roles:assign')
+  const canManageTopics = can(user.authorization, 'taxonomy:manage')
 
   return (
     <Menu>
@@ -69,6 +70,19 @@ const UserMenu = ({ user, onLogout, isLoggingOut }: UserMenuProps) => {
             _focus={{ bg: 'action.subtle' }}
           >
             Analytics
+          </MenuItem>
+        ) : null}
+        {canManageTopics ? (
+          <MenuItem
+            as={RouterLink}
+            to="/admin/topics"
+            bg="transparent"
+            minH={componentTokens.control.minTouchTarget}
+            px={space[4]}
+            _hover={{ bg: 'action.subtle' }}
+            _focus={{ bg: 'action.subtle' }}
+          >
+            Topics
           </MenuItem>
         ) : null}
         {canAssignRoles ? (
