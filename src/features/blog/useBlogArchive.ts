@@ -41,6 +41,8 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const [applied, setApplied] = useState<{
     languagePriority?: LanguagePriority
     sort?: ArchiveSort
+    /** The sort that was asked for when this list loaded, so a stale echo is never trusted. */
+    requestedSort?: ArchiveSort
     grouped: boolean
     page: number
   }>({ grouped: false, page: 1 })
@@ -135,6 +137,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         setApplied({
           languagePriority: response.languagePriority,
           sort: response.sort,
+          requestedSort: sortApplies ? sort : undefined,
           grouped: response.grouped === true,
           page: response.page,
         })
@@ -309,7 +312,8 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     language,
     sort,
     /** The sort the backend applied to the loaded list, when it said. */
-    appliedSort: applied.sort,
+    appliedSort:
+      applied.requestedSort === (sortApplies ? sort : undefined) ? applied.sort : undefined,
     sortApplies,
     languageDivider,
     setTopic,

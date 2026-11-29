@@ -292,3 +292,52 @@ describe('BlogPage filters', () => {
     expect(container.querySelector('#blog-results-heading')).not.toBeNull()
   })
 })
+
+describe('BlogPage changing a filter in place', () => {
+  const change = async (el: HTMLSelectElement, value: string) => {
+    await act(async () => {
+      el.value = value
+      el.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  }
+
+  it('writes the URL and does not claim a stale sort while the new list loads', async () => {
+    await open('/blog')
+    expect(container.querySelector('[data-testid="where"]')?.textContent).toBe('')
+
+    let release: (value: unknown) => void = () => undefined
+    service.getPublishedArchivePosts.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve
+      }),
+    )
+
+    await change(select('Sort blogs'), 'most_read')
+
+    expect(container.querySelector('[data-testid="where"]')?.textContent).toBe('?sort=most_read')
+    // The previous answer said `latest`; it must not read as a most-read fallback.
+    expect(container.textContent).not.toContain("Most read isn't available")
+
+    await act(async () => {
+      release({ posts: [summary(1)], page: 1, limit: 10, total: 1, grouped: true, sort: 'latest' })
+    })
+    await settle()
+    expect(container.textContent).toContain("Most read isn't available")
+
+    await change(select('Filter by topic'), 'design')
+    await settle()
+    expect(container.querySelector('[data-testid="where"]')?.textContent).toBe(
+      '?sort=most_read&topic=design',
+    )
+    expect(lastOptions()).toMatchObject({ topic: 'design', sort: 'most_read' })
+
+    await change(select('Filter by language'), 'vi')
+    await settle()
+    expect(container.querySelector('[data-testid="where"]')?.textContent).toContain('language=vi')
+    expect(lastOptions().language).toBe('vi')
+
+    await change(select('Filter by topic'), '')
+    await settle()
+    expect(container.querySelector('[data-testid="where"]')?.textContent).not.toContain('topic=')
+  })
+})
