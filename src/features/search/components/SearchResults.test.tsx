@@ -243,6 +243,55 @@ describe('SearchResults', () => {
     }
   })
 
+  it('puts See all inside the Blogs section, so it is read with that heading', () => {
+    show('results', { ...full, postTotal: 9 })
+
+    const seeAll = Array.from(container.querySelectorAll('a')).find((a) =>
+      a.textContent?.startsWith('See all'),
+    )!
+    expect(seeAll.closest('section')?.querySelector('h2')?.textContent).toBe('Blogs')
+  })
+
+  it('hides See all while a new query loads, because it would name the old query', () => {
+    show('loading', { ...full, postTotal: 9 }, 'old')
+
+    expect(container.textContent).not.toContain('See all')
+    expect(hrefs()).not.toContain('/blog?q=old')
+    expect(headings()).toEqual(['Blogs', 'Authors', 'Topics'])
+  })
+
+  describe('modified clicks', () => {
+    const click = (init: MouseEventInit) => {
+      const anchor = container.querySelector('a')!
+      anchor.addEventListener('click', (event) => event.preventDefault())
+      act(() => {
+        anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }))
+      })
+    }
+
+    it.each([
+      ['Cmd', { metaKey: true }],
+      ['Ctrl', { ctrlKey: true }],
+      ['Shift', { shiftKey: true }],
+      ['Alt', { altKey: true }],
+      ['middle button', { button: 1 }],
+    ])('does not close the panel on %s-click', (_name, init) => {
+      show('results', full)
+
+      click(init)
+
+      expect(onDone).not.toHaveBeenCalled()
+    })
+
+    it('closes the panel on a plain primary click', () => {
+      show('results', full)
+
+      click({ button: 0 })
+
+      expect(onDone).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('tells the panel when a link was followed', () => {
     show('results', full)
 

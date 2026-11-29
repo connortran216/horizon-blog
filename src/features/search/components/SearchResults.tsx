@@ -35,7 +35,15 @@ interface SearchResultsProps {
   onDone: () => void
 }
 
-const Group = ({ heading, children }: { heading: string; children: ReactNode }) => (
+const Group = ({
+  heading,
+  footer,
+  children,
+}: {
+  heading: string
+  footer?: ReactNode
+  children: ReactNode
+}) => (
   <Box as="section">
     <Text
       as="h2"
@@ -50,6 +58,7 @@ const Group = ({ heading, children }: { heading: string; children: ReactNode }) 
     <Box as="ul" listStyleType="none" m={0} p={0}>
       {children}
     </Box>
+    {footer}
   </Box>
 )
 
@@ -121,6 +130,8 @@ const RateLimited = ({ waitMs, onRetry }: { waitMs: number; onRetry: () => void 
       <RetryAction
         failedAction="search"
         label="Try again"
+        // aria-label is the visible text on purpose (WCAG label-in-name): RetryAction would
+        // otherwise make the accessible name the longer "Try to search again".
         aria-label="Try again"
         isDisabled={!ready}
         onRetry={onRetry}
@@ -138,6 +149,8 @@ const SearchResults = ({
   onDone,
 }: SearchResultsProps) => {
   const handleClick = (event: MouseEvent<HTMLElement>) => {
+    // Cmd/Ctrl/Shift/Alt or a non-primary button opens the link elsewhere: the panel stays as it is.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     if ((event.target as HTMLElement).closest('a')) onDone()
   }
 
@@ -162,6 +175,8 @@ const SearchResults = ({
         <RetryAction
           failedAction="search"
           label="Try again"
+          // aria-label is the visible text on purpose (WCAG label-in-name): RetryAction would
+          // otherwise make the accessible name the longer "Try to search again".
           aria-label="Try again"
           onRetry={onRetry}
         />
@@ -202,16 +217,21 @@ const SearchResults = ({
       {groups ? (
         <Stack gap={3}>
           {groups.posts.length > 0 ? (
-            <Group heading="Blogs">
+            <Group
+              heading="Blogs"
+              footer={
+                // Hidden while loading: `query` is still the previous query's until the answer lands.
+                groups.postTotal > groups.posts.length && !loading ? (
+                  <ActionLink to={fullSearchPath(query)} standalone>
+                    {`See all ${groups.postTotal} blogs for "${query}"`}
+                  </ActionLink>
+                ) : null
+              }
+            >
               {groups.posts.map((post) => (
                 <PostRow key={post.id} post={post} />
               ))}
             </Group>
-          ) : null}
-          {groups.postTotal > groups.posts.length ? (
-            <ActionLink to={fullSearchPath(query)} standalone>
-              {`See all ${groups.postTotal} blogs for "${query}"`}
-            </ActionLink>
           ) : null}
           {groups.authors.length > 0 ? (
             <Group heading="Authors">
