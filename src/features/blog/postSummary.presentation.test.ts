@@ -261,3 +261,15 @@ describe('toPostSummary', () => {
     expect(summary.topic).toBeNull()
   })
 })
+
+describe('toPostSummary language', () => {
+  it('maps the language into the metadata', () => {
+    expect(toPostSummary({ ...post, language: 'vi' }, undefined).metadata.language).toBe('vi')
+    expect(toPostSummary({ ...post, language: 'en' }, undefined).metadata.language).toBe('en')
+  })
+
+  it('maps a missing or null language to null', () => {
+    expect(toPostSummary({ ...post, language: null }, undefined).metadata.language).toBeNull()
+    expect(toPostSummary({ ...post, language: undefined }, undefined).metadata.language).toBeNull()
+  })
+})

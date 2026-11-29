@@ -36,6 +36,8 @@ import { ApiError, ApiTimeoutError, apiService } from '../services/api.service'
 import { ApiRequestOptions } from '../types/auth.types'
 import type { PublicTopic, PublicTopicAuthor, PublicTopicDetail } from '../types/topic.types'
 import { isTopicSlug, toTopicApiPath } from '../utils/public-topic-path.mjs'
+import { languagePriorityParam, parseLanguagePriority } from '../utils/language-priority'
+import type { LanguagePriority } from '../utils/language-priority'
 import {
   extractFirstImageFromMarkdown,
   mapApiPostSummaryToBlogSummary,
@@ -74,6 +76,37 @@ const PUBLIC_OPTIONAL_AUTH: ApiRequestOptions = {
  * the Signature when it lands. That shift is accepted by design.
  */
 const TRENDING_TIMEOUT_MS = 3000
+
+/** `language_priority` only for `en`/`vi`: default requests stay byte-identical to before. */
+const languagePriorityQuery = (priority: LanguagePriority | undefined) => {
+  const param = languagePriorityParam(priority)
+  return param ? { language_priority: param } : {}
+}
+
+/**
+ * The filter parameters of a list request, built so that an empty or unknown value can never be
+ * sent: the backend reads an empty `topic=`, `language=` or `sort=` as "no filter" and answers 400
+ * to an unknown language or sort. A value that is not allowed throws instead of being sent.
+ * `sort=latest` is the default and is omitted; search has no `sort` at all.
+ */
+const archiveFilterQuery = (options: BlogArchiveOptions, { withSort }: { withSort: boolean }) => {
+  if (options.topic !== undefined && !isTopicSlug(options.topic)) {
+    throw new RangeError('Topic slug is not a valid slug')
+  }
+  if (options.language !== undefined && options.language !== 'en' && options.language !== 'vi') {
+    throw new RangeError('Language is not a supported language')
+  }
+  if (options.sort !== undefined && options.sort !== 'latest' && options.sort !== 'most_read') {
+    throw new RangeError('Sort is not a supported sort')
+  }
+
+  return {
+    ...(options.topic ? { topic: options.topic } : {}),
+    ...(options.language ? { language: options.language } : {}),
+    ...(withSort && options.sort === 'most_read' ? { sort: options.sort } : {}),
+    ...languagePriorityQuery(options.languagePriority),
+  }
+}
 
 /**
  * API Blog Repository Implementation
@@ -199,6 +232,13 @@ export class ApiBlogRepository implements IBlogRepository {
       page: response.page,
       limit: response.limit,
       total: response.total,
+      // The echo is what the backend APPLIED. It stays absent (undefined) when the response has none.
+      ...(response.language_priority !== undefined
+        ? { languagePriority: parseLanguagePriority(response.language_priority) }
+        : {}),
+      ...(response.sort === 'latest' || response.sort === 'most_read'
+        ? { sort: response.sort }
+        : {}),
     }
   }
 
@@ -294,9 +334,7 @@ export class ApiBlogRepository implements IBlogRepository {
   ): Promise<RepositoryResult<BlogPostSummariesPage>> {
     try {
       // An empty `topic=` means "no filter" to the backend and returns everything.
-      if (options.topic !== undefined && !isTopicSlug(options.topic)) {
-        throw new RangeError('Topic slug is not a valid slug')
-      }
+      const filterQuery = archiveFilterQuery(options, { withSort: true })
       const cacheKey = this.generateCacheKey('published-summary-page', options)
       const cached = this.getFromCache(cacheKey) as BlogPostSummariesPage | null
       if (cached) {
@@ -321,7 +359,7 @@ export class ApiBlogRepository implements IBlogRepository {
           status: 'published',
           ...(options.userId !== undefined ? { user_id: options.userId } : {}),
           ...(options.tags?.length ? { tags: options.tags.join(',') } : {}),
-          ...(options.topic ? { topic: options.topic } : {}),
+          ...filterQuery,
         },
         PUBLIC_OPTIONAL_AUTH,
       )
@@ -477,9 +515,11 @@ export class ApiBlogRepository implements IBlogRepository {
   async getRelatedPosts(
     postId: string,
     limit: number = 3,
+    languagePriority?: LanguagePriority,
   ): Promise<RepositoryResult<RelatedPostItem[]>> {
     try {
-      const cacheKey = this.generateCacheKey('related-posts', { postId, limit })
+      const priorityQuery = languagePriorityQuery(languagePriority)
+      const cacheKey = this.generateCacheKey('related-posts', { postId, limit, ...priorityQuery })
       const cached = this.getFromCache(cacheKey) as RelatedPostItem[] | null
 
       if (cached) {
@@ -488,7 +528,7 @@ export class ApiBlogRepository implements IBlogRepository {
 
       const response = await apiService.get<ApiRelatedPostsResponse>(
         `/posts/${postId}/related`,
-        { limit },
+        { limit, ...priorityQuery },
         PUBLIC_OPTIONAL_AUTH,
       )
       const items = response.data.map((item) => ({
@@ -952,6 +992,8 @@ export class ApiBlogRepository implements IBlogRepository {
 
   async searchPostRecords(options: BlogArchiveOptions): Promise<RepositoryResult<PublicPostsPage>> {
     try {
+      // Search has no `sort`: most-read cannot combine with a keyword or tag search.
+      const filterQuery = archiveFilterQuery(options, { withSort: false })
       const cacheKey = this.generateCacheKey('search-records', options)
       const cached = this.getFromCache(cacheKey) as PublicPostsPage | null
 
@@ -976,6 +1018,7 @@ export class ApiBlogRepository implements IBlogRepository {
           tags: options.tags?.join(',') || undefined,
           page: options.page,
           limit: options.limit,
+          ...filterQuery,
         },
         PUBLIC_OPTIONAL_AUTH,
       )

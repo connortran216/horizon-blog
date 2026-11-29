@@ -162,7 +162,11 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
           </Box>
         ) : null}
 
-        <Heading as={titleAs} recipe={presentation.titleRecipe}>
+        <Heading
+          as={titleAs}
+          recipe={presentation.titleRecipe}
+          lang={post.metadata.language ?? undefined}
+        >
           <ActionLink
             to={post.href}
             underline="hover"
@@ -186,7 +190,11 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
         ) : null}
 
         {excerpt ? (
-          <Text recipe="body" lineClamp={presentation.excerptLines}>
+          <Text
+            recipe="body"
+            lineClamp={presentation.excerptLines}
+            lang={post.metadata.language ?? undefined}
+          >
             {excerpt}
           </Text>
         ) : null}

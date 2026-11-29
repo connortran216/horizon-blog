@@ -9,6 +9,7 @@ import {
   filterBarStatus,
   filterResultSummary,
   hasActiveFilters,
+  isFacetActive,
   movePagedRegionIntoView,
   noResultsNextAction,
   pageButtonLabel,
@@ -17,6 +18,7 @@ import {
   pagingScrollBehavior,
   removeFilterTag,
   toggleTag,
+  type FilterFacet,
   type PagedRegionElement,
 } from './discovery.logic'
 
@@ -104,9 +106,9 @@ describe('filterResultSummary', () => {
 })
 
 describe('tag wording', () => {
-  it('asks to clear the tag filters when nothing matched', () => {
+  it('asks to clear the filters when nothing matched', () => {
     expect(noResultsNextAction({ query: 'dns', selectedTags: [] })).toBe(
-      'Try a broader phrase, or clear the tag filters.',
+      'Try a broader phrase, or clear the filters.',
     )
     expect(noResultsNextAction({ query: '', selectedTags: ['python'] })).not.toMatch(/topic/i)
   })
@@ -284,5 +286,65 @@ describe('moving the reader to the new page', () => {
 
   it('does nothing, and says so, when the region is not mounted', () => {
     expect(movePagedRegionIntoView(null, { behavior: 'auto', scrollMargin: '64px' })).toBe(false)
+  })
+})
+
+describe('filter facets', () => {
+  const topic: FilterFacet = {
+    id: 'topic',
+    label: 'Filter by topic',
+    value: 'engineering',
+    options: [
+      { value: '', label: 'Any topic' },
+      { value: 'engineering', label: 'Engineering' },
+    ],
+    chipLabel: 'Topic: Engineering',
+    removeLabel: 'Remove the Engineering topic filter',
+  }
+  const language: FilterFacet = {
+    id: 'language',
+    label: 'Filter by language',
+    value: 'vi',
+    options: [
+      { value: '', label: 'Any language' },
+      { value: 'vi', label: 'Vietnamese only' },
+    ],
+  }
+  const state = { query: 'dns', selectedTags: ['python'] }
+
+  it('lists facet chips after the query and tags', () => {
+    expect(
+      activeFilterChips(state, [topic, language]).map((chip) => [chip.kind, chip.label]),
+    ).toEqual([
+      ['query', 'Search: dns'],
+      ['tag', '#python'],
+      ['facet', 'Topic: Engineering'],
+      ['facet', 'Vietnamese only'],
+    ])
+    expect(activeFilterChips(state, [topic])[2].value).toBe('topic')
+  })
+
+  it('names the facet remove button', () => {
+    const [chip] = activeFilterChips(emptyFilterState, [topic])
+    const [fallback] = activeFilterChips(emptyFilterState, [language])
+
+    expect(chip.removeLabel).toBe('Remove the Engineering topic filter')
+    expect(fallback.removeLabel).toBe('Remove the Vietnamese only filter')
+  })
+
+  it('ignores a facet at its default', () => {
+    const idle = { ...topic, value: '' }
+
+    expect(activeFilterChips(emptyFilterState, [idle])).toEqual([])
+    expect(hasActiveFilters(emptyFilterState, [idle])).toBe(false)
+    expect(hasActiveFilters(emptyFilterState, [topic])).toBe(true)
+    expect(isFacetActive({ ...topic, options: [] })).toBe(false)
+  })
+
+  it('asks to clear the filters when a facet is active', () => {
+    expect(noResultsNextAction(emptyFilterState, [topic])).toBe(
+      'Try a broader phrase, or clear the filters.',
+    )
+    expect(noResultsNextAction(emptyFilterState, [{ ...topic, value: '' }])).toContain('published')
   })
 })

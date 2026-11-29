@@ -542,7 +542,11 @@ export const galleryRegistry = [
   {
     name: 'PostMetadata',
     area: 'posts',
-    states: [{ name: 'ready', kind: 'ready' }, { name: 'inside a Series' }],
+    states: [
+      { name: 'ready', kind: 'ready' },
+      { name: 'inside a Series' },
+      { name: 'language label' },
+    ],
   },
   {
     name: 'SignatureStory',
@@ -567,6 +571,7 @@ export const galleryRegistry = [
       { name: 'many tags' },
       { name: 'linked tags' },
       { name: 'with topic' },
+      { name: 'language label' },
       { name: 'complete cover' },
     ],
   },
@@ -581,6 +586,8 @@ export const galleryRegistry = [
     states: [
       { name: 'ready', kind: 'ready' },
       { name: 'filters active' },
+      { name: 'with filters' },
+      { name: 'sort disabled' },
       { name: 'loading tags', kind: 'loading' },
       { name: 'tags failed', kind: 'error' },
     ],

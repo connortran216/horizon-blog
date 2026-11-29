@@ -350,3 +350,66 @@ describe('writeEntryPath', () => {
     expect(writeEntryPath({ signedIn: false, canWrite: true })).toBe('/write')
   })
 })
+
+describe('the language order control in the header', () => {
+  it('hides the language order button below sm and shows it from sm', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const tag = html.match(/<button[^>]*aria-label="Language order: Both languages"[^>]*>/)?.[0]
+    expect(tag).toBeDefined()
+    const cls = tag!
+      .match(/class="([^"]+)"/)![1]
+      .split(' ')
+      .find((t) => t.startsWith('css-'))!
+    const rules = rulesForClass(html, cls)
+
+    // Not in the 320px bar (it is in the mobile menu); shown from `sm`.
+    expect(rules).toContain('display:none')
+    expect(rules).toContain('display:inline-flex')
+    expect(rules).toContain('min-width:44px')
+    expect(rules).toContain('min-height:44px')
+  })
+
+  it('shows the short label only from xl, icon-only below', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const label = html.match(/<span class="(css-[a-z0-9]+)">Both<\/span>/)?.[1]
+    expect(label).toBeDefined()
+    // Hidden by default, shown inline from xl (1169px), and not from lg (1001px).
+    expect(rulesForClass(html, label!)).toContain('display:none')
+    expect(html).toMatch(
+      new RegExp(`@media screen and \\(min-width: 1169px\\)\\{\\.${label}\\{display:inline;\\}\\}`),
+    )
+    expect(html).not.toMatch(
+      new RegExp(`@media screen and \\(min-width: 1001px\\)\\{\\.${label}\\{`),
+    )
+  })
+
+  it('drops the lowest-priority site link from the bar between sm and lg', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const contact = html.match(/<a class="(css-[a-z0-9]+)" href="\/contact">Contact<\/a>/)?.[1]
+    const blog = html.match(/<a class="(css-[a-z0-9]+)" href="\/blog">Blog<\/a>/)?.[1]
+    expect(contact).toBeDefined()
+    // Contact is hidden until lg; Blog (like Home and About) stays from sm.
+    expect(contact).not.toBe(blog)
+    expect(rulesForClass(html, contact!)).toContain('display:none')
+    expect(html).toMatch(
+      new RegExp(
+        `@media screen and \\(min-width: 1001px\\)\\{\\.${contact}\\{display:[^}]*inline-flex`,
+      ),
+    )
+  })
+
+  it('sits before the theme toggle in the right group', () => {
+    const html = render(<Navbar />)
+
+    const language = html.indexOf('aria-label="Language order: Both languages"')
+    const theme = html.search(/aria-label="[^"]*(?:dark|light)[^"]*"/i)
+    expect(language).toBeGreaterThan(-1)
+    expect(theme).toBeGreaterThan(language)
+  })
+})

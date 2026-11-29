@@ -48,6 +48,7 @@ describe('blog service performance routing', () => {
       page: 1,
       limit: 9,
       total: 1,
+      grouped: true,
     })
     expect(getPublishedPostSummaries).toHaveBeenCalledWith({ page: 1, limit: 9 })
     expect(searchPostRecords).not.toHaveBeenCalled()

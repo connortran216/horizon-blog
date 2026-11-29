@@ -44,6 +44,8 @@ import { useAuth } from '../../context/AuthContext'
 import { getBlogService, toPublicPostPath } from '../../core'
 import BrandLogo from '../../components/ui/BrandLogo'
 import '../../features/editor/editor.window'
+import LanguagePriorityMenu from './LanguagePriorityMenu'
+import LanguagePriorityRadios from './LanguagePriorityRadios'
 import UserMenu from './UserMenu'
 import { SITE_LINKS } from './nav-links'
 import { can } from '../../core/authorization/authorization'
@@ -308,9 +310,18 @@ const Navbar = () => {
                 aria-label="Site"
                 gap={space[1]}
                 display={{ base: 'none', sm: 'flex' }}
+                minW={0}
               >
                 {SITE_LINKS.map((link) => (
-                  <NavItem key={link.path} to={link.path}>
+                  <NavItem
+                    key={link.path}
+                    to={link.path}
+                    // The lowest-priority link leaves the bar until `lg`, as "Write" does below `sm`,
+                    // so the links never run under the language, theme and account controls.
+                    display={
+                      link.path === '/contact' ? { base: 'none', lg: 'inline-flex' } : undefined
+                    }
+                  >
                     {link.name}
                   </NavItem>
                 ))}
@@ -320,6 +331,7 @@ const Navbar = () => {
 
           <Reveal trigger="mount" delay={0.1}>
             <Flex alignItems="center" gap={space[3]}>
+              <LanguagePriorityMenu />
               <ThemeToggle />
 
               {/*
@@ -379,6 +391,9 @@ const Navbar = () => {
                 Write
               </NavItem>
             </Stack>
+            <Box mt={space[4]} px={space[3]}>
+              <LanguagePriorityRadios />
+            </Box>
           </Box>
         ) : null}
       </ContentContainer>

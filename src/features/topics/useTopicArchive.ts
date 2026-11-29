@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ApiError,
@@ -8,7 +8,11 @@ import {
   topicResultBelongsToTopic,
   type PublicTopicDetail,
 } from '../../core'
+import { languagePriorityArg, type LanguagePriority } from '../../core/utils/language-priority'
+import { useLanguagePriority } from '../../context/LanguagePriorityContext'
 import type { BlogArchiveSummary } from '../blog/blog.types'
+import { languageDividerPlacement } from '../blog/languageDivider.logic'
+import { useLanguageOrderPageReset } from '../blog/useLanguageOrderPageReset'
 
 const DEFAULT_PAGE_SIZE = 10
 
@@ -46,6 +50,9 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const requested = topicFromPathname(pathname)
   const slug = requested?.slug
   const page = parsePage(searchParams.get('page'))
+  const { priority } = useLanguagePriority()
+  /** The echo and page of the loaded list: the divider describes that list, not the URL's page now. */
+  const [applied, setApplied] = useState<{ echo?: LanguagePriority; page: number }>({ page: 1 })
 
   const [topic, setTopic] = useState<PublicTopicDetail | null>(null)
   const [topicLoading, setTopicLoading] = useState(slug !== undefined)
@@ -103,7 +110,15 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     }
   }, [slug, topicVersion])
 
+  const resettingPage = useLanguageOrderPageReset(priority, page, () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('page')
+    setSearchParams(next, { replace: true })
+  })
+
   useEffect(() => {
+    if (resettingPage) return undefined
+
     setPosts([])
     setTotal(0)
     setListError(null)
@@ -117,8 +132,15 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
     const loadPosts = async () => {
       try {
-        const response = await getBlogService().getPublishedTopicPosts(slug, page, pageSize)
+        const response = await getBlogService().getPublishedTopicPosts(
+          slug,
+          page,
+          pageSize,
+          ...languagePriorityArg(priority),
+        )
         if (cancelled) return
+
+        setApplied({ echo: response.languagePriority, page: response.page })
 
         // A page past the end of a real topic has no posts but the topic has some. Keep
         // the total, so the pager stays and the reader can go back; /blog does the same.
@@ -147,7 +169,7 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => {
       cancelled = true
     }
-  }, [slug, page, pageSize, listVersion])
+  }, [slug, page, pageSize, priority, listVersion, resettingPage])
 
   const setPage = (nextPage: number) => {
     const normalizedPage = Math.max(1, nextPage)
@@ -163,6 +185,20 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const retryTopic = useCallback(() => setTopicVersion((value) => value + 1), [])
   const retryList = useCallback(() => setListVersion((value) => value + 1), [])
 
+  // Topic lists come from /posts/summaries, which the backend groups by language.
+  const visiblePosts = topic ? posts : []
+  const languageDivider = useMemo(
+    () =>
+      languageDividerPlacement({
+        posts: visiblePosts,
+        echo: applied.echo,
+        grouped: true,
+        languageFiltered: false,
+        page: applied.page,
+      }),
+    [applied, visiblePosts],
+  )
+
   // Unknown: not a slug (no request was made) or the topic call said 404.
   const unknown = slug === undefined || notFound
 
@@ -171,13 +207,14 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     topic,
     unknown,
     // Posts are shown only after the topic call has confirmed this slug.
-    posts: topic ? posts : [],
+    posts: visiblePosts,
     total: topic ? total : 0,
     page,
     topicLoading,
     listLoading: listLoading || topicLoading,
     error,
     listError,
+    languageDivider,
     setPage,
     retryTopic,
     retryList,

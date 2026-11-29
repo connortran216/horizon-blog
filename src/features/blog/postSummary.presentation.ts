@@ -172,6 +172,7 @@ export function toPostSummary(
         : null,
       publishedAt: post.createdAt,
       readingMinutes: post.readingTime ?? null,
+      language: post.language ?? null,
       series: post.series
         ? {
             slug: post.series.slug,

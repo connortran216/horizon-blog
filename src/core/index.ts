@@ -29,6 +29,8 @@ export * from './utils/public-author-code.mjs'
 export * from './utils/public-tag-path.mjs'
 export * from './utils/public-topic-path.mjs'
 export * from './utils/post-language.mjs'
+export * from './utils/language-priority'
+export * from './utils/language-priority.storage'
 
 // Components
 export * from './components/ErrorBoundary'

@@ -1,4 +1,5 @@
 import { BaseEntity, Author } from './common.types'
+import type { LanguagePriority } from '../utils/language-priority'
 
 /**
  * Blog-specific types and interfaces
@@ -93,6 +94,9 @@ export interface PostTopicRef {
 
 export type PostLanguage = 'en' | 'vi'
 
+/** How the archive is ordered: newest first, or by reads. */
+export type ArchiveSort = 'latest' | 'most_read'
+
 export interface PublicPostRecord {
   id: number
   title: string
@@ -153,6 +157,12 @@ export interface BlogPostSummariesPage {
   page: number
   limit: number
   total: number
+  /** The language order the backend APPLIED (not the one asked for); absent on older backends. */
+  languagePriority?: LanguagePriority
+  /** The sort the backend APPLIED; absent on older backends and on endpoints without a sort. */
+  sort?: ArchiveSort
+  /** True when the list is ordered by language groups (browse), false for search results. */
+  grouped?: boolean
 }
 
 export interface RelatedPostItem {
@@ -173,6 +183,12 @@ export interface BlogArchiveOptions {
   tags?: string[]
   /** A topic slug. Never empty: the backend reads an empty `topic=` as no filter. */
   topic?: string
+  /** The reader's language order; sent only for `en` or `vi`. */
+  languagePriority?: LanguagePriority
+  /** Only blogs in this language; blogs with no detected language are excluded. */
+  language?: PostLanguage
+  /** `most_read` is sent; `latest` is the default and is never sent. Search ignores it. */
+  sort?: ArchiveSort
   userId?: number | string
   page: number
   limit: number
