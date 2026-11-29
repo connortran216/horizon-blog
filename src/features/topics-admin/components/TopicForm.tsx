@@ -18,6 +18,7 @@ import { Button, Field, Heading, Input, Stack, Text, Textarea } from '../../../d
 import {
   TOPIC_GONE_MESSAGE,
   changedFields,
+  topicAddress,
   validateTopicDraft,
   type TopicDraft,
   type TopicErrorCopy,
@@ -119,7 +120,7 @@ const TopicForm = ({
 
         {isEdit && topic ? (
           <>
-            <Text recipe="body">{`Address: /topics/${topic.slug} (can't be changed)`}</Text>
+            <Text recipe="body">{`Address: ${topicAddress(topic.slug)} (can't be changed)`}</Text>
             <Text recipe="metadata">
               Changes apply to blogs published from now on. Blogs keep the topic they already have.
             </Text>

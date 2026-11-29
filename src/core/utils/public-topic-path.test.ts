@@ -119,7 +119,8 @@ describe('topic path construction', () => {
       .filter((file) => {
         const source = readFileSync(file, 'utf8')
         return (
-          /[`'"]\/topics\/\$\{/.test(source) ||
+          // Anywhere in a template, but not another route that ends in /topics (/admin/topics/${id}).
+          /(?<![\w-])\/topics\/\$\{/.test(source) ||
           /(['"`])\/topics\/\1\s*\+/.test(source) ||
           /['"]\/topics\/[^'"`]*['"]\s*\+/.test(source) ||
           /['"`]\/topics\/['"`]\s*\.concat/.test(source)

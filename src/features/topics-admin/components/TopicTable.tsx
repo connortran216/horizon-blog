@@ -8,6 +8,7 @@
 import { Stack, StatusBadge, Text, Button, DataTable } from '../../../design-system'
 import type { DataTableColumn } from '../../../design-system'
 import { componentTokens } from '../../../theme/tokens'
+import { topicAddress } from '../topics-admin.logic'
 import type { AdminTopic } from '../topics-admin.types'
 import { toggleKey, type PendingMap } from '../useTopicAdmin'
 
@@ -40,7 +41,11 @@ const TopicTable = ({ topics, pending, rowErrors, onEdit, onHide, onShow }: Topi
     {
       key: 'slug',
       label: 'Address',
-      render: (topic) => <Text recipe="body" as="span">{`/topics/${topic.slug}`}</Text>,
+      render: (topic) => (
+        <Text recipe="body" as="span">
+          {topicAddress(topic.slug)}
+        </Text>
+      ),
     },
     {
       key: 'post_count',

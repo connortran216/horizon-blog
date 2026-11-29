@@ -1,3 +1,4 @@
+import { isTopicSlug, toPublicTopicPath } from '../../core'
 import { ApiError } from '../../core/services/api.service'
 import type { AdminTopic, UpdateTopicInput } from './topics-admin.types'
 
@@ -5,6 +6,10 @@ export const TOPIC_NAME_MAX = 64
 export const TOPIC_DESCRIPTION_MAX = 2000
 export const TOPIC_SLUG_MAX = 64
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
+
+/** The page address of a topic; a slug the backend should never send is shown as is, not thrown on. */
+export const topicAddress = (slug: string): string =>
+  isTopicSlug(slug) ? toPublicTopicPath(slug) : slug
 
 export type TopicFormField = 'name' | 'slug' | 'description'
 

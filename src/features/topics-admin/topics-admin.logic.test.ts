@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../core/services/api.service'
 import type { AdminTopic } from './topics-admin.types'
-import { changedFields, topicAdminErrorCopy, validateTopicDraft } from './topics-admin.logic'
+import {
+  changedFields,
+  topicAddress,
+  topicAdminErrorCopy,
+  validateTopicDraft,
+} from './topics-admin.logic'
 
 const topic: AdminTopic = {
   id: 4,
@@ -198,5 +203,15 @@ describe('topicAdminErrorCopy', () => {
     const generic = { field: 'form', message: 'The change could not be saved. Try again.' }
     expect(topicAdminErrorCopy(new ApiError('HTTP 500', 500))).toEqual(generic)
     expect(topicAdminErrorCopy(new Error('network'))).toEqual(generic)
+  })
+})
+
+describe('topicAddress', () => {
+  it('is the public page path of a slug', () => {
+    expect(topicAddress('ai')).toBe('/topics/ai')
+  })
+
+  it('shows a malformed slug as it is instead of throwing', () => {
+    expect(topicAddress('ai and ml')).toBe('ai and ml')
   })
 })
