@@ -320,12 +320,14 @@ const BlogReaderFrame = ({
                 </Box>
               ) : null}
 
-              {titleSection || (
-                <Heading as="h1" recipe="pageTitle">
-                  {post.title}
-                </Heading>
-              )}
             </Stack>
+          }
+          title={
+            titleSection || (
+              <Heading as="h1" recipe="pageTitle">
+                {post.title}
+              </Heading>
+            )
           }
           metadata={
             <Stack gap={4}>

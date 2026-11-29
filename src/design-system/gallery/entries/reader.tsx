@@ -77,14 +77,32 @@ function SampleArticle() {
   )
 }
 
+/** The "with language" state declares `vi`, so its title and body are Vietnamese. */
+const VIETNAMESE_TITLE = 'Sample post: vì sao hàng đợi phân tán cần được đo đạc từ ngày đầu'
+
+function VietnameseArticle() {
+  return (
+    <>
+      <Heading recipe="sectionTitle" as="h2" id="sample-what-happens-first">
+        Điều gì xảy ra đầu tiên
+      </Heading>
+      <Text recipe="prose">
+        Đây là đoạn văn mẫu viết bằng tiếng Việt, chỉ để kiểm tra khung đọc khi bài viết khai báo
+        ngôn ngữ riêng, trong khi phần giao diện xung quanh vẫn là tiếng Anh.
+      </Text>
+    </>
+  )
+}
+
 function ReaderFrameEntry({ state }: { readonly state: string }) {
   const gallery = useGallery()
   const contentRef = useRef<HTMLDivElement>(null)
+  const isVietnamese = state === 'with language'
 
   return (
     <ReaderFrame
       contentRef={contentRef}
-      lang={state === 'with language' ? 'vi' : undefined}
+      lang={isVietnamese ? 'vi' : undefined}
       headings={sampleHeadings}
       activeHeadingId="sample-the-name-lookup"
       onNavigateHeading={noop}
@@ -92,7 +110,12 @@ function ReaderFrameEntry({ state }: { readonly state: string }) {
       isMissing={state === 'missing'}
       error={state === 'failed' ? 'The sample article could not be loaded.' : null}
       onRetry={noop}
-      identity={<Heading recipe="pageTitle">{gallery.post.title}</Heading>}
+      identity={<Text recipe="metadata">Back to the archive</Text>}
+      title={
+        <Heading recipe="pageTitle">
+          {isVietnamese ? VIETNAMESE_TITLE : gallery.post.title}
+        </Heading>
+      }
       metadata={<PostMetadata metadata={gallery.post.metadata} withAuthorAvatar />}
       cover={
         gallery.post.cover ? (
@@ -117,7 +140,7 @@ function ReaderFrameEntry({ state }: { readonly state: string }) {
         />
       }
     >
-      <SampleArticle />
+      {isVietnamese ? <VietnameseArticle /> : <SampleArticle />}
     </ReaderFrame>
   )
 }
