@@ -954,3 +954,71 @@ describe('SEO backend adapter topics', () => {
     expect(new URL(fetchImpl.mock.calls[0][0]).pathname).toBe('/topics');
   });
 });
+
+describe('SEO backend adapter language lists', () => {
+  const pagedFetch = () =>
+    vi.fn(async (url) => {
+      const parsed = new URL(url);
+      const language = parsed.searchParams.get('language');
+      return jsonResponse({
+        data: [post({ id: language === 'vi' ? 2 : 1, language })],
+        page: 1,
+        limit: 100,
+        total: 1,
+      });
+    });
+
+  it('asks /posts with language=vi for a language feed', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const posts = await backend.listAllPublishedPosts({ language: 'vi' });
+
+    expect(posts.map((item) => item.id)).toEqual([2]);
+    const url = new URL(fetchImpl.mock.calls[0][0]);
+    expect(url.pathname).toBe('/posts');
+    expect(url.searchParams.get('language')).toBe('vi');
+    expect(url.searchParams.get('status')).toBe('published');
+  });
+
+  it('keeps the full-list request unchanged without a language', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await backend.listAllPublishedPosts();
+    await backend.listAllPublishedPosts({ language: undefined });
+
+    const url = new URL(fetchImpl.mock.calls[0][0]);
+    expect(url.searchParams.has('language')).toBe(false);
+    expect(url.search).not.toMatch(/undefined|null|language/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the language lists apart in the cache', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const all = await backend.listAllPublishedPosts();
+    const vi_ = await backend.listAllPublishedPosts({ language: 'vi' });
+    const en = await backend.listAllPublishedPosts({ language: 'en' });
+    await backend.listAllPublishedPosts({ language: 'vi' });
+
+    expect(all.map((item) => item.id)).toEqual([1]);
+    expect(vi_.map((item) => item.id)).toEqual([2]);
+    expect(en.map((item) => item.id)).toEqual([1]);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('refuses a language it does not know, without asking the backend or caching it', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (const language of ['fr', 'EN', '', 'undefined', 'null', '<script>']) {
+      await expect(backend.listAllPublishedPosts({ language })).rejects.toMatchObject({
+        status: 404,
+        transient: false,
+      });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
