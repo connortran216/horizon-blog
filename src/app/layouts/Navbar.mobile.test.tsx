@@ -68,3 +68,14 @@ it('lists Write in the mobile menu, leading to /write', () => {
   act(() => trigger().click())
   expect(panel()!.querySelector('a[href="/write"]')?.textContent).toBe('Write')
 })
+
+it('offers the language order in the mobile menu', () => {
+  act(() => trigger().click())
+  const group = panel()!.querySelector('[role="group"]')!
+
+  const legend = panel()!.querySelector(`#${CSS.escape(group.getAttribute('aria-labelledby')!)}`)
+
+  expect(legend?.textContent).toBe('Language order')
+  expect(panel()!.textContent).toContain('Your choice is saved in this browser.')
+  expect(group.querySelectorAll('input[type="radio"]')).toHaveLength(3)
+})

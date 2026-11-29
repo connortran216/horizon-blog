@@ -350,3 +350,30 @@ describe('writeEntryPath', () => {
     expect(writeEntryPath({ signedIn: false, canWrite: true })).toBe('/write')
   })
 })
+
+describe('the language order control in the header', () => {
+  it('hides the language order button below sm and shows it from sm', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const tag = html.match(/<button[^>]*aria-label="Language order: Both languages"[^>]*>/)?.[0]
+    expect(tag).toBeDefined()
+    const cls = tag!.match(/class="([^"]+)"/)![1].split(' ').find((t) => t.startsWith('css-'))!
+    const rules = rulesForClass(html, cls)
+
+    // Not in the 320px bar (it is in the mobile menu); shown from `sm`.
+    expect(rules).toContain('display:none')
+    expect(rules).toContain('display:inline-flex')
+    expect(rules).toContain('min-width:44px')
+    expect(rules).toContain('min-height:44px')
+  })
+
+  it('sits before the theme toggle in the right group', () => {
+    const html = render(<Navbar />)
+
+    const language = html.indexOf('aria-label="Language order: Both languages"')
+    const theme = html.search(/aria-label="[^"]*(?:dark|light)[^"]*"/i)
+    expect(language).toBeGreaterThan(-1)
+    expect(theme).toBeGreaterThan(language)
+  })
+})
