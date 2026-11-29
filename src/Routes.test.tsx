@@ -40,6 +40,7 @@ const DENIAL = 'This workspace is not available to your account'
 const MEMBER: Permission[] = ['profile:manage:self', 'comments:participate']
 const AUTHOR: Permission[] = [...MEMBER, 'content:manage:own', 'analytics:read:own']
 const ADMIN: Permission[] = [...AUTHOR, 'roles:assign']
+const ADMIN_WITH_TAXONOMY: Permission[] = [...ADMIN, 'taxonomy:manage']
 
 const renderAt = (path: string, permissions: Permission[] | null) => {
   auth.status = permissions === null ? AuthStatus.UNAUTHENTICATED : AuthStatus.AUTHENTICATED
@@ -68,6 +69,8 @@ describe('route permission matrix', () => {
     ['/analytics', MEMBER],
     ['/analytics/blog/7', MEMBER],
     ['/admin/access', AUTHOR],
+    ['/admin/topics', AUTHOR],
+    ['/admin/topics', ADMIN],
   ])('refuses %s without the permission it requires', (path, permissions) => {
     expect(renderAt(path, permissions)).toContain(DENIAL)
   })
@@ -77,8 +80,15 @@ describe('route permission matrix', () => {
     ['/analytics', AUTHOR],
     ['/analytics/blog/7', AUTHOR],
     ['/admin/access', ADMIN],
+    ['/admin/topics', ADMIN_WITH_TAXONOMY],
   ])('admits %s once the backend returns its permission', (path, permissions) => {
     expect(renderAt(path, permissions)).not.toContain(DENIAL)
+  })
+
+  it('sends a signed-out visitor from /admin/topics to the login page', () => {
+    const html = renderAt('/admin/topics', null)
+    expect(html).not.toContain(DENIAL)
+    expect(html).not.toContain('Topics')
   })
 
   it.each(['/profile/reader', '/profile/reader/blog/7'])(
