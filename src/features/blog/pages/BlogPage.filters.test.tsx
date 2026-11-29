@@ -226,6 +226,14 @@ describe('BlogPage filters', () => {
     expect(container.textContent).not.toContain("Most read isn't available")
   })
 
+  it('labels the results as search results during a keyword search', async () => {
+    await open('/blog?q=indexes')
+
+    expect(
+      container.querySelector('#blog-results-heading')?.previousElementSibling?.textContent,
+    ).toBe('Search results')
+  })
+
   it('disables sort during a search with its hint', async () => {
     await open('/blog?q=indexes&sort=most_read')
 

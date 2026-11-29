@@ -37,6 +37,7 @@ import { usePublicTopicsState } from '../../topics/usePublicTopics'
 const PAGE_SIZE = 10
 const LATEST_EYEBROW = 'Latest blogs'
 const MOST_READ_EYEBROW = 'Most read'
+const SEARCH_EYEBROW = 'Search results'
 const MOST_READ_FALLBACK_NOTICE =
   "Most read isn't available right now, so the newest blogs come first."
 
@@ -85,8 +86,11 @@ const BlogPage = () => {
       ? 'Filtered blogs'
       : 'Blogs worth reading next'
   /* The sort the backend APPLIED, not the one asked for: a ranking that is not there says `latest`. */
-  const resultsEyebrow =
-    sortApplies && appliedSort === 'most_read' ? MOST_READ_EYEBROW : LATEST_EYEBROW
+  const resultsEyebrow = query
+    ? SEARCH_EYEBROW
+    : sortApplies && appliedSort === 'most_read'
+      ? MOST_READ_EYEBROW
+      : LATEST_EYEBROW
   const mostReadFellBack =
     sortApplies && !loading && !error && sort === 'most_read' && appliedSort === 'latest'
   const resultSummary = filterResultSummary(filterState, total, loading)
