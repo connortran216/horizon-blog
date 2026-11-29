@@ -51,7 +51,7 @@ src/features/search/search.types.ts (new); src/features/search/search.api.ts (ne
   - Wave 3 merge order: B1-FE-3, B1-FE-4, then this bundle last.
 
 ## Verification
-`yarn test src/features/search src/app/layouts` ; `yarn test scripts/seo` (bundle gate; no gateway change) ; `yarn test` ; `yarn lint` ; `yarn format` ; `yarn coverage:design-system` ; `yarn build`. Never run Prettier over `scripts/seo`. Owner, against a backend with E1-BE-07: type "go", "connor", "ai", a Vietnamese word with diacritics, a 1-character query plus Enter, a query with no match; type fast for ten seconds to see that only settled queries are sent (network panel); stop the backend to see the error and Try again; 320 (mobile menu), 640, 768, 1024, 1440 px in light and dark; keyboard only; VoiceOver hears one announcement per settled query.
+`yarn test src/features/search src/app/layouts` ; `yarn test scripts/seo` (bundle gate; no gateway change) ; `yarn test` ; `yarn lint` ; `yarn format` ; `yarn coverage:design-system` ; `yarn build`. Never run Prettier over `scripts/seo`. Owner, against a backend with E1-BE-07: type "go", "connor", "ai", a Vietnamese word with diacritics, a 1-character query plus Enter, a query with no match; type fast for ten seconds to see that only settled queries are sent (network panel); stop the backend to see the error and Try again; 320 (mobile menu), 640, 768, 1024, 1440 px in light and dark; keyboard only; VoiceOver hears one announcement per settled query and nothing while a query loads.
 
 ## ADR
 - Decision: a popover search panel from `sm` and the same panel in the mobile menu below it, with plain link lists instead of an ARIA combobox, querying from 2 characters after 300 ms.

@@ -45,7 +45,7 @@ From any page a reader types a few letters in the header and jumps straight to a
 |---|---|
 | Closed | Search button only (`sm`+) / field at the top of the mobile menu |
 | Fewer than 2 characters | Hint line; no request |
-| Waiting for debounce / loading | "Searching..." in a polite live region; previous results stay dimmed until replaced |
+| Waiting for debounce / loading | "Searching..." stays visible; previous results stay dimmed until replaced; nothing is announced while loading |
 | Results | Groups with headings; live region announces the counts once |
 | No results | One line naming the query, and a link to search all blogs |
 | 429 | Rate-limit message; no automatic retry |
@@ -70,7 +70,7 @@ From any page a reader types a few letters in the header and jumps straight to a
 ## Accessibility and Responsive
 - The trigger is a real button with `aria-expanded` and `aria-controls`; opening moves focus to the field; Escape closes and returns focus to the trigger (Chakra `returnFocusOnClose`).
 - The results are lists of ordinary links under `h2`-level group headings inside the panel (no ARIA combobox: Tab and Shift+Tab move through results; ArrowDown from the field moves to the first result as a convenience). Each post link's accessible name is its title; metadata is plain text after it.
-- Live region `role="status"` announces loading and the final counts once per settled query, not per keystroke.
+- Live region `role="status"` stays mounted and announces nothing while a query is loading; it announces the final counts (or the empty, 429 or error line) once per settled query, not per keystroke. "Searching..." is visible text only.
 - 44 px targets for the trigger and every result row.
 - A human checks by eye: 320 (panel inside the mobile menu, no horizontal scroll, long titles wrap), 640, 768, 1024, 1440 px; light and dark; keyboard only (open, type, Tab through results, Escape); reduced motion (popover uses no motion beyond Chakra's default fade, which the theme's reduced-motion handling must cover; owner confirms).
 
