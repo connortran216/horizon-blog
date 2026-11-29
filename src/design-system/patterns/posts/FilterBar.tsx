@@ -73,7 +73,7 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
     onClearQuery,
     onClearAll,
     searchLabel = 'Search blogs',
-    searchPlaceholder = 'Search a question, a topic, an idea',
+    searchPlaceholder = 'Search a question, a tag, an idea',
     sortOptions,
     sortValue,
     onSortChange,

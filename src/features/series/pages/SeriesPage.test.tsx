@@ -79,7 +79,7 @@ describe('SeriesPage', () => {
     state.result = loadedState(loaded)
     const markup = render()
 
-    expect(markup).toContain('<ul aria-label="Series topics"')
+    expect(markup).toContain('<ul aria-label="Series tags"')
     expect(markup).toContain('database')
   })
 

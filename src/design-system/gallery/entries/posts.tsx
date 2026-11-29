@@ -87,11 +87,11 @@ function PostCardEntry({ state }: { readonly state: string }) {
     return <PostCard post={samplePostWithoutMedia} />
   }
 
-  if (state === 'many topics') {
+  if (state === 'many tags') {
     return <PostCard post={samplePostWithManyTags} />
   }
 
-  if (state === 'linked topics') {
+  if (state === 'linked tags') {
     return <PostCard post={samplePostWithLinkedTags} />
   }
 

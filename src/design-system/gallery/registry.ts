@@ -564,8 +564,8 @@ export const galleryRegistry = [
     states: [
       { name: 'ready', kind: 'ready' },
       { name: 'no artwork' },
-      { name: 'many topics' },
-      { name: 'linked topics' },
+      { name: 'many tags' },
+      { name: 'linked tags' },
       { name: 'with topic' },
       { name: 'complete cover' },
     ],

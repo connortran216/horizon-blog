@@ -94,7 +94,7 @@ export const samplePostWithoutMedia: PostSummary = {
 export const samplePostWithManyTags: PostSummary = {
   id: 'sample-post-4',
   href: '/blog/sample-post-4',
-  title: 'Sample post with a great many topics',
+  title: 'Sample post with a great many tags',
   excerpt: 'Sample excerpt for the topic overflow case.',
   cover: { src: samplePlate('SAMPLE'), alt: 'Sample placeholder artwork' },
   tags: [
@@ -122,7 +122,7 @@ export const samplePostWithLinkedTags: PostSummary = {
   ...samplePostWithManyTags,
   id: 'sample-post-linked-tags',
   href: '/blog/sample-post-linked-tags',
-  title: 'Sample post with linked topics',
+  title: 'Sample post with linked tags',
   tagHrefs: {
     python: '/tags/python',
     django: '/tags/django',
