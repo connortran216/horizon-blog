@@ -296,3 +296,63 @@ describe('SEO topic rendering', () => {
     }
   });
 });
+
+describe('SEO language markup', () => {
+  const indexHtml = `<!doctype html>
+<html lang="en"><head>
+<!--app-meta:start--><meta name="description" content="old"><!--app-meta:end-->
+<title>Horizon</title>
+</head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>`;
+
+  it('marks a Vietnamese article with lang="vi"', () => {
+    const html = renderArticle({ ...posts[0], language: 'vi' });
+
+    expect(html).toContain('<article lang="vi">');
+    expect(html.match(/<article/g)).toHaveLength(1);
+  });
+
+  it('marks an English article with lang="en"', () => {
+    expect(renderArticle({ ...posts[0], language: 'en' })).toContain('<article lang="en">');
+  });
+
+  it('writes no lang for an article with no language', () => {
+    for (const language of [null, undefined, 'fr', '"><script>x</script>']) {
+      const html = renderArticle({ ...posts[0], language });
+
+      expect(html).toContain('<article>');
+      expect(html).not.toContain('<article lang');
+      expect(html).not.toMatch(/lang="(null|unknown|undefined)"/);
+      expect(html).not.toContain('<script>x');
+    }
+  });
+
+  it('marks list items with their language', () => {
+    const html = renderArchive({
+      posts: [
+        { ...posts[0], id: 1, language: 'vi' },
+        { ...posts[0], id: 2, language: 'en' },
+        { ...posts[0], id: 3, language: null },
+      ],
+      page: 1,
+      total: 3,
+      totalPages: 1,
+    });
+
+    expect(html).toContain('<article lang="vi">');
+    expect(html).toContain('<article lang="en">');
+    expect(html.match(/<article>/g)).toHaveLength(1);
+    expect(html.match(/<article/g)).toHaveLength(3);
+  });
+
+  it('leaves the html lang of the document as en', () => {
+    const result = injectDocument(indexHtml, {
+      headHtml: '<!--app-meta:start--><title>Article</title><!--app-meta:end-->',
+      bodyHtml: renderArticle({ ...posts[0], language: 'vi' }),
+      entryMode: 'omit',
+    });
+
+    expect(result).toContain('<html lang="en">');
+    expect(result).toContain('<article lang="vi">');
+    expect(result.match(/<html[^>]*>/g)).toEqual(['<html lang="en">']);
+  });
+});

@@ -65,6 +65,7 @@ They are the highest-sensitivity surfaces in the product.
 - prose contrast must stay strong in both color modes
 - code blocks, tables, and blockquotes must remain readable on mobile
 - links must be identifiable without hover
+- the article declares its own language with `lang` (`en` or `vi`) so a screen reader switches voice for the post while the navigation stays English; a post with no language declares none
 
 ## Content Notes
 

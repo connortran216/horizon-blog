@@ -221,6 +221,46 @@ describe('SEO HTTP gateway', () => {
     expect(articleHtml).toContain('"@type":"BlogPosting"');
   });
 
+  it('serves a Vietnamese article with vi_VN and inLanguage vi', async () => {
+    backend.getPublishedPost.mockResolvedValueOnce({ ...post, language: 'vi' });
+
+    const response = await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders });
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(html).toContain('property="og:locale" content="vi_VN"');
+    expect(html).not.toContain('content="en_US"');
+    expect(html).toContain('"inLanguage":"vi"');
+    expect(html).toContain('<article lang="vi"');
+    expect(html).toContain('<html lang="en">');
+  });
+
+  it('serves an English article with en_US and inLanguage en', async () => {
+    backend.getPublishedPost.mockResolvedValueOnce({ ...post, language: 'en' });
+
+    const html = await (await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders })).text();
+
+    expect(html).toContain('property="og:locale" content="en_US"');
+    expect(html).toContain('"@type":"BlogPosting"');
+    expect(html).toContain('"inLanguage":"en"');
+    expect(html).toContain('<article lang="en"');
+  });
+
+  it('serves an article with no language without claiming one', async () => {
+    backend.getPublishedPost.mockResolvedValueOnce({ ...post, language: null });
+
+    const response = await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders });
+    const html = await response.text();
+    const articleSchema = html.match(/<script[^>]*ld\+json[^>]*>([^<]*"BlogPosting"[^<]*)<\/script>/)[1];
+
+    expect(response.status).toBe(200);
+    expect(html).toContain('property="og:locale" content="en_US"');
+    expect(articleSchema).not.toContain('inLanguage');
+    expect(html).not.toContain('<article lang');
+    expect(html).not.toMatch(/lang="(null|unknown|undefined)"/);
+    expect(html).not.toMatch(/>(null|unknown)</);
+  });
+
   it('allows Cloudflare Web Analytics automatic beacon injection in the CSP', async () => {
     const response = await fetch(`${baseUrl}/`, { headers: browserHeaders });
     const csp = response.headers.get('content-security-policy');
@@ -808,6 +848,86 @@ describe('SEO HTTP gateway', () => {
     const feed = await fetch(`${baseUrl}/feed.xml`);
     expect(feed.headers.get('content-type')).toContain('application/rss+xml');
     expect(await feed.text()).toContain(`<guid isPermaLink="true">${baseUrl}${articlePath}</guid>`);
+  });
+
+  it('serves a Vietnamese feed from the language-filtered list', async () => {
+    const vietnamese = { ...post, id: 77, title: 'Bai viet tieng Viet', language: 'vi' };
+    backend.listAllPublishedPosts.mockResolvedValueOnce([vietnamese]);
+
+    const response = await fetch(`${baseUrl}/feed.xml?lang=vi`);
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('application/rss+xml');
+    expect(backend.listAllPublishedPosts).toHaveBeenCalledTimes(1);
+    expect(backend.listAllPublishedPosts).toHaveBeenCalledWith({ language: 'vi' });
+    expect(body).toContain('<language>vi</language>');
+    expect(body).toContain(`<atom:link href="${baseUrl}/feed.xml?lang=vi" rel="self"`);
+    expect(body).toContain('<title>Bai viet tieng Viet</title>');
+  });
+
+  it('keeps a feed for one language free of other languages when the backend ignores the filter', async () => {
+    backend.listAllPublishedPosts.mockResolvedValue([
+      { ...post, id: 1, title: 'English one', language: 'en' },
+      { ...post, id: 2, title: 'Vietnamese one', language: 'vi' },
+      { ...post, id: 3, title: 'Unclassified one', language: null },
+    ]);
+
+    const english = await (await fetch(`${baseUrl}/feed.xml?lang=en`)).text();
+    const vietnamese = await (await fetch(`${baseUrl}/feed.xml?lang=vi`)).text();
+    const full = await (await fetch(`${baseUrl}/feed.xml`)).text();
+
+    expect(english).toContain('English one');
+    expect(english).not.toContain('Vietnamese one');
+    expect(english).not.toContain('Unclassified one');
+    expect(vietnamese).toContain('Vietnamese one');
+    expect(vietnamese).not.toContain('English one');
+    expect(vietnamese).not.toContain('Unclassified one');
+    expect(full).toContain('English one');
+    expect(full).toContain('Vietnamese one');
+    expect(full).toContain('Unclassified one');
+  });
+
+  it('asks for the full list, with no language, for the unfiltered feed and the sitemap', async () => {
+    await fetch(`${baseUrl}/feed.xml`);
+    await fetch(`${baseUrl}/sitemap.xml`);
+
+    expect(backend.listAllPublishedPosts).toHaveBeenCalledTimes(2);
+    for (const [args] of backend.listAllPublishedPosts.mock.calls) {
+      expect(args?.language).toBeUndefined();
+    }
+  });
+
+  it('serves an empty language feed as a valid 200 channel', async () => {
+    backend.listAllPublishedPosts.mockResolvedValueOnce([]);
+
+    const response = await fetch(`${baseUrl}/feed.xml?lang=vi`);
+    const body = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(body).toContain('<channel>');
+    expect(body).not.toContain('<item>');
+  });
+
+  it('404s /feed.xml?lang=fr and other unknown languages without asking the backend', async () => {
+    for (const search of [
+      '?lang=fr',
+      '?lang=EN',
+      '?lang=',
+      '?lang=undefined',
+      '?lang=null',
+      '?lang=en&lang=vi',
+      '?lang=%3Cscript%3Ealert(1)%3C%2Fscript%3E',
+    ]) {
+      const response = await fetch(`${baseUrl}/feed.xml${search}`);
+      const body = await response.text();
+
+      expect(response.status, search).toBe(404);
+      expect(body, search).not.toContain('<script>alert');
+      expect(response.headers.get('content-type'), search).not.toContain('application/rss+xml');
+    }
+    expect(backend.listAllPublishedPosts).not.toHaveBeenCalled();
+    expect(backend.listPublishedPosts).not.toHaveBeenCalled();
   });
 
   it('marks private and duplicate query routes noindex with clean canonicals', async () => {

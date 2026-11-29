@@ -682,6 +682,7 @@ export const galleryRegistry = [
       { name: 'loading', kind: 'loading' },
       { name: 'failed', kind: 'error' },
       { name: 'missing' },
+      { name: 'with language' },
     ],
   },
   {

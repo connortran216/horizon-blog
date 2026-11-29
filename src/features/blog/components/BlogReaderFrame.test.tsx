@@ -444,4 +444,41 @@ describe('BlogReaderFrame', () => {
       expect(markup).not.toContain('Topic:')
     }
   })
+
+  it('declares the post language on the article', () => {
+    for (const language of ['vi', 'en'] as const) {
+      const markup = render(
+        <BlogReaderFrame
+          post={{ ...post, language }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="View archive"
+        />,
+      )
+
+      expect(markup).not.toMatch(/<article[^>]*\slang=/)
+      expect(markup).toMatch(
+        new RegExp(`<div[^>]*\\slang="${language}"[^>]*>(<style[^>]*>[^<]*</style>)*<h1`),
+      )
+      expect(markup.match(/\slang="/g)).toHaveLength(2)
+    }
+  })
+
+  it('declares nothing for a post with no language', () => {
+    for (const language of [undefined, null]) {
+      const markup = render(
+        <BlogReaderFrame
+          post={{ ...post, language }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="View archive"
+        />,
+      )
+
+      expect(markup).not.toContain(' lang=')
+      expect(markup).not.toMatch(/lang="(null|unknown|undefined)"/)
+    }
+  })
 })

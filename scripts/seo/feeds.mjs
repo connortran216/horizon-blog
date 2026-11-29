@@ -184,9 +184,14 @@ ${body}
 `;
 };
 
-export const renderRss = ({ origin, posts, config }) => {
+const LANGUAGE_NAMES = { en: 'English', vi: 'Vietnamese' };
+
+export const renderRss = ({ origin, posts, config, language: requestedLanguage }) => {
+  // Only a known language selects a language feed; anything else is the default feed.
+  const language = Object.hasOwn(LANGUAGE_NAMES, requestedLanguage) ? requestedLanguage : undefined;
+  // The backend filters by language already; this keeps the feed right if it ever does not.
   const published = posts
-    .filter((post) => post.status === 'published')
+    .filter((post) => post.status === 'published' && (!language || post.language === language))
     .toSorted(
       (left, right) =>
         new Date(right.createdAt || 0).getTime() - new Date(left.createdAt || 0).getTime(),
@@ -202,21 +207,30 @@ export const renderRss = ({ origin, posts, config }) => {
       <link>${escapeXml(url)}</link>
       <guid isPermaLink="true">${escapeXml(url)}</guid>
       <description>${escapeXml(buildExcerpt(post.contentMarkdown, 300))}</description>
-      <dc:creator>${escapeXml(post.author.name)}</dc:creator>${pubDate ? `\n      <pubDate>${escapeXml(pubDate)}</pubDate>` : ''}${post.tags.map((tag) => `\n      <category>${escapeXml(tag)}</category>`).join('')}
+      <dc:creator>${escapeXml(post.author.name)}</dc:creator>${LANGUAGE_NAMES[post.language] ? `\n      <dc:language>${escapeXml(post.language)}</dc:language>` : ''}${pubDate ? `\n      <pubDate>${escapeXml(pubDate)}</pubDate>` : ''}${post.tags.map((tag) => `\n      <category>${escapeXml(tag)}</category>`).join('')}
     </item>`;
     })
     .join('\n');
 
   const lastBuildDate = toRssDate(published[0]?.updatedAt || published[0]?.createdAt);
-  const feedUrl = toCanonicalUrl(origin, config.feedPath);
+  const feedUrl = toCanonicalUrl(
+    origin,
+    language ? `${config.feedPath}?lang=${language}` : config.feedPath,
+  );
+  const title = language
+    ? `${config.siteName} Blog - ${LANGUAGE_NAMES[language]}`
+    : `${config.siteName} Blog`;
+  const description = language
+    ? `${config.siteDescription} ${LANGUAGE_NAMES[language]} blogs only.`
+    : config.siteDescription;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
-    <title>${escapeXml(`${config.siteName} Blog`)}</title>
+    <title>${escapeXml(title)}</title>
     <link>${escapeXml(toCanonicalUrl(origin, '/blog'))}</link>
-    <description>${escapeXml(config.siteDescription)}</description>
-    <language>${escapeXml(config.language)}</language>
+    <description>${escapeXml(description)}</description>
+    <language>${escapeXml(language || config.language)}</language>
     <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />${lastBuildDate ? `\n    <lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>` : ''}
 ${items}
   </channel>

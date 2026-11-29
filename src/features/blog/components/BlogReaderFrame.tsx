@@ -288,6 +288,7 @@ const BlogReaderFrame = ({
 
       <Section as="div">
         <ReaderFrame
+          lang={post.language ?? undefined}
           headings={headings}
           activeHeadingId={activeHeading}
           contentRef={contentRef}
@@ -318,13 +319,14 @@ const BlogReaderFrame = ({
                   </ActionLink>
                 </Box>
               ) : null}
-
-              {titleSection || (
-                <Heading as="h1" recipe="pageTitle">
-                  {post.title}
-                </Heading>
-              )}
             </Stack>
+          }
+          title={
+            titleSection || (
+              <Heading as="h1" recipe="pageTitle">
+                {post.title}
+              </Heading>
+            )
           }
           metadata={
             <Stack gap={4}>

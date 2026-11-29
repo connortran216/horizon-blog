@@ -4,6 +4,7 @@ import {
   legacyAuthorSlug,
   normalizePostLanguage,
   normalizeTagKey,
+  POST_LANGUAGES,
   slugifyAuthorName,
   tagResultBelongsToTag,
   toPublicAuthorPath,
@@ -25,6 +26,14 @@ export class BackendError extends Error {
     this.transient = transient;
   }
 }
+
+// A language filter is either absent (undefined, null or '': the backend reads an empty value
+// as "no filter") or one of the known languages; nothing else is sent.
+const isAllLanguages = (language) => language === undefined || language === null || language === '';
+const isUnknownLanguage = (language) =>
+  !isAllLanguages(language) && !POST_LANGUAGES.includes(language);
+const unknownLanguageError = () =>
+  new BackendError('Unknown post language', { status: 404, transient: false });
 
 const normalizeOptionalText = (value) => {
   if (typeof value !== 'string') return undefined;
@@ -562,13 +571,15 @@ export const createBackendClient = (
       return normalizePost(payload?.data ?? payload, config);
     });
 
-  const listPublishedPosts = ({ page = 1, limit = 100 } = {}) =>
-    cache.load(`posts:${page}:${limit}`, async () => {
+  const listPublishedPosts = ({ page = 1, limit = 100, language } = {}) => {
+    if (isUnknownLanguage(language)) return Promise.reject(unknownLanguageError());
+    return cache.load(`posts:${page}:${limit}:${isAllLanguages(language) ? 'all' : language}`, async () => {
       const query = new URLSearchParams({
         page: String(page),
         limit: String(limit),
         status: 'published',
       });
+      if (!isAllLanguages(language)) query.set('language', language);
       const payload = await requestJson(`/posts?${query}`);
       const records = Array.isArray(payload?.data) ? payload.data : [];
       const posts = records.flatMap((record) => {
@@ -587,6 +598,7 @@ export const createBackendClient = (
         total: Number(payload?.total ?? posts.length),
       };
     });
+  };
 
   const listPublishedPostSummaries = ({ page = 1, limit = 9 } = {}) =>
     cache.load(`post-summaries:${page}:${limit}`, async () => {
@@ -784,16 +796,18 @@ export const createBackendClient = (
       return topics;
     }, { force });
 
-  const listAllPublishedPosts = ({ limit = 100 } = {}) =>
-    cache.load(`posts:all:${limit}`, async () => {
-      const first = await listPublishedPosts({ page: 1, limit });
+  const listAllPublishedPosts = ({ limit = 100, language } = {}) => {
+    if (isUnknownLanguage(language)) return Promise.reject(unknownLanguageError());
+    return cache.load(`posts:all:${limit}:${isAllLanguages(language) ? 'all' : language}`, async () => {
+      const first = await listPublishedPosts({ page: 1, limit, language });
       const pageCount = Math.max(1, Math.ceil(first.total / first.limit));
       const pages = [first.posts];
       for (let page = 2; page <= pageCount; page += 1) {
-        pages.push((await listPublishedPosts({ page, limit })).posts);
+        pages.push((await listPublishedPosts({ page, limit, language })).posts);
       }
       return pages.flat();
     });
+  };
 
   const listPublicSeries = ({ page = 1, limit = 9 } = {}) =>
     cache.load(`series:${page}:${limit}`, async () => {

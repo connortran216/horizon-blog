@@ -333,3 +333,86 @@ describe('SEO sitemap topics', () => {
     expect(renderSitemap({ origin, posts: topicPosts(2, engineering) })).not.toContain('/topics/');
   });
 });
+
+describe('RSS by language', () => {
+  const langPosts = [
+    { ...posts[0], id: 12, title: 'Bai viet <moi>', language: 'vi' },
+    { ...posts[0], id: 11, title: 'English post', language: 'en' },
+    { ...posts[1], id: 10, title: 'Unclassified post', language: null },
+    { ...posts[1], id: 9, title: 'Older Vietnamese', language: 'vi' },
+  ];
+  const itemTitles = (rss) => [...rss.matchAll(/<item>\s*<title>([^<]*)<\/title>/g)].map((m) => m[1]);
+
+  it('renders a Vietnamese feed with only Vietnamese posts', () => {
+    const rss = renderRss({ origin, posts: langPosts, config, language: 'vi' });
+
+    expect(itemTitles(rss)).toEqual(['Bai viet &lt;moi&gt;', 'Older Vietnamese']);
+  });
+
+  it('drops posts of another or unknown language even if the backend sent them', () => {
+    const english = renderRss({ origin, posts: langPosts, config, language: 'en' });
+
+    expect(itemTitles(english)).toEqual(['English post']);
+    expect(english).not.toContain('Unclassified post');
+    expect(english).not.toContain('Bai viet');
+    expect(english).not.toContain('Older Vietnamese');
+  });
+
+  it('falls back to the default feed for a language it does not know', () => {
+    const base = renderRss({ origin, posts: langPosts, config });
+
+    for (const language of ['fr', 'EN', '', null, 'constructor', '<b>']) {
+      const rss = renderRss({ origin, posts: langPosts, config, language });
+
+      expect(rss).toBe(base);
+      expect(rss).not.toMatch(/undefined|null|constructor|&lt;b&gt;/);
+    }
+  });
+
+  it('renders an empty language feed as a valid channel', () => {
+    const rss = renderRss({ origin, posts: [langPosts[1]], config, language: 'vi' });
+
+    expect(itemTitles(rss)).toEqual([]);
+    expect(rss).toContain('<channel>');
+    expect(rss).toContain('</channel>');
+    expect(rss).toContain('<language>vi</language>');
+    expect(rss).not.toContain('<item>');
+    expect(rss).not.toContain('<lastBuildDate>');
+  });
+
+  it('declares the channel language, title and self link', () => {
+    const vi = renderRss({ origin, posts: langPosts, config, language: 'vi' });
+    const en = renderRss({ origin, posts: langPosts, config, language: 'en' });
+
+    expect(vi).toContain('<title>Horizon Blog - Vietnamese</title>');
+    expect(vi).toContain(`<description>${config.siteDescription} Vietnamese blogs only.</description>`);
+    expect(vi).toContain('<language>vi</language>');
+    expect(vi).toContain(`<atom:link href="${origin}/feed.xml?lang=vi" rel="self"`);
+    expect(en).toContain('<title>Horizon Blog - English</title>');
+    expect(en).toContain(`<description>${config.siteDescription} English blogs only.</description>`);
+    expect(en).toContain('<language>en</language>');
+    expect(en).toContain(`<atom:link href="${origin}/feed.xml?lang=en" rel="self"`);
+  });
+
+  it('adds dc:language to items with a known language, in every feed', () => {
+    const full = renderRss({ origin, posts: langPosts, config });
+    const items = full.split('<item>').slice(1);
+
+    expect(items).toHaveLength(4);
+    expect(items[0]).toContain('<dc:language>vi</dc:language>');
+    expect(items[1]).toContain('<dc:language>en</dc:language>');
+    expect(items[2]).not.toContain('dc:language');
+    expect(items[3]).toContain('<dc:language>vi</dc:language>');
+    expect(full).not.toMatch(/null|unknown|undefined/);
+  });
+
+  it('keeps the full feed channel unchanged and lists unclassified posts in it', () => {
+    const full = renderRss({ origin, posts: langPosts, config });
+
+    expect(full).toContain('<title>Horizon Blog</title>');
+    expect(full).toContain(`<description>${config.siteDescription}</description>`);
+    expect(full).toContain('<language>en</language>');
+    expect(full).toContain(`<atom:link href="${origin}/feed.xml" rel="self"`);
+    expect(itemTitles(full)).toContain('Unclassified post');
+  });
+});

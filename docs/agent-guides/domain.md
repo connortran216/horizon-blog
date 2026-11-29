@@ -86,3 +86,10 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 
 - CV/resume: user-provided resume text/PDF is source of truth. Improve wording but do not invent employers, dates, responsibilities, metrics, or outcomes.
 - About page: frame Horizon around curiosity, useful notes, and endless learning. Avoid manifesto, defensive, or overly corporate language unless requested.
+
+## Post Language Declaration
+
+- The interface stays English, so `<html lang>` stays `en` on every page. The language of a post is declared where the post is: `lang` on the reader `article` (`ReaderFrame` `lang`, app) and on the gateway `article` and list items, only when the post language is `en` or `vi`.
+- A post with `language: null` (not classified yet, or classification failed) declares nothing: no `lang`, no `og:locale` override (the site default `en_US` stays), no `inLanguage` in the `BlogPosting` JSON-LD, and it still appears in the default feed. Never render "null" or "unknown" for it.
+- The SEO gateway sets `og:locale` from `OG_LOCALE_BY_LANGUAGE` (`en_US`, `vi_VN`) and `BlogPosting.inLanguage` from the post language on article pages only.
+- `/feed.xml?lang=en|vi` lists only posts of that language (the gateway sends `language=` to `/posts` and also drops any other item itself); any other `lang` value (empty, upper case, repeated, unknown) is a 404 that never reaches the backend. `/feed.xml` without `lang` is the full feed. Every item with a known language carries `dc:language`. Every page head links both language feeds with `hreflang`.

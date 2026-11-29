@@ -290,3 +290,81 @@ describe('SEO topic metadata', () => {
     expect(serializeJsonLd(schemas)).not.toContain('</script>');
   });
 });
+
+describe('SEO metadata by language', () => {
+  const articlePost = (overrides = {}) => ({
+    id: 76,
+    title: 'Measure APIs',
+    description: 'A practical guide.',
+    createdAt: '2026-05-31T15:35:12.405931Z',
+    updatedAt: '2026-05-31T15:57:35.464126Z',
+    hasImage: false,
+    author: { name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
+    tags: [],
+    ...overrides,
+  });
+  const headFor = (input = {}) =>
+    renderHead(
+      createPageMetadata({
+        config,
+        origin,
+        canonicalPath: articlePath,
+        indexing: 'index-follow',
+        title: 'Title',
+        description: 'Description.',
+        type: 'article',
+        ...input,
+      }),
+    );
+
+  it('declares og:locale vi_VN for a Vietnamese article', () => {
+    const head = headFor({ locale: 'vi_VN' });
+
+    expect(head).toContain('property="og:locale" content="vi_VN"');
+    expect(head).not.toContain('content="en_US"');
+    expect(head.match(/property="og:locale"/g)).toHaveLength(1);
+  });
+
+  it('keeps en_US for an article with no language', () => {
+    expect(headFor()).toContain('property="og:locale" content="en_US"');
+    expect(headFor({ locale: undefined })).toContain('property="og:locale" content="en_US"');
+    expect(headFor({ locale: 'en_US' })).toContain('property="og:locale" content="en_US"');
+  });
+
+  it('sets inLanguage from the post and omits it when unknown', () => {
+    const [vi] = createArticleSchemas({ config, origin, post: articlePost({ language: 'vi' }) });
+    const [en] = createArticleSchemas({ config, origin, post: articlePost({ language: 'en' }) });
+    const [none] = createArticleSchemas({ config, origin, post: articlePost({ language: null }) });
+    const [missing] = createArticleSchemas({ config, origin, post: articlePost() });
+
+    expect(vi.inLanguage).toBe('vi');
+    expect(en.inLanguage).toBe('en');
+    for (const schema of [none, missing]) {
+      expect('inLanguage' in schema).toBe(false);
+      expect(serializeJsonLd(schema)).not.toContain('inLanguage');
+      expect(serializeJsonLd(schema)).not.toMatch(/null|unknown/);
+    }
+  });
+
+  it('keeps the site language on the schemas that are not articles', () => {
+    const [website] = createSiteSchemas({ config, origin });
+
+    expect(website.inLanguage).toBe('en');
+  });
+
+  it('links both language feeds with hreflang', () => {
+    const head = headFor({ type: 'website' });
+
+    expect(head).toContain(
+      `<link data-horizon-seo="true" rel="alternate" type="application/rss+xml" hreflang="en" title="Horizon RSS Feed - English" href="${origin}/feed.xml?lang=en" />`,
+    );
+    expect(head).toContain(
+      `<link data-horizon-seo="true" rel="alternate" type="application/rss+xml" hreflang="vi" title="Horizon RSS Feed - Vietnamese" href="${origin}/feed.xml?lang=vi" />`,
+    );
+    // After the site feed link, which is unchanged.
+    expect(head.indexOf(`title="Horizon RSS Feed" href="${origin}/feed.xml"`)).toBeGreaterThan(-1);
+    expect(head.indexOf('hreflang="en"')).toBeGreaterThan(
+      head.indexOf(`title="Horizon RSS Feed" href="${origin}/feed.xml"`),
+    );
+  });
+});
