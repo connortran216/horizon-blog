@@ -76,6 +76,17 @@ describe('LanguagePriorityProvider', () => {
     expect(container.textContent).toBe('vi')
   })
 
+  it('re-reads the stored value when another tab clears storage (null key)', async () => {
+    window.localStorage.setItem(LANGUAGE_PRIORITY_STORAGE_KEY, 'vi')
+    await mount()
+    expect(container.textContent).toBe('vi')
+    window.localStorage.clear()
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: null }))
+    })
+    expect(container.textContent).toBe('both')
+  })
+
   it('ignores storage events for other keys', async () => {
     await mount()
     await act(async () => {

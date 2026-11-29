@@ -38,6 +38,11 @@ export const LanguagePriorityProvider = ({ children }: { children: ReactNode }) 
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
+      // A null key is `localStorage.clear()` in another tab: re-read, which falls back to `both`.
+      if (event.key === null) {
+        setPriorityState(readLanguagePriority())
+        return
+      }
       if (event.key !== LANGUAGE_PRIORITY_STORAGE_KEY) return
       setPriorityState(parseLanguagePriority(event.newValue))
     }
