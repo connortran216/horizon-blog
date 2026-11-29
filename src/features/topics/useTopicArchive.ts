@@ -51,7 +51,8 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const slug = requested?.slug
   const page = parsePage(searchParams.get('page'))
   const { priority } = useLanguagePriority()
-  const [echo, setEcho] = useState<LanguagePriority | undefined>(undefined)
+  /** The echo and page of the loaded list: the divider describes that list, not the URL's page now. */
+  const [applied, setApplied] = useState<{ echo?: LanguagePriority; page: number }>({ page: 1 })
 
   const [topic, setTopic] = useState<PublicTopicDetail | null>(null)
   const [topicLoading, setTopicLoading] = useState(slug !== undefined)
@@ -139,7 +140,7 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         )
         if (cancelled) return
 
-        setEcho(response.languagePriority)
+        setApplied({ echo: response.languagePriority, page: response.page })
 
         // A page past the end of a real topic has no posts but the topic has some. Keep
         // the total, so the pager stays and the reader can go back; /blog does the same.
@@ -190,12 +191,12 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     () =>
       languageDividerPlacement({
         posts: visiblePosts,
-        echo,
+        echo: applied.echo,
         grouped: true,
         languageFiltered: false,
-        page,
+        page: applied.page,
       }),
-    [echo, page, visiblePosts],
+    [applied, visiblePosts],
   )
 
   // Unknown: not a slug (no request was made) or the topic call said 404.

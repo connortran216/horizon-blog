@@ -41,7 +41,8 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const tag = requestedTag === undefined ? undefined : resolvePublicTagKey(requestedTag)
   const page = parsePage(searchParams.get('page'))
   const { priority } = useLanguagePriority()
-  const [echo, setEcho] = useState<LanguagePriority | undefined>(undefined)
+  /** The echo and page of the loaded list: the divider describes that list, not the URL's page now. */
+  const [applied, setApplied] = useState<{ echo?: LanguagePriority; page: number }>({ page: 1 })
 
   const [posts, setPosts] = useState<BlogArchiveSummary[]>([])
   const [total, setTotal] = useState(0)
@@ -87,7 +88,7 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
         if (cancelled) return
 
-        setEcho(response.languagePriority)
+        setApplied({ echo: response.languagePriority, page: response.page })
 
         // A page past the end of a real tag has no posts but the tag has some. Keep the
         // total, so the pager stays and the reader can go back; /blog does the same.
@@ -142,8 +143,14 @@ export const useTagArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
 
   // Tag lists come from /posts/summaries, which the backend groups by language.
   const languageDivider = useMemo(
-    () => languageDividerPlacement({ posts, echo, grouped: true, languageFiltered: false, page }),
-    [echo, page, posts],
+    () => languageDividerPlacement({
+        posts,
+        echo: applied.echo,
+        grouped: true,
+        languageFiltered: false,
+        page: applied.page,
+      }),
+    [applied, posts],
   )
 
   return { tag, posts, total, page, loading, error, languageDivider, setPage, retry }
