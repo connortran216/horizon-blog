@@ -1,0 +1,201 @@
+/**
+ * What the navbar search shows under the field: the hint, the grouped results, or one of the quiet
+ * states. Results are plain lists of ordinary links under `h2` group headings; the live
+ * announcement lives in `SearchPanel`, so nothing here is itself a live region.
+ *
+ * Only the fields the API returned are drawn. A blog's language and topic appear only when known.
+ * Every link is a 44px target, and any followed link tells the panel (`onDone`) so it can close.
+ */
+
+import type { MouseEvent, ReactNode } from 'react'
+import { Box, Flex } from '@chakra-ui/react'
+
+import { toPublicPostPath, type BlogPostSummary } from '../../../core'
+import { languageName } from '../../../core/utils/language-priority'
+import {
+  ActionLink,
+  AuthorIdentity,
+  RetryAction,
+  Stack,
+  Text,
+  pluralise,
+} from '../../../design-system'
+import { reducedMotionQuery, space, transitionFor } from '../../../theme/tokens'
+import { fullSearchPath, type SearchStatus } from '../search.logic'
+import type { SearchAuthor, SearchTopic, SiteSearchResult } from '../search.types'
+
+interface SearchResultsProps {
+  status: SearchStatus
+  result: SiteSearchResult | null
+  /** The query the result (or the empty line) belongs to. */
+  query: string
+  onRetry: () => void
+  onDone: () => void
+}
+
+const Group = ({ heading, children }: { heading: string; children: ReactNode }) => (
+  <Box as="section">
+    <Text
+      as="h2"
+      recipe="metadata"
+      textTransform="uppercase"
+      letterSpacing="wider"
+      color="text.muted"
+      mb={space[1]}
+    >
+      {heading}
+    </Text>
+    <Box as="ul" listStyleType="none" m={0} p={0}>
+      {children}
+    </Box>
+  </Box>
+)
+
+const Row = ({ children }: { children: ReactNode }) => (
+  <Box as="li" py={space[1]}>
+    {children}
+  </Box>
+)
+
+const postMeta = (post: BlogPostSummary): string =>
+  [post.author.username, post.language ? languageName(post.language) : null, post.topic?.name]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ')
+
+const PostRow = ({ post }: { post: BlogPostSummary }) => (
+  <Row>
+    <ActionLink to={toPublicPostPath(post.id)} standalone underline="hover" color="text.primary">
+      {post.title}
+    </ActionLink>
+    <Text as="p" recipe="metadata">
+      {postMeta(post)}
+    </Text>
+  </Row>
+)
+
+const AuthorRow = ({ author }: { author: SearchAuthor }) => (
+  <Row>
+    <Flex align="center" justify="space-between" gap={space[3]} wrap="wrap">
+      <ActionLink to={author.href} standalone underline="hover" minW={0}>
+        <AuthorIdentity
+          size="md"
+          author={{ name: author.name, avatarUrl: author.avatarUrl ?? null }}
+        />
+      </ActionLink>
+      <Text as="span" recipe="metadata">
+        {pluralise(author.postCount, 'blog')}
+      </Text>
+    </Flex>
+  </Row>
+)
+
+const TopicRow = ({ topic }: { topic: SearchTopic }) => (
+  <Row>
+    <Flex align="center" justify="space-between" gap={space[3]} wrap="wrap">
+      <ActionLink to={topic.href} standalone underline="hover" minW={0}>
+        {topic.name}
+      </ActionLink>
+      <Text as="span" recipe="metadata">
+        {pluralise(topic.postCount, 'blog')}
+      </Text>
+    </Flex>
+  </Row>
+)
+
+const SearchResults = ({ status, result, query, onRetry, onDone }: SearchResultsProps) => {
+  const handleClick = (event: MouseEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).closest('a')) onDone()
+  }
+
+  if (status === 'hint') {
+    return (
+      <Text as="p" recipe="metadata">
+        Type at least 2 characters, or press Enter to search all blogs.
+      </Text>
+    )
+  }
+
+  if (status === 'rate-limited') {
+    return (
+      <Text as="p" recipe="body">
+        Too many searches in a short time. Wait a moment, then try again.
+      </Text>
+    )
+  }
+
+  if (status === 'error') {
+    return (
+      <Stack gap={space[3]} align="start">
+        <Text as="p" recipe="body">
+          Search isn&apos;t available right now.
+        </Text>
+        <RetryAction failedAction="search" label="Try again" aria-label="Try again" onRetry={onRetry} />
+      </Stack>
+    )
+  }
+
+  if (status === 'empty') {
+    return (
+      <Stack gap={space[2]} align="start" onClick={handleClick}>
+        <Text as="p" recipe="body">
+          {`Nothing matches "${query}".`}
+        </Text>
+        <ActionLink to={fullSearchPath(query)} standalone>
+          {`Search all blogs for "${query}"`}
+        </ActionLink>
+      </Stack>
+    )
+  }
+
+  const loading = status === 'loading'
+  const groups = result
+
+  return (
+    <Box
+      aria-busy={loading}
+      minH={loading && !groups ? space[16] : undefined}
+      opacity={loading ? 0.6 : 1}
+      transition={transitionFor('opacity', 'fast')}
+      sx={{ [`@media ${reducedMotionQuery}`]: { transition: 'none' } }}
+      onClick={handleClick}
+    >
+      {loading ? (
+        <Text as="p" recipe="metadata" mb={groups ? space[2] : 0}>
+          Searching...
+        </Text>
+      ) : null}
+      {groups ? (
+        <Stack gap={space[3]}>
+          {groups.posts.length > 0 ? (
+            <Group heading="Blogs">
+              {groups.posts.map((post) => (
+                <PostRow key={post.id} post={post} />
+              ))}
+            </Group>
+          ) : null}
+          {groups.postTotal > groups.posts.length ? (
+            <ActionLink to={fullSearchPath(query)} standalone>
+              {`See all ${groups.postTotal} blogs for "${query}"`}
+            </ActionLink>
+          ) : null}
+          {groups.authors.length > 0 ? (
+            <Group heading="Authors">
+              {groups.authors.map((author) => (
+                <AuthorRow key={author.id} author={author} />
+              ))}
+            </Group>
+          ) : null}
+          {groups.topics.length > 0 ? (
+            <Group heading="Topics">
+              {groups.topics.map((topic) => (
+                <TopicRow key={topic.slug} topic={topic} />
+              ))}
+            </Group>
+          ) : null}
+        </Stack>
+      ) : null}
+    </Box>
+  )
+}
+
+export default SearchResults
