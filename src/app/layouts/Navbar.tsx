@@ -59,10 +59,13 @@ import {
   writeEntryPath,
 } from './navbar.logic'
 
-/** Which site links leave the bar at the narrower widths; the mobile menu always lists all of them. */
+/**
+ * Which site links leave the bar at the narrower widths. The mobile menu lists all of them; at the
+ * widths between, About (until 830px) and Contact (until `lg`) are reachable from the footer.
+ */
 const navItemDisplay = (path: string) => {
   if (path === '/contact') return { base: 'none', lg: 'inline-flex' }
-  if (path === '/about') return { base: 'none', md: 'inline-flex' }
+  if (path === '/about') return { base: 'none', navAbout: 'inline-flex' }
   return undefined
 }
 
@@ -325,7 +328,7 @@ const Navbar = () => {
                   <NavItem
                     key={link.path}
                     to={link.path}
-                    // The lowest-priority links leave the bar until `lg` (Contact) and `md` (About),
+                    // The lowest-priority links leave the bar until `lg` (Contact) and `navAbout` (About),
                     // as "Write" does below `sm`, so the links never run under the search, language,
                     // theme and account controls.
                     display={navItemDisplay(link.path)}

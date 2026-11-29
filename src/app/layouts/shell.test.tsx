@@ -444,19 +444,19 @@ describe('the search control in the header', () => {
     expect(language).toBeGreaterThan(search)
   })
 
-  it('drops About from the bar between sm and md to make room for it', () => {
+  it('drops About from the bar from sm up to and including 830px to make room for it', () => {
     authState.user = null
     const html = render(<Navbar />)
 
     const about = html.match(/<a class="(css-[a-z0-9]+)" href="\/about">About<\/a>/)?.[1]
     const blog = html.match(/<a class="(css-[a-z0-9]+)" href="\/blog">Blog<\/a>/)?.[1]
     expect(about).toBeDefined()
-    // About is hidden until md (801px); Blog and Home stay from sm.
+    // About is hidden until 831px (so through 830px); Blog and Home stay from sm.
     expect(about).not.toBe(blog)
     expect(rulesForClass(html, about!)).toContain('display:none')
     expect(html).toMatch(
       new RegExp(
-        `@media screen and \\(min-width: 801px\\)\\{\\.${about}\\{display:[^}]*inline-flex`,
+        `@media screen and \\(min-width: 831px\\)\\{\\.${about}\\{display:[^}]*inline-flex`,
       ),
     )
   })
