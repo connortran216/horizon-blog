@@ -34,6 +34,8 @@ import {
 } from '../types/blog-service.types'
 import { ApiError, ApiTimeoutError, apiService } from '../services/api.service'
 import { ApiRequestOptions } from '../types/auth.types'
+import type { PublicTopicAuthor, PublicTopicDetail } from '../types/topic.types'
+import { isTopicSlug, toTopicApiPath } from '../utils/public-topic-path.mjs'
 import {
   extractFirstImageFromMarkdown,
   mapApiPostSummaryToBlogSummary,
@@ -291,6 +293,10 @@ export class ApiBlogRepository implements IBlogRepository {
     options: BlogArchiveOptions,
   ): Promise<RepositoryResult<BlogPostSummariesPage>> {
     try {
+      // An empty `topic=` means "no filter" to the backend and returns everything.
+      if (options.topic !== undefined && !isTopicSlug(options.topic)) {
+        throw new RangeError('Topic slug is not a valid slug')
+      }
       const cacheKey = this.generateCacheKey('published-summary-page', options)
       const cached = this.getFromCache(cacheKey) as BlogPostSummariesPage | null
       if (cached) {
@@ -315,6 +321,7 @@ export class ApiBlogRepository implements IBlogRepository {
           status: 'published',
           ...(options.userId !== undefined ? { user_id: options.userId } : {}),
           ...(options.tags?.length ? { tags: options.tags.join(',') } : {}),
+          ...(options.topic ? { topic: options.topic } : {}),
         },
         PUBLIC_OPTIONAL_AUTH,
       )
@@ -1028,6 +1035,33 @@ export class ApiBlogRepository implements IBlogRepository {
   }
 
   /**
+   * One topic by slug (`GET /topics/{slug}`), hidden topics included. An answer for
+   * another slug is treated as unknown, so the page never shows another topic.
+   */
+  async getPublicTopic(slug: string): Promise<RepositoryResult<PublicTopicDetail>> {
+    try {
+      const response = await apiService.get<{ data?: Record<string, unknown> }>(
+        toTopicApiPath(slug),
+        undefined,
+        PUBLIC_OPTIONAL_AUTH,
+      )
+      const topic = mapPublicTopicDetail(response?.data)
+      if (!topic || topic.slug !== slug) {
+        return { success: false, error: 'Topic not found', statusCode: 404 }
+      }
+
+      return { success: true, data: topic }
+    } catch (error: unknown) {
+      console.error(`Failed to fetch topic "${slug}":`, error)
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch topic',
+        statusCode: this.getStatusCode(error),
+      }
+    }
+  }
+
+  /**
    * Clear all caches
    */
   async clearCache(): Promise<void> {
@@ -1047,3 +1081,51 @@ export class ApiBlogRepository implements IBlogRepository {
 
 // Export singleton instance
 export const blogRepository = new ApiBlogRepository()
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+
+const mapTopicAuthor = (value: unknown): PublicTopicAuthor | null => {
+  if (typeof value !== 'object' || value === null) return null
+  const {
+    id,
+    name,
+    avatar_url: avatarUrl,
+    post_count: postCount,
+  } = value as Record<string, unknown>
+  if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return null
+  if (typeof name !== 'string' || !name.trim()) return null
+  if (!isCount(postCount)) return null
+
+  return {
+    id,
+    name,
+    ...(typeof avatarUrl === 'string' && avatarUrl ? { avatarUrl } : {}),
+    postCount,
+  }
+}
+
+/** The topic detail the API sent, or null when it is not a usable topic. */
+const mapPublicTopicDetail = (value: unknown): PublicTopicDetail | null => {
+  if (typeof value !== 'object' || value === null) return null
+  const record = value as Record<string, unknown>
+  const { id, slug, name } = record
+  if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return null
+  if (!isTopicSlug(slug)) return null
+  if (typeof name !== 'string' || !name.trim()) return null
+
+  const authors = Array.isArray(record.top_authors) ? record.top_authors : []
+
+  return {
+    id,
+    slug,
+    name,
+    description: typeof record.description === 'string' ? record.description : '',
+    postCount: isCount(record.post_count) ? record.post_count : 0,
+    hidden: record.hidden === true,
+    topAuthors: authors
+      .map(mapTopicAuthor)
+      .filter((author): author is PublicTopicAuthor => author !== null)
+      .slice(0, 5),
+  }
+}

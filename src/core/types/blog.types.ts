@@ -171,6 +171,8 @@ export interface TrendingPosts {
 export interface BlogArchiveOptions {
   q?: string
   tags?: string[]
+  /** A topic slug. Never empty: the backend reads an empty `topic=` as no filter. */
+  topic?: string
   userId?: number | string
   page: number
   limit: number
