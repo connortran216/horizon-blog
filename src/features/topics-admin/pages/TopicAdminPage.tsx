@@ -9,7 +9,7 @@
  * lands on the notice, and the hide confirmation returns to its Hide button.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Box } from '@chakra-ui/react'
 
 import {
@@ -19,6 +19,7 @@ import {
   ErrorState,
   Eyebrow,
   Heading,
+  InlineLoading,
   PageLoading,
   PermissionState,
   RetryAction,
@@ -26,12 +27,11 @@ import {
   Stack,
   Text,
 } from '../../../design-system'
-import { componentTokens } from '../../../theme/tokens'
 import TopicForm from '../components/TopicForm'
 import TopicTable from '../components/TopicTable'
 import { changedFields, type TopicDraft } from '../topics-admin.logic'
 import type { AdminTopic } from '../topics-admin.types'
-import { useTopicAdmin } from '../useTopicAdmin'
+import { CREATE_KEY, editKey, toggleKey, useTopicAdmin } from '../useTopicAdmin'
 
 const blogCount = (count: number): string => `${count} published ${count === 1 ? 'blog' : 'blogs'}`
 
@@ -39,19 +39,32 @@ const TopicAdminPage = () => {
   const {
     topics,
     loading,
+    reloading,
     listError,
     listDenied,
     reload,
-    pendingId,
+    pending,
+    errors,
     notice,
-    mutationError,
-    clearMutationError,
+    clearError,
+    clearNotice,
     createTopic,
     updateTopic,
     setHidden,
   } = useTopicAdmin()
   const [editingId, setEditingId] = useState<number | null>(null)
   const [hidingId, setHidingId] = useState<number | null>(null)
+  // Which panel is open right now, readable from a request that finishes later.
+  const editingRef = useRef<number | null>(null)
+  const hidingRef = useRef<number | null>(null)
+  const showEditing = (id: number | null) => {
+    editingRef.current = id
+    setEditingId(id)
+  }
+  const showHiding = (id: number | null) => {
+    hidingRef.current = id
+    setHidingId(id)
+  }
   const rootRef = useRef<HTMLDivElement>(null)
   const noticeRef = useRef<HTMLDivElement>(null)
   const editHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -65,8 +78,12 @@ const TopicAdminPage = () => {
     pendingFocus.current = null
     if (target === 'notice') noticeRef.current?.focus()
     else if (target === 'edit-heading') editHeadingRef.current?.focus()
-    else if (target === 'confirm') confirmRef.current?.focus()
-    else rootRef.current?.querySelector<HTMLElement>(`[data-topic-action="${target}"]`)?.focus()
+    else if (target === 'confirm') {
+      // The panel's own heading names it; it is focusable only for this.
+      const heading = confirmRef.current?.querySelector<HTMLElement>('h2')
+      heading?.setAttribute('tabindex', '-1')
+      heading?.focus()
+    } else rootRef.current?.querySelector<HTMLElement>(`[data-topic-action="${target}"]`)?.focus()
   })
 
   const editing = topics.find((topic) => topic.id === editingId) ?? null
@@ -76,7 +93,7 @@ const TopicAdminPage = () => {
     return <PageLoading task="topics" />
   }
 
-  if (listError !== null && topics.length === 0) {
+  if (listDenied || (listError !== null && topics.length === 0)) {
     return (
       <ContentContainer>
         <Section density="comfortable">
@@ -102,15 +119,16 @@ const TopicAdminPage = () => {
   }
 
   const handleEditOpen = (topic: AdminTopic) => {
-    clearMutationError()
-    setHidingId(null)
-    setEditingId(topic.id)
+    clearError(editKey(topic.id))
+    clearNotice()
+    showHiding(null)
+    showEditing(topic.id)
     pendingFocus.current = 'edit-heading'
   }
 
   const handleEditClose = (topicId: number) => {
-    setEditingId(null)
-    clearMutationError()
+    showEditing(null)
+    clearError(editKey(topicId))
     pendingFocus.current = `edit-${topicId}`
   }
 
@@ -118,55 +136,62 @@ const TopicAdminPage = () => {
     const patch = changedFields(topic, draft)
     if (patch === null) return false
     const accepted = await updateTopic(topic.id, patch)
-    if (accepted) {
-      setEditingId(null)
+    // Close and move focus only if the open panel is still this topic's.
+    if (accepted && editingRef.current === topic.id) {
+      showEditing(null)
       pendingFocus.current = `edit-${topic.id}`
     }
     return accepted
   }
 
   const handleReload = () => {
-    setEditingId(null)
-    clearMutationError()
+    if (editingId !== null) clearError(editKey(editingId))
+    showEditing(null)
     void reload()
   }
 
   const handleHideOpen = (topic: AdminTopic) => {
-    clearMutationError()
-    setEditingId(null)
-    setHidingId(topic.id)
+    clearError(toggleKey(topic.id))
+    clearNotice()
+    showEditing(null)
+    showHiding(topic.id)
     pendingFocus.current = 'confirm'
   }
 
   const handleHideConfirm = async (topic: AdminTopic) => {
     const accepted = await setHidden(topic.id, true)
-    if (accepted) {
-      setHidingId(null)
+    if (accepted && hidingRef.current === topic.id) {
+      showHiding(null)
       pendingFocus.current = `toggle-${topic.id}`
     }
   }
 
   const handleHideCancel = (topicId: number) => {
-    setHidingId(null)
-    clearMutationError()
+    showHiding(null)
+    clearError(toggleKey(topicId))
     pendingFocus.current = `toggle-${topicId}`
   }
 
+  const handleHideKeyDown = (event: KeyboardEvent, topic: AdminTopic) => {
+    if (event.key !== 'Escape' || pending[toggleKey(topic.id)] === true) return
+    event.stopPropagation()
+    handleHideCancel(topic.id)
+  }
+
   const handleShow = (topic: AdminTopic) => {
-    clearMutationError()
+    clearNotice()
     void setHidden(topic.id, false)
   }
 
-  const errorFor = (target: number | 'create') =>
-    mutationError !== null && mutationError.topicId === target ? mutationError : null
-  // A failed Show has no panel of its own, so its reason is shown on the page.
-  const rowError =
-    mutationError !== null &&
-    mutationError.topicId !== 'create' &&
-    mutationError.topicId !== editingId &&
-    mutationError.topicId !== hidingId
-      ? mutationError
-      : null
+  // A failure whose own panel is not open is shown beside its row instead.
+  const rowErrors: Record<number, string[]> = {}
+  for (const topic of topics) {
+    const messages = [
+      hidingId === topic.id ? undefined : errors[toggleKey(topic.id)]?.message,
+      editingId === topic.id ? undefined : errors[editKey(topic.id)]?.message,
+    ].filter((message): message is string => message !== undefined)
+    if (messages.length > 0) rowErrors[topic.id] = messages
+  }
 
   return (
     <ContentContainer>
@@ -186,23 +211,29 @@ const TopicAdminPage = () => {
         </Section>
 
         <Section density="compact">
+          {/* Always mounted, so a change of text is announced; it takes no room when empty. */}
+          <Box
+            ref={noticeRef}
+            tabIndex={-1}
+            role="status"
+            aria-live="polite"
+            outline="none"
+            mb={notice === null ? 0 : 8}
+          >
+            {notice === null ? null : <Text recipe="body">{notice}</Text>}
+          </Box>
           <Stack gap={8}>
-            <Box
-              ref={noticeRef}
-              tabIndex={-1}
-              role="status"
-              aria-live="polite"
-              outline="none"
-              hidden={notice === null}
-            >
-              {notice === null ? null : <Text recipe="body">{notice}</Text>}
-            </Box>
+            {reloading ? <InlineLoading task="topics" /> : null}
 
-            {rowError === null ? null : (
-              <Text recipe="metadata" role="alert" color={componentTokens.field.invalidText}>
-                {rowError.message}
-              </Text>
-            )}
+            {listError !== null && topics.length > 0 ? (
+              <ErrorState failedAction="reload the topics">
+                <RetryAction
+                  failedAction="reload the topics"
+                  retrying={reloading}
+                  onRetry={() => void reload()}
+                />
+              </ErrorState>
+            ) : null}
 
             {topics.length === 0 ? (
               <EmptyState subject="topics" nextAction="Add the first topic below." />
@@ -214,8 +245,8 @@ const TopicAdminPage = () => {
                 mode="edit"
                 topic={editing}
                 headingRef={editHeadingRef}
-                isSaving={pendingId === editing.id}
-                serverError={errorFor(editing.id)}
+                isSaving={pending[editKey(editing.id)] === true}
+                serverError={errors[editKey(editing.id)] ?? null}
                 onSubmit={(draft) => handleEditSubmit(editing, draft)}
                 onCancel={() => handleEditClose(editing.id)}
                 onReload={handleReload}
@@ -223,14 +254,14 @@ const TopicAdminPage = () => {
             ) : null}
 
             {hiding ? (
-              <Box ref={confirmRef} tabIndex={-1} outline="none">
+              <Box ref={confirmRef} onKeyDown={(event) => handleHideKeyDown(event, hiding)}>
                 <DestructiveAction
                   action={`Hide ${hiding.name}`}
                   subject={`${hiding.name} has ${blogCount(hiding.post_count)}`}
                   consequence="It leaves the topic rows, the /blog filter and the sitemap, and new blogs are no longer given this topic. Its page and its blogs stay online. You can show it again at any time."
                   isReversible
-                  isSubmitting={pendingId === hiding.id}
-                  error={errorFor(hiding.id)?.message}
+                  isSubmitting={pending[toggleKey(hiding.id)] === true}
+                  error={errors[toggleKey(hiding.id)]?.message}
                   onConfirm={() => void handleHideConfirm(hiding)}
                   onCancel={() => handleHideCancel(hiding.id)}
                 />
@@ -240,7 +271,8 @@ const TopicAdminPage = () => {
             {topics.length === 0 ? null : (
               <TopicTable
                 topics={topics}
-                pendingId={pendingId}
+                pending={pending}
+                rowErrors={rowErrors}
                 onEdit={handleEditOpen}
                 onHide={handleHideOpen}
                 onShow={handleShow}
@@ -249,8 +281,8 @@ const TopicAdminPage = () => {
 
             <TopicForm
               mode="create"
-              isSaving={pendingId === 'create'}
-              serverError={errorFor('create')}
+              isSaving={pending[CREATE_KEY] === true}
+              serverError={errors[CREATE_KEY] ?? null}
               onSubmit={handleCreate}
             />
           </Stack>

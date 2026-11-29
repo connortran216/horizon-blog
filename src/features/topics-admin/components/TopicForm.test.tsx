@@ -81,6 +81,16 @@ describe('TopicForm', () => {
     expect(field('Description').getAttribute('aria-invalid')).toBe('true')
   })
 
+  it('marks Name and Description as required, and the optional Address not', async () => {
+    await mount()
+    for (const label of ['Name', 'Description']) {
+      expect(field(label).getAttribute('aria-required')).toBe('true')
+      expect(field(label).labels?.[0].textContent).toContain('(required)')
+    }
+    expect(field('Address').getAttribute('aria-required')).toBeNull()
+    expect(field('Address').labels?.[0].textContent).not.toContain('(required)')
+  })
+
   it('keeps the typed values after a failed submit', async () => {
     onSubmit.mockResolvedValue(false)
     await mount()

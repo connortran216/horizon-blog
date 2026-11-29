@@ -9,7 +9,10 @@ import TopicAdminPage from './TopicAdminPage'
 
 const state = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 
-vi.mock('../useTopicAdmin', () => ({ useTopicAdmin: () => state.value }))
+vi.mock('../useTopicAdmin', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../useTopicAdmin')>()),
+  useTopicAdmin: () => state.value,
+}))
 
 const topic = (id: number, name: string, extra: Partial<AdminTopic> = {}): AdminTopic => ({
   id,
@@ -29,10 +32,11 @@ const IDLE = {
   listError: null,
   listDenied: false,
   reload: vi.fn(),
-  pendingId: null,
+  reloading: false,
+  pending: {},
+  errors: {},
   notice: null,
-  mutationError: null,
-  clearMutationError: vi.fn(),
+  clearError: vi.fn(),
   clearNotice: vi.fn(),
   createTopic: vi.fn(),
   updateTopic: vi.fn(),
@@ -114,10 +118,11 @@ describe('the topic admin page', () => {
   it('shows a conflict under the name field', () => {
     state.value = {
       ...IDLE,
-      mutationError: {
-        topicId: 'create',
-        field: 'name',
-        message: 'A topic with this name or address already exists.',
+      errors: {
+        create: {
+          field: 'name',
+          message: 'A topic with this name or address already exists.',
+        },
       },
     }
     const html = render()

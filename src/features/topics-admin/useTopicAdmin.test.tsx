@@ -69,7 +69,7 @@ describe('useTopicAdmin', () => {
     })
     // In flight: the row is not shown as hidden yet.
     expect(current.topics.find((t) => t.id === 2)?.hidden).toBe(false)
-    expect(current.pendingId).toBe(2)
+    expect(current.pending).toEqual({ 'toggle:2': true })
 
     await act(async () => {
       release({ data: make(2, 'Design', { hidden: true }), message: 'Topic updated' })
@@ -92,12 +92,12 @@ describe('useTopicAdmin', () => {
     })
     expect(ok).toBe(false)
     expect(current.topics).toEqual(list)
-    expect(current.mutationError).toEqual({
-      topicId: 1,
+    expect(current.errors['edit:1']).toEqual({
       field: 'name',
-      message: 'A topic with this name or address already exists.',
+      message:
+        'A topic with this name or address already exists. Names are compared ignoring case.',
     })
-    expect(current.pendingId).toBeNull()
+    expect(current.pending).toEqual({})
   })
 
   it('leaves a hidden or visible row as it was when hide or show fails, and reports why', async () => {
@@ -112,8 +112,7 @@ describe('useTopicAdmin', () => {
     })
     expect(ok).toBe(false)
     expect(current.topics).toEqual(list)
-    expect(current.mutationError).toMatchObject({
-      topicId: 2,
+    expect(current.errors['toggle:2']).toMatchObject({
       field: 'form',
       message: 'Your account can no longer manage topics.',
     })
@@ -123,8 +122,18 @@ describe('useTopicAdmin', () => {
       await current.setHidden(1, false)
     })
     expect(current.topics).toEqual(list)
-    expect(current.mutationError?.message).toBe('This topic no longer exists.')
+    expect(current.errors['toggle:1']?.message).toBe('This topic no longer exists.')
     expect(current.notice).toBeNull()
+  })
+
+  it('re-sorts the list after a rename', async () => {
+    service.listTopics.mockResolvedValue({ data: [make(1, 'AI'), make(2, 'Design')] })
+    service.updateTopic.mockResolvedValue({ data: make(1, 'Zed'), message: 'ok' })
+    await mount()
+    await act(async () => {
+      await current.updateTopic(1, { name: 'Zed' })
+    })
+    expect(current.topics.map((t) => t.name)).toEqual(['Design', 'Zed'])
   })
 
   it('inserts a created topic in name order', async () => {

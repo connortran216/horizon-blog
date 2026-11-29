@@ -7,17 +7,21 @@
 
 import { Stack, StatusBadge, Text, Button, DataTable } from '../../../design-system'
 import type { DataTableColumn } from '../../../design-system'
+import { componentTokens } from '../../../theme/tokens'
 import type { AdminTopic } from '../topics-admin.types'
+import { toggleKey, type PendingMap } from '../useTopicAdmin'
 
 export interface TopicTableProps {
   topics: readonly AdminTopic[]
-  pendingId: number | 'create' | null
+  pending: PendingMap
+  /** Failures that have no panel of their own open, shown beside their row. */
+  rowErrors: Readonly<Record<number, readonly string[]>>
   onEdit: (topic: AdminTopic) => void
   onHide: (topic: AdminTopic) => void
   onShow: (topic: AdminTopic) => void
 }
 
-const TopicTable = ({ topics, pendingId, onEdit, onHide, onShow }: TopicTableProps) => {
+const TopicTable = ({ topics, pending, rowErrors, onEdit, onHide, onShow }: TopicTableProps) => {
   const columns: DataTableColumn<AdminTopic>[] = [
     {
       key: 'name',
@@ -58,27 +62,37 @@ const TopicTable = ({ topics, pendingId, onEdit, onHide, onShow }: TopicTablePro
       key: 'actions',
       label: 'Actions',
       render: (topic) => (
-        <Stack direction="row" gap={2} collapseAt="sm" flexWrap="wrap">
-          <Button
-            tone="secondary"
-            size="sm"
-            aria-label={`Edit ${topic.name}`}
-            data-topic-action={`edit-${topic.id}`}
-            onClick={() => onEdit(topic)}
-          >
-            Edit
-          </Button>
-          <Button
-            tone="secondary"
-            size="sm"
-            aria-label={`${topic.hidden ? 'Show' : 'Hide'} ${topic.name}`}
-            data-topic-action={`toggle-${topic.id}`}
-            isLoading={pendingId === topic.id}
-            loadingLabel={`${topic.hidden ? 'Showing' : 'Hiding'} ${topic.name}`}
-            onClick={() => (topic.hidden ? onShow(topic) : onHide(topic))}
-          >
-            {topic.hidden ? 'Show' : 'Hide'}
-          </Button>
+        <Stack gap={2}>
+          <Stack direction="row" gap={2} collapseAt="sm" flexWrap="wrap">
+            <Button
+              tone="secondary"
+              aria-label={`Edit ${topic.name}`}
+              data-topic-action={`edit-${topic.id}`}
+              onClick={() => onEdit(topic)}
+            >
+              Edit
+            </Button>
+            <Button
+              tone="secondary"
+              aria-label={`${topic.hidden ? 'Show' : 'Hide'} ${topic.name}`}
+              data-topic-action={`toggle-${topic.id}`}
+              isLoading={pending[toggleKey(topic.id)] === true}
+              loadingLabel={`${topic.hidden ? 'Showing' : 'Hiding'} ${topic.name}`}
+              onClick={() => (topic.hidden ? onShow(topic) : onHide(topic))}
+            >
+              {topic.hidden ? 'Show' : 'Hide'}
+            </Button>
+          </Stack>
+          {(rowErrors[topic.id] ?? []).map((message) => (
+            <Text
+              key={message}
+              recipe="metadata"
+              role="alert"
+              color={componentTokens.field.invalidText}
+            >
+              {message}
+            </Text>
+          ))}
         </Stack>
       ),
     },

@@ -43,7 +43,9 @@ export interface TopicFormProps {
  * `Field` hands its control `aria-invalid`, but Chakra's input drops that
  * attribute unless it is also given `isInvalid`, which the design system's
  * `Input` and `Textarea` do not type. Without it a screen reader hears the
- * linked error but not that the field is invalid.
+ * linked error but not that the field is invalid. Defect in the design-system
+ * Input/Textarea (they should forward `isInvalid` from the Field); drop this
+ * helper once that is fixed at source.
  */
 const invalidProps = (error: string | undefined): Record<string, unknown> =>
   error === undefined ? {} : { isInvalid: true }
@@ -124,7 +126,7 @@ const TopicForm = ({
           </>
         ) : null}
 
-        <Field label="Name" hint="Up to 64 characters." error={errors.name}>
+        <Field label="Name" hint="Up to 64 characters." error={errors.name} isRequired>
           <Input
             ref={nameRef}
             {...invalidProps(errors.name)}
@@ -167,6 +169,7 @@ const TopicForm = ({
           label="Description"
           hint="Used to decide which blogs belong here. Up to 2,000 characters."
           error={errors.description}
+          isRequired
         >
           <Textarea
             ref={descriptionRef}
