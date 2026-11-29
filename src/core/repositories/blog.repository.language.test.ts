@@ -96,6 +96,15 @@ describe('language_priority on list requests', () => {
     expect(result.data).not.toHaveProperty('languagePriority')
   })
 
+  it('never sends it on the author archive', async () => {
+    const get = vi.spyOn(apiService, 'get').mockResolvedValue(page as never)
+
+    await repo().getPublicAuthorPosts('7', 1, 6)
+
+    expect(get.mock.calls[0][0]).toBe('/posts/summaries')
+    expect(JSON.stringify(get.mock.calls[0][1])).not.toContain('language')
+  })
+
   it('never sends it on the most-read list', async () => {
     const get = vi
       .spyOn(apiService, 'get')
