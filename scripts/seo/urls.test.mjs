@@ -93,6 +93,13 @@ describe('SEO URL policy', () => {
       canonicalPath: '/blog',
       page: 3,
     });
+    for (const query of ['topic=engineering', 'language=vi&sort=most_read']) {
+      expect(classifyRoute(new URL(`https://example.com/blog?${query}`))).toMatchObject({
+        kind: 'archive',
+        indexing: 'noindex-follow',
+        canonicalPath: '/blog',
+      });
+    }
     expect(
       classifyRoute(new URL(`https://example.com${articlePath}?utm_source=test`)),
     ).toMatchObject({
