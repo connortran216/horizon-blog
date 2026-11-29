@@ -28,7 +28,7 @@ import { archiveFacetState, showsSeriesShelf } from '../blogArchiveQuery.logic'
 import { useBlogArchive } from '../useBlogArchive'
 import SeriesShelf from '../../series/components/SeriesShelf'
 import TopicRow from '../../topics/components/TopicRow'
-import { usePublicTopics } from '../../topics/usePublicTopics'
+import { usePublicTopicsState } from '../../topics/usePublicTopics'
 
 /*
  * Ten: the featured story, then three full rows of three. Nine left the last
@@ -74,7 +74,7 @@ const BlogPage = () => {
     retryTags,
   } = useBlogArchive(PAGE_SIZE)
 
-  const topics = usePublicTopics()
+  const { topics, settled: topicsSettled } = usePublicTopicsState()
 
   const filterState = { query, selectedTags: activeTags }
   const facetState = archiveFacetState({ topic, language })
@@ -113,6 +113,7 @@ const BlogPage = () => {
             onRemoveTag={removeTag}
             onClearAll={clearAllFilters}
             topics={topics}
+            topicsSettled={topicsSettled}
             topic={topic}
             language={language}
             sort={sort}

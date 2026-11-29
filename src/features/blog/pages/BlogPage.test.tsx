@@ -12,6 +12,7 @@ const topicLinks = vi.hoisted(() => ({ current: [] as TopicLink[] }))
 
 vi.mock('../../topics/usePublicTopics', () => ({
   usePublicTopics: () => topicLinks.current,
+  usePublicTopicsState: () => ({ topics: topicLinks.current, settled: true }),
 }))
 
 const renderPage = (path: string) =>

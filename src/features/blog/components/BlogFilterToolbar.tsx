@@ -52,6 +52,8 @@ interface BlogFilterToolbarProps {
   onClearAll: () => void
   /** The topics with blogs, in the API's order. Empty while loading or after a failure. */
   topics?: readonly TopicLink[]
+  /** Whether the topic list has answered. The applied slug is looked up only after it has. */
+  topicsSettled?: boolean
   topic?: string
   language?: string
   sort?: string
@@ -78,6 +80,7 @@ const BlogFilterToolbar = ({
   onRemoveTag,
   onClearAll,
   topics = [],
+  topicsSettled = true,
   topic,
   language,
   sort = 'latest',
@@ -89,7 +92,10 @@ const BlogFilterToolbar = ({
   summary,
 }: BlogFilterToolbarProps) => {
   const offered = topic ? topics.find((item) => item.slug === topic) : undefined
-  const appliedName = useAppliedTopicName(topic, topic !== undefined && !offered)
+  const appliedName = useAppliedTopicName(
+    topic,
+    topic !== undefined && topicsSettled && !offered,
+  )
   const topicName = offered?.name ?? appliedName
 
   const facets = useMemo<FilterFacet[]>(() => {

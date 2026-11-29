@@ -12,8 +12,18 @@ import { useEffect, useState } from 'react'
 import { getBlogService } from '../../core'
 import { topicsWithPosts, type TopicLink } from './topics.presentation'
 
-export const usePublicTopics = (): TopicLink[] => {
-  const [topics, setTopics] = useState<TopicLink[]>([])
+export interface PublicTopicsState {
+  topics: TopicLink[]
+  /** True once the request has answered, by success or failure. */
+  settled: boolean
+}
+
+/**
+ * The same list with whether it has settled, for a caller that must not act on `[]` while the
+ * request is still out (the /blog topic control naming an applied slug).
+ */
+export const usePublicTopicsState = (): PublicTopicsState => {
+  const [state, setState] = useState<PublicTopicsState>({ topics: [], settled: false })
 
   useEffect(() => {
     let current = true
@@ -23,12 +33,12 @@ export const usePublicTopics = (): TopicLink[] => {
     Promise.resolve()
       .then(() => getBlogService().getPublicTopics())
       .then((items) => {
-        if (current) setTopics(topicsWithPosts(items))
+        if (current) setState({ topics: topicsWithPosts(items), settled: true })
       })
       .catch((failure: unknown) => {
         if (!current) return
         console.error('Failed to load topics:', failure)
-        setTopics([])
+        setState({ topics: [], settled: true })
       })
 
     return () => {
@@ -36,5 +46,7 @@ export const usePublicTopics = (): TopicLink[] => {
     }
   }, [])
 
-  return topics
+  return state
 }
+
+export const usePublicTopics = (): TopicLink[] => usePublicTopicsState().topics

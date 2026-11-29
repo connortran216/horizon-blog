@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../core'
-import { usePublicTopics } from './usePublicTopics'
+import { usePublicTopics, usePublicTopicsState } from './usePublicTopics'
 
 const getPublicTopics = vi.fn()
 
@@ -25,6 +25,11 @@ const topic = (slug: string, name: string, postCount: number) => ({
 const Probe = () => {
   const topics = usePublicTopics()
   return <p>{topics.map((item) => `${item.name}:${item.count}:${item.href}`).join(',')}</p>
+}
+
+const StateProbe = () => {
+  const { topics, settled } = usePublicTopicsState()
+  return <p>{`${settled ? 'settled' : 'pending'}:${topics.length}`}</p>
 }
 
 describe('usePublicTopics', () => {
@@ -93,5 +98,19 @@ describe('usePublicTopics', () => {
     // A fresh root so afterEach can unmount it.
     root = createRoot(container)
     expect(container.textContent).toBe('')
+  })
+
+  it('reports whether the list has settled, by success or by failure', async () => {
+    getPublicTopics.mockReturnValue(new Promise(() => undefined))
+    await act(async () => root.render(<StateProbe />))
+    expect(container.textContent).toBe('pending:0')
+
+    getPublicTopics.mockResolvedValue([topic('engineering', 'Engineering', 1)])
+    await act(async () => root.render(<StateProbe key="ok" />))
+    expect(container.textContent).toBe('settled:1')
+
+    getPublicTopics.mockRejectedValue(new ApiError('slow down', 429))
+    await act(async () => root.render(<StateProbe key="failed" />))
+    expect(container.textContent).toBe('settled:0')
   })
 })

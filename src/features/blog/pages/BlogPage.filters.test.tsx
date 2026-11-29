@@ -145,6 +145,35 @@ describe('BlogPage filters', () => {
     expect(container.textContent).toContain('Topic: no-such-topic')
   })
 
+  it('makes one topic-route call for a deep link to an offered topic', async () => {
+    await open('/blog?topic=engineering')
+
+    expect(service.getPublicTopics).toHaveBeenCalledTimes(1)
+    expect(service.getPublicTopic).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('Topic: Engineering')
+  })
+
+  it('asks for the detail only after the list, and only for a topic it does not offer', async () => {
+    await open('/blog?topic=no-such-topic')
+
+    expect(service.getPublicTopics).toHaveBeenCalledTimes(1)
+    expect(service.getPublicTopic).toHaveBeenCalledTimes(1)
+    expect(service.getPublicTopic).toHaveBeenCalledWith('no-such-topic')
+    expect(service.getPublicTopics.mock.invocationCallOrder[0]).toBeLessThan(
+      service.getPublicTopic.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('falls back to the detail call when the topic list fails', async () => {
+    service.getPublicTopics.mockReset().mockRejectedValue(new ApiError('Too many requests', 429))
+
+    await open('/blog?topic=engineering')
+
+    expect(service.getPublicTopics).toHaveBeenCalledTimes(1)
+    expect(service.getPublicTopic).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('Topic: engineering')
+  })
+
   it('names an applied hidden topic from its detail', async () => {
     service.getPublicTopic.mockResolvedValue({
       ...topics[0],

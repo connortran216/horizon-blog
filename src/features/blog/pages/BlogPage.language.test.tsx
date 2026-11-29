@@ -27,7 +27,10 @@ vi.mock('../../../core', async (importOriginal) => {
   return { ...actual, getBlogService: () => service }
 })
 
-vi.mock('../../topics/usePublicTopics', () => ({ usePublicTopics: () => [] }))
+vi.mock('../../topics/usePublicTopics', () => ({
+  usePublicTopics: () => [],
+  usePublicTopicsState: () => ({ topics: [], settled: true }),
+}))
 vi.mock('../../series/components/SeriesShelf', () => ({ default: () => null }))
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
