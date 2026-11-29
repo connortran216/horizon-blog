@@ -6,10 +6,10 @@ This inventory is the migration ledger. A production page may adopt v2 only afte
 
 ## Scope and counts
 
-- Total UI implementation and composition files: **144**
-- Non-page component and infrastructure files: **89**
+- Total UI implementation and composition files: **147**
+- Non-page component and infrastructure files: **92**
 - Page/app composition files: **55** - of which **4** are still deferred.
-- Migrated to the v2 system so far: **119** across releases M2-M7, the app shell, and `horizon-blog-y2e.debt.1`.
+- Migrated to the v2 system so far: **122** across releases M2-M7, the app shell, and `horizon-blog-y2e.debt.1`.
 - Test files are excluded from inventory counts; tests are coverage evidence for their owning row.
 
 ### By category
@@ -26,9 +26,9 @@ This inventory is the migration ledger. A production page may adopt v2 only afte
 | editor-publishing-pattern   |     5 |
 | media-pattern               |     1 |
 | motion-primitive            |     9 |
-| navigation-primitive        |     2 |
+| navigation-primitive        |     4 |
 | page-composition            |    55 |
-| post-pattern                |    15 |
+| post-pattern                |    16 |
 | reader-conversation-pattern |     8 |
 | reader-integration          |     2 |
 | series-pattern              |     6 |
@@ -40,7 +40,7 @@ This inventory is the migration ledger. A production page may adopt v2 only afte
 | ----------------------- | ----: |
 | adapt                   |     4 |
 | deferred-page-migration |     4 |
-| migrated                |   119 |
+| migrated                |   122 |
 | replace-with-adapter    |    11 |
 | retain-behavior         |     6 |
 
@@ -160,6 +160,9 @@ file; it leaves when the file does.
 | `src/features/reader-interactions/components/HeartButton.tsx`           | reader-conversation-pattern | migrated                | M4 / horizon-blog-y2e      | Button, reactionButtonState                                                                                                                                              | Disabled rather than hidden so the count stays readable; count hidden from the accessibility tree, spoken in the name; `red.500`/`red.600` removed                                                                                                                                                                                                         |
 | `src/features/reader-interactions/components/ReaderInteractionBar.tsx`  | reader-conversation-pattern | migrated                | M4 / horizon-blog-y2e      | IconButton, ActionLink, Text, reactionUnavailableNotice; ReactionBar layout reproduced                                                                                   | Sits in `ReaderFrame`'s feedback region, after the prose, never beside the byline; a reader who cannot react is told why; control tokens own the touch target and the disabled treatment                                                                                                                                                                   |
 | `src/features/reader-interactions/components/ShareButton.tsx`           | reader-conversation-pattern | migrated                | M4 / horizon-blog-y2e      | Button trigger, shareTargets, overlay and control role tokens                                                                                                            | Not `ShareAction`: that component owns navigation and the clipboard itself, which would double-open every target against `useReaderInteractions.share` (gap reported). Success and failure feedback stay with the hook                                                                                                                                     |
+| `src/features/search/components/NavbarSearch.tsx` | navigation-primitive | migrated | E1-FE-07 | IconButton, Chakra Popover | Header search from `sm`: trigger named "Search Horizon" with `aria-expanded`/`aria-controls`, focus to the field on open, Escape returns focus, no focus trap; lazy content, so closing aborts and clears; closes on any location change; 44 px target |
+| `src/features/search/components/SearchPanel.tsx` | navigation-primitive | migrated | E1-FE-07 | Field (label hidden), Input, Stack | Labelled search field with a mounted polite live region (text only when a query settles), Enter to /blog?q=, ArrowDown/ArrowUp move focus across result links; also the top of the mobile menu below `sm`; 300 ms debounce, 2 character floor, one abortable request |
+| `src/features/search/components/SearchResults.tsx` | post-pattern | migrated | E1-FE-07 | ActionLink (standalone), AuthorIdentity, RetryAction, Text, Stack | Blogs, Authors and Topics as link lists under h2 headings (empty groups hidden), See all, empty, 429 (no retry) and error (Try again) states; previous results dimmed while loading, motion off under reduced motion; every link a 44 px target; no author field beyond name, avatar and count |
 | `src/features/series/components/SeriesCard.tsx`                         | series-pattern              | migrated                | M3 / horizon-blog-y2e      | SeriesCard                                                                                                                                                               | Book identity; ordered parts; rail controls; async states                                                                                                                                                                                                                                                                                                  |
 | `src/features/series/components/SeriesContextCard.tsx`                  | series-pattern              | migrated                | M3 / horizon-blog-y2e      | SeriesContext                                                                                                                                                            | Book identity; ordered parts; rail controls; async states                                                                                                                                                                                                                                                                                                  |
 | `src/features/series/components/SeriesManager.tsx`                      | series-pattern              | migrated                | M6 / horizon-blog-y2e      | SeriesManagerForm, composing ManageSeriesItem rows                                                                                                                       | Book identity; ordered parts; async states. Identity fields, add-a-blog, explicit save and server-owned delete; idle, dirty, saving, saved, save-failed, deleting, delete-denied, empty, loading and permission-loss states resolved in `seriesManager.logic.ts` and tested in `seriesManager.test.ts`; paint and focus behaviour belong to the B6 gallery |
