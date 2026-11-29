@@ -296,6 +296,37 @@ export const classifyRoute = (url) => {
     };
   }
 
+  // The topic segment is read from the path as sent, like the tag segment above, so
+  // an encoded slash cannot become a second segment. A segment that is not a slug
+  // (including CR, LF, backslashes and slashes) is not found without a backend call.
+  const topicMatch = url.pathname.match(/^\/topics\/([^/]+)(\/)?$/);
+  if (topicMatch) {
+    const resolved = resolvePublicTopicSegment(topicMatch[1]);
+    const { page, valid } = parsePage(url.searchParams);
+    if (!resolved || !valid) {
+      return { kind: 'not-found', indexing: 'noindex-nofollow', canonicalPath: undefined };
+    }
+
+    const topicPath = toPublicTopicPath(resolved.slug);
+    if (resolved.redirect || topicMatch[2]) {
+      // Built from the slug, never from the request, so it stays a path on this site.
+      return {
+        kind: 'topic-redirect',
+        indexing: 'noindex-nofollow',
+        canonicalPath: `${topicPath}${url.search}`,
+      };
+    }
+
+    const duplicate = noindexForQuery(url.searchParams, new Set(['page']));
+    return {
+      kind: 'topic',
+      slug: resolved.slug,
+      page,
+      indexing: duplicate ? 'noindex-follow' : 'index-follow',
+      canonicalPath: duplicate ? topicPath : canonicalPagePath(topicPath, page),
+    };
+  }
+
   if (STATIC_PATHS.has(pathname)) {
     return {
       kind: 'static',

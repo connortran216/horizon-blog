@@ -1,10 +1,14 @@
 import { buildExcerpt } from './content.mjs';
 import {
+  isTopicSlug,
   legacyAuthorSlug,
+  normalizePostLanguage,
   normalizeTagKey,
   slugifyAuthorName,
   tagResultBelongsToTag,
   toPublicAuthorPath,
+  toTopicApiPath,
+  topicResultBelongsToTopic,
 } from './urls.mjs';
 
 /**
@@ -33,6 +37,13 @@ const normalizeSummaryExcerpt = (value) => {
   if (!excerpt) return undefined;
   const cleaned = excerpt.replace(/<br\s*\/\s*/gi, ' ').replace(/^\s*\d+\.\d+\s+/, '');
   return buildExcerpt(cleaned) || undefined;
+};
+
+// A post's topic, or null when the API sent none or a malformed one.
+const normalizeTopicRef = (value) => {
+  if (!value || typeof value !== 'object') return null;
+  const name = normalizeOptionalText(value.name);
+  return isTopicSlug(value.slug) && name ? { slug: value.slug, name } : null;
 };
 
 const canResolveImage = (imageUrl, config) => {
@@ -87,6 +98,8 @@ const normalizePost = (record, config) => {
     tags: Array.isArray(record.tags)
       ? record.tags.map((tag) => normalizeOptionalText(tag?.name)).filter(Boolean)
       : [],
+    topic: normalizeTopicRef(record.topic),
+    language: normalizePostLanguage(record.language),
   };
 };
 
@@ -129,6 +142,40 @@ const normalizePostSummary = (record, config) => {
     },
     tags: Array.isArray(record.tags)
       ? record.tags.map((tag) => normalizeOptionalText(tag?.name)).filter(Boolean)
+      : [],
+    topic: normalizeTopicRef(record.topic),
+    language: normalizePostLanguage(record.language),
+  };
+};
+
+const normalizeTopicAuthor = (record) => {
+  const id = Number(record?.id);
+  const name = normalizeOptionalText(record?.name);
+  const postCount = record?.post_count;
+  if (!Number.isInteger(id) || id <= 0 || !name) return [];
+  if (!Number.isInteger(postCount) || postCount < 0) return [];
+  return [
+    { id, name, avatarUrl: normalizeOptionalText(record?.avatar_url), postCount },
+  ];
+};
+
+const topicNotFound = () =>
+  new BackendError('Topic not found', { status: 404, transient: false });
+
+const normalizeTopicDetail = (record, slug) => {
+  const id = record?.id;
+  const name = normalizeOptionalText(record?.name);
+  // An answer for another slug is not this topic's page.
+  if (!Number.isInteger(id) || id <= 0 || record?.slug !== slug || !name) throw topicNotFound();
+  return {
+    id,
+    slug,
+    name,
+    description: normalizeOptionalText(record.description) ?? '',
+    hidden: record.hidden === true,
+    postCount: Number.isInteger(record.post_count) && record.post_count >= 0 ? record.post_count : 0,
+    topAuthors: Array.isArray(record.top_authors)
+      ? record.top_authors.flatMap(normalizeTopicAuthor).slice(0, 5)
       : [],
   };
 };
@@ -434,6 +481,81 @@ export const createBackendClient = (
       return result;
     });
 
+  const listTopicPostSummaries = (slug, { page = 1, limit = 9 } = {}) => {
+    if (!isTopicSlug(slug)) return Promise.reject(topicNotFound());
+
+    return cache.load(`topic-summaries:${slug}:${page}:${limit}`, async () => {
+      const query = new URLSearchParams({
+        topic: slug,
+        page: String(page),
+        limit: String(limit),
+        status: 'published',
+      });
+      const payload = await requestJson(`/posts/summaries?${query}`);
+      const records = Array.isArray(payload?.data) ? payload.data : [];
+      const posts = records.flatMap((record) => {
+        try {
+          return [normalizePostSummary(record, config)];
+        } catch (error) {
+          if (error instanceof BackendError && error.status === 404) return [];
+          throw error;
+        }
+      });
+
+      const result = {
+        posts,
+        page: Number(payload?.page || page),
+        limit: Number(payload?.limit || limit),
+        total: Number(payload?.total ?? posts.length),
+      };
+      // A backend that ignores `topic=` returns the whole archive; throwing leaves
+      // nothing cached. A page past the topic's last page is not a page either, and
+      // an empty topic has only a first one.
+      if (
+        !topicResultBelongsToTopic(slug, posts) ||
+        (page > 1 && (isPastTheEnd(result) || result.total === 0))
+      ) {
+        throw topicNotFound();
+      }
+
+      return result;
+    });
+  };
+
+  // One request per topic, then served from the cache: the topic routes share a
+  // small per-IP rate limit with every other topic request this gateway makes. An
+  // unknown topic throws and is never stored.
+  const getPublicTopic = (slug) => {
+    if (!isTopicSlug(slug)) return Promise.reject(topicNotFound());
+
+    return cache.load(`topic:${slug}`, async () => {
+      try {
+        const payload = await requestJson(toTopicApiPath(slug));
+        return normalizeTopicDetail(payload?.data ?? payload, slug);
+      } catch (error) {
+        if (error instanceof BackendError && !error.transient && error.status !== 404) {
+          throw topicNotFound();
+        }
+        throw error;
+      }
+    });
+  };
+
+  // The visible topics, in the backend's order, from one cached request. The
+  // sitemap reads this instead of asking for each topic.
+  const listPublicTopics = () =>
+    cache.load('topics:list', async () => {
+      const payload = await requestJson('/topics');
+      const records = Array.isArray(payload?.data) ? payload.data : [];
+      return records.flatMap((record) => {
+        const name = normalizeOptionalText(record?.name);
+        const postCount = record?.post_count;
+        if (!isTopicSlug(record?.slug) || !name) return [];
+        if (!Number.isInteger(postCount) || postCount < 0) return [];
+        return [{ slug: record.slug, name, postCount }];
+      });
+    });
+
   const listAllPublishedPosts = ({ limit = 100 } = {}) =>
     cache.load(`posts:all:${limit}`, async () => {
       const first = await listPublishedPosts({ page: 1, limit });
@@ -607,6 +729,9 @@ export const createBackendClient = (
     listAllPublishedPosts,
     listAuthorPostSummaries,
     listTagPostSummaries,
+    listTopicPostSummaries,
+    getPublicTopic,
+    listPublicTopics,
     listPublicSeries,
     listAllPublicSeries,
     getPublicSeries,

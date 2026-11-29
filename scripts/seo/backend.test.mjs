@@ -696,3 +696,248 @@ describe('createCache', () => {
     expect(loader).toHaveBeenCalledTimes(502);
   });
 });
+
+const topicRef = { id: 3, slug: 'engineering', name: 'Engineering' };
+
+const topicDetail = (overrides = {}) => ({
+  id: 3,
+  slug: 'engineering',
+  name: 'Engineering',
+  description: 'How software gets built.',
+  hidden: false,
+  post_count: 12,
+  top_authors: [
+    { id: 7, name: 'Ada', avatar_url: 'https://cdn.example.com/a.png', post_count: 5 },
+    { id: 0, name: 'Broken', post_count: 1 },
+  ],
+  ...overrides,
+});
+
+describe('SEO backend adapter topics', () => {
+  it('maps topic and language on posts and summaries', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url) => {
+      const { pathname } = new URL(url);
+      if (pathname === '/posts/summaries') {
+        return jsonResponse({
+          data: [postSummary({ topic: topicRef, language: 'vi' })],
+          page: 1,
+          limit: 9,
+          total: 1,
+        });
+      }
+      return jsonResponse({ data: [post({ topic: topicRef, language: 'en' })], page: 1, limit: 100, total: 1 });
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const summaries = await backend.listPublishedPostSummaries({ page: 1, limit: 9 });
+    expect(summaries.posts[0]).toMatchObject({
+      topic: { slug: 'engineering', name: 'Engineering' },
+      language: 'vi',
+    });
+    const full = await backend.listPublishedPosts({ page: 1, limit: 100 });
+    expect(full.posts[0]).toMatchObject({
+      topic: { slug: 'engineering', name: 'Engineering' },
+      language: 'en',
+    });
+  });
+
+  it('maps a malformed topic or language to null', async () => {
+    const bad = [
+      { id: 1, slug: 'Engineering', name: 'Engineering' },
+      { id: 1, slug: '//evil.com', name: 'Engineering' },
+      { id: 1, slug: 'engineering', name: '  ' },
+      'engineering',
+      null,
+      undefined,
+    ];
+    for (const topic of bad) {
+      const fetchImpl = vi.fn().mockImplementation(async () =>
+        jsonResponse({
+          data: [postSummary({ topic, language: 'fr' })],
+          page: 1,
+          limit: 9,
+          total: 1,
+        }),
+      );
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      const { posts } = await backend.listPublishedPostSummaries({ page: 1, limit: 9 });
+      expect(posts[0].topic).toBeNull();
+      expect(posts[0].language).toBeNull();
+    }
+  });
+
+  it('loads a topic and does not cache an unknown one', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url) => {
+      const { pathname } = new URL(url);
+      return pathname === '/topics/engineering'
+        ? jsonResponse({ data: topicDetail() })
+        : jsonResponse({ error: 'Topic not found' }, 404);
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.getPublicTopic('engineering')).resolves.toEqual({
+      id: 3,
+      slug: 'engineering',
+      name: 'Engineering',
+      description: 'How software gets built.',
+      hidden: false,
+      postCount: 12,
+      topAuthors: [
+        { id: 7, name: 'Ada', avatarUrl: 'https://cdn.example.com/a.png', postCount: 5 },
+      ],
+    });
+    await backend.getPublicTopic('engineering');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(backend.getPublicTopic('nope')).rejects.toMatchObject({
+        status: 404,
+        transient: false,
+      });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks nothing for a slug that is not a slug', async () => {
+    const fetchImpl = vi.fn();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (const slug of ['Engineering', '//evil.com', 'a b', '', 'a'.repeat(65)]) {
+      await expect(backend.getPublicTopic(slug)).rejects.toMatchObject({ status: 404 });
+      await expect(backend.listTopicPostSummaries(slug, { page: 1, limit: 9 })).rejects.toMatchObject({
+        status: 404,
+      });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('treats a topic answered for another slug as unknown', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: topicDetail({ slug: 'design' }) }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.getPublicTopic('engineering')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('keeps a rate limit answer transient and serves a stale topic instead', async () => {
+    let now = 0;
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: topicDetail() }))
+      .mockResolvedValue(jsonResponse({ error: 'rate limited' }, 429));
+    const config = createSeoConfig({});
+    const backend = createBackendClient(config, { fetchImpl, now: () => now });
+
+    await backend.getPublicTopic('engineering');
+    now += config.cacheTtlMs + 1;
+    await expect(backend.getPublicTopic('engineering')).resolves.toMatchObject({ slug: 'engineering' });
+    await expect(backend.getPublicTopic('design')).rejects.toMatchObject({
+      status: 503,
+      transient: true,
+    });
+  });
+
+  it('loads the summaries of a topic filtered by topic', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () =>
+      jsonResponse({
+        data: [postSummary({ topic: topicRef })],
+        page: 2,
+        limit: 9,
+        total: 12,
+      }),
+    );
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(
+      backend.listTopicPostSummaries('engineering', { page: 2, limit: 9 }),
+    ).resolves.toMatchObject({ page: 2, limit: 9, total: 12, posts: [{ id: 76 }] });
+
+    const requested = new URL(fetchImpl.mock.calls[0][0]);
+    expect(requested.pathname).toBe('/posts/summaries');
+    expect([...requested.searchParams.keys()]).toEqual(['topic', 'page', 'limit', 'status']);
+    expect(requested.searchParams.get('topic')).toBe('engineering');
+    expect(requested.searchParams.get('status')).toBe('published');
+
+    await backend.listTopicPostSummaries('engineering', { page: 2, limit: 9 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses, and does not cache, a result whose posts do not carry the topic', async () => {
+    const bodies = [
+      // Whole archive: posts of other topics, or of none.
+      { data: [postSummary({ topic: { id: 9, slug: 'design', name: 'Design' } })], page: 1, limit: 9, total: 40 },
+      { data: [postSummary({ topic: null })], page: 1, limit: 9, total: 40 },
+      {
+        data: [postSummary({ topic: topicRef }), postSummary({ id: 77, topic: null })],
+        page: 1,
+        limit: 9,
+        total: 40,
+      },
+    ];
+    for (const body of bodies) {
+      const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(body));
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await expect(
+          backend.listTopicPostSummaries('engineering', { page: 1, limit: 9 }),
+        ).rejects.toMatchObject({ status: 404, transient: false });
+      }
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('refuses, and does not cache, a topic page past the end', async () => {
+    for (const body of [
+      { data: [], page: 5, limit: 9, total: 12 },
+      { data: [], page: 5, limit: 9, total: 0 },
+    ]) {
+      const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(body));
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await expect(
+          backend.listTopicPostSummaries('engineering', { page: 5, limit: 9 }),
+        ).rejects.toMatchObject({ status: 404, transient: false });
+      }
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('returns page 1 of an empty topic', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(
+      backend.listTopicPostSummaries('engineering', { page: 1, limit: 9 }),
+    ).resolves.toMatchObject({ posts: [], total: 0 });
+  });
+
+  it('loads the visible topic list in one cached request', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () =>
+      jsonResponse({
+        data: [
+          { id: 3, slug: 'engineering', name: 'Engineering', description: 'x', post_count: 12 },
+          { id: 4, slug: 'ai', name: 'AI', description: '', post_count: 0 },
+          { id: 5, slug: 'Bad Slug', name: 'Bad', post_count: 2 },
+          { id: 6, slug: 'design', name: '  ', post_count: 2 },
+          { id: 7, slug: 'life', name: 'Life', post_count: 'many' },
+        ],
+      }),
+    );
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const expected = [
+      { slug: 'engineering', name: 'Engineering', postCount: 12 },
+      { slug: 'ai', name: 'AI', postCount: 0 },
+    ];
+    await expect(backend.listPublicTopics()).resolves.toEqual(expected);
+    await expect(backend.listPublicTopics()).resolves.toEqual(expected);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(new URL(fetchImpl.mock.calls[0][0]).pathname).toBe('/topics');
+  });
+});

@@ -1,4 +1,10 @@
-import { toCanonicalUrl, toPublicAuthorPath, toPublicPostPath, toPublicTagPath } from './urls.mjs';
+import {
+  toCanonicalUrl,
+  toPublicAuthorPath,
+  toPublicPostPath,
+  toPublicTagPath,
+  toPublicTopicPath,
+} from './urls.mjs';
 
 export const escapeHtml = (value) =>
   String(value ?? '')
@@ -152,6 +158,40 @@ export const createTagSchemas = ({ config, origin, tag, total, posts = [] }) => 
         { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
         { '@type': 'ListItem', position: 2, name: 'Blog', item: `${origin}/blog` },
         { '@type': 'ListItem', position: 3, name, item: tagUrl },
+      ],
+    },
+  ];
+};
+
+export const createTopicSchemas = ({ config, origin, topic, total, posts = [] }) => {
+  const topicUrl = toCanonicalUrl(origin, toPublicTopicPath(topic.slug));
+
+  return [
+    ...createSiteSchemas({ config, origin }),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      '@id': `${topicUrl}#collection`,
+      url: topicUrl,
+      name: topic.name,
+      description: topic.description || `Blogs about ${topic.name} on ${config.siteName}.`,
+      inLanguage: config.language,
+      isPartOf: { '@id': `${origin}/blog#blog` },
+      numberOfItems: total,
+      hasPart: posts.map((post) => ({
+        '@type': 'BlogPosting',
+        headline: post.title,
+        url: toCanonicalUrl(origin, toPublicPostPath(post.id)),
+        datePublished: post.createdAt,
+      })),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+        { '@type': 'ListItem', position: 2, name: 'Blog', item: `${origin}/blog` },
+        { '@type': 'ListItem', position: 3, name: topic.name, item: topicUrl },
       ],
     },
   ];

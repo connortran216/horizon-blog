@@ -5,6 +5,7 @@ import {
   AUTHOR_PAGE_SIZE,
   BLOG_PAGE_SIZE,
   TAG_SITEMAP_MIN_POSTS,
+  TOPIC_SITEMAP_MIN_POSTS,
   toPublicPostPath,
   toPublicTagPath,
 } from './urls.mjs';
@@ -248,5 +249,87 @@ Sitemap: https://blog.connortran.io.vn/sitemap.xml
     expect(rss).toContain('<category>api</category>');
     expect(rss).not.toContain('X-Amz-');
     expect(rss).not.toContain('/analytics');
+  });
+});
+
+describe('SEO sitemap topics', () => {
+  const topicPosts = (count, topic, offset = 0) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...posts[0],
+      id: 100 + offset + index,
+      tags: [],
+      topic,
+    }));
+  const engineering = { slug: 'engineering', name: 'Engineering' };
+  const locations = (xml) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+
+  it('lists visible topics with at least one published post', () => {
+    const sitemap = renderSitemap({
+      origin,
+      posts: [...topicPosts(1, engineering), ...topicPosts(2, { slug: 'ai', name: 'AI' }, 10)],
+      topics: [
+        { slug: 'engineering', name: 'Engineering', postCount: 1 },
+        { slug: 'ai', name: 'AI', postCount: 2 },
+      ],
+    });
+
+    expect(TOPIC_SITEMAP_MIN_POSTS).toBe(1);
+    expect(locations(sitemap)).toContain(`${origin}/topics/engineering`);
+    expect(locations(sitemap)).toContain(`${origin}/topics/ai`);
+    // Sorted by slug, ahead of nothing else changing.
+    expect(locations(sitemap).indexOf(`${origin}/topics/ai`)).toBeLessThan(
+      locations(sitemap).indexOf(`${origin}/topics/engineering`),
+    );
+  });
+
+  it('leaves out a topic that is not in the visible list', () => {
+    // A hidden topic's posts still carry it, but the API never lists it.
+    const sitemap = renderSitemap({
+      origin,
+      posts: [...topicPosts(3, engineering), ...topicPosts(3, { slug: 'secret', name: 'Secret' }, 10)],
+      topics: [{ slug: 'engineering', name: 'Engineering', postCount: 3 }],
+    });
+
+    expect(sitemap).toContain(`${origin}/topics/engineering`);
+    expect(sitemap).not.toContain('/topics/secret');
+  });
+
+  it('leaves out a visible topic with no published posts', () => {
+    const draft = { ...topicPosts(1, { slug: 'ai', name: 'AI' })[0], status: 'draft' };
+    const sitemap = renderSitemap({
+      origin,
+      posts: [...topicPosts(1, engineering), draft],
+      topics: [
+        { slug: 'engineering', name: 'Engineering', postCount: 1 },
+        { slug: 'ai', name: 'AI', postCount: 0 },
+        { slug: 'life', name: 'Life', postCount: 0 },
+      ],
+    });
+
+    expect(sitemap).not.toContain('/topics/ai');
+    expect(sitemap).not.toContain('/topics/life');
+  });
+
+  it('paginates a large topic like /blog', () => {
+    const count = BLOG_PAGE_SIZE * 2 + 1;
+    const sitemap = renderSitemap({
+      origin,
+      posts: topicPosts(count, engineering),
+      topics: [{ slug: 'engineering', name: 'Engineering', postCount: count }],
+    });
+    const topicLocations = locations(sitemap).filter((loc) => loc.includes('/topics/'));
+
+    expect(topicLocations).toEqual([
+      `${origin}/topics/engineering`,
+      `${origin}/topics/engineering?page=2`,
+      `${origin}/topics/engineering?page=3`,
+    ]);
+  });
+
+  it('renders no topic entry without a topic list or for posts with no topic', () => {
+    const sitemap = renderSitemap({ origin, posts: topicPosts(2, null) });
+
+    expect(sitemap).not.toContain('/topics/');
+    expect(renderSitemap({ origin, posts: topicPosts(2, engineering) })).not.toContain('/topics/');
   });
 });
