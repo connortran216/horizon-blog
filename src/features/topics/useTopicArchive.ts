@@ -89,7 +89,7 @@ export const useTopicArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
           setNotFound(true)
           return
         }
-        console.error('Failed to load topic:', failure)
+        // Logged once, by the repository that made the request.
         setError('This topic could not load right now.')
       } finally {
         if (!cancelled) setTopicLoading(false)

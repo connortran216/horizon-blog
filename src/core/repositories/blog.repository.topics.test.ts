@@ -60,6 +60,27 @@ describe('getPublicTopic', () => {
     expect(result.statusCode).toBe(404)
   })
 
+  it('does not log an ordinary 404', async () => {
+    vi.spyOn(apiService, 'get').mockRejectedValue(new ApiError('Topic not found', 404))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    await repository.getPublicTopic('nope')
+
+    expect(error).not.toHaveBeenCalled()
+  })
+
+  it('logs any other failure once', async () => {
+    vi.spyOn(apiService, 'get').mockRejectedValue(new ApiError('Too many requests', 429))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    const result = await repository.getPublicTopic('engineering')
+
+    expect(result.statusCode).toBe(429)
+    expect(error).toHaveBeenCalledTimes(1)
+  })
+
   it('treats an answer for a different slug as unknown', async () => {
     vi.spyOn(apiService, 'get').mockResolvedValue({ data: { ...detail.data, slug: 'design' } })
     vi.spyOn(console, 'error').mockImplementation(() => undefined)

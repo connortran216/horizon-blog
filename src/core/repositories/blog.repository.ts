@@ -1089,11 +1089,15 @@ export class ApiBlogRepository implements IBlogRepository {
 
       return { success: true, data: topic }
     } catch (error: unknown) {
-      console.error(`Failed to fetch topic "${slug}":`, error)
+      const statusCode = this.getStatusCode(error)
+      // An unknown topic is an ordinary answer, not a failure worth a log line; the
+      // caller shows it. Any other failure is logged here, once, and the hook does not
+      // repeat it.
+      if (statusCode !== 404) console.error(`Failed to fetch topic "${slug}":`, error)
       return {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch topic',
-        statusCode: this.getStatusCode(error),
+        statusCode,
       }
     }
   }
