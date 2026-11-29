@@ -129,7 +129,7 @@ export const SignatureStory = forwardRef<HTMLElement, SignatureStoryProps>(funct
         <Box display="flex" flexDirection="column" gap={space[4]}>
           <PostKickerRow label={resolvedLabel} topic={post.topic} />
 
-          <Heading as={titleAs} recipe={compactTitle ? 'sectionTitle' : presentation.titleRecipe}>
+          <Heading as={titleAs} recipe={compactTitle ? 'sectionTitle' : presentation.titleRecipe} lang={post.metadata.language ?? undefined}>
             <ActionLink
               to={post.href}
               underline="hover"
@@ -141,7 +141,11 @@ export const SignatureStory = forwardRef<HTMLElement, SignatureStoryProps>(funct
           </Heading>
 
           {excerpt ? (
-            <Text recipe="body" lineClamp={presentation.excerptLines}>
+            <Text
+ recipe="body"
+ lineClamp={presentation.excerptLines}
+ lang={post.metadata.language ?? undefined}
+ >
               {excerpt}
             </Text>
           ) : null}

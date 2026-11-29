@@ -53,7 +53,18 @@ export const samplePost: PostSummary = {
     author: sampleAuthor,
     publishedAt: '2026-08-14T09:00:00.000Z',
     readingMinutes: 9,
+    language: 'en',
   },
+}
+
+/** A Vietnamese post: the language label reads "Vietnamese" and the title carries `lang="vi"`. */
+export const samplePostInVietnamese: PostSummary = {
+  ...samplePost,
+  id: 'sample-post-vi',
+  href: '/blog/sample-post-vi',
+  title: 'Sample bai viet: mot yeu cau tim thay may chu nhu the nao',
+  excerpt: 'Sample excerpt in Vietnamese: hanh trinh cua mot yeu cau tu trinh duyet den may chu.',
+  metadata: { ...samplePost.metadata, language: 'vi' },
 }
 
 /** Long title, long excerpt, diacritics. The clamping and wrapping case. */

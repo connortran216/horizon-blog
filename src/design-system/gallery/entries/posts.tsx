@@ -25,6 +25,7 @@ import {
   sampleAuthor,
   sampleAuthorWithoutAvatar,
   sampleFilterTags,
+  samplePostInVietnamese,
   samplePostWithLinkedTags,
   samplePostWithTopic,
   sampleSortOptions,
@@ -52,7 +53,12 @@ function AuthorIdentityEntry({ state }: { readonly state: string }) {
 
 function PostMetadataEntry({ state }: { readonly state: string }) {
   const gallery = useGallery()
-  const post = state === 'inside a Series' ? samplePostInSeries : gallery.post
+  const post =
+    state === 'inside a Series'
+      ? samplePostInSeries
+      : state === 'language label'
+        ? samplePostInVietnamese
+        : gallery.post
 
   return <PostMetadata metadata={post.metadata} withAuthorAvatar showSeries />
 }
@@ -97,6 +103,10 @@ function PostCardEntry({ state }: { readonly state: string }) {
 
   if (state === 'with topic') {
     return <PostCard post={samplePostWithTopic} label="Most read" />
+  }
+
+  if (state === 'language label') {
+    return <PostCard post={samplePostInVietnamese} />
   }
 
   /* `coverFit="contain"`: artwork whose composition must not be cut. */

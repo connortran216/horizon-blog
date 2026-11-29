@@ -40,6 +40,16 @@ export interface PostSeriesReference {
   readonly href?: string
 }
 
+/** The languages a post can be written in. */
+export type PostLanguageCode = 'en' | 'vi'
+
+/** `English` / `Vietnamese`, or `null` for a language that is not known. */
+export function postLanguageLabel(language: PostLanguageCode | null | undefined): string | null {
+  if (language === 'en') return 'English'
+  if (language === 'vi') return 'Vietnamese'
+  return null
+}
+
 /** Every fact a post surface may show above or below the title. */
 export interface PostMetadataContent {
   readonly author?: AuthorIdentity | null
@@ -48,6 +58,8 @@ export interface PostMetadataContent {
   /** ISO-8601. Used only when there is no publication date. */
   readonly updatedAt?: string | null
   readonly readingMinutes?: number | null
+  /** The post's language. `null` (not classified yet) or absent draws nothing. */
+  readonly language?: PostLanguageCode | null
   readonly series?: PostSeriesReference | null
 }
 
@@ -267,7 +279,7 @@ export function seriesPositionLabel(series: PostSeriesReference): string {
 /* Metadata line                                                              */
 /* -------------------------------------------------------------------------- */
 
-export type PostMetadataItemKind = 'author' | 'date' | 'readingTime' | 'series'
+export type PostMetadataItemKind = 'author' | 'date' | 'readingTime' | 'language' | 'series'
 
 export interface PostMetadataItem {
   readonly kind: PostMetadataItemKind
@@ -291,7 +303,7 @@ export interface PostMetadataOptions {
 /**
  * The metadata line, as an ordered list of the facts that actually exist.
  *
- * Order is fixed - author, date, reading time, Series - because a reader
+ * Order is fixed - author, date, reading time, language, Series - because a reader
  * scanning a grid of cards should find the same fact in the same position on
  * every one of them. Absent facts are dropped rather than rendered as a dash,
  * so a card with no reading estimate is shorter instead of emptier.
@@ -334,6 +346,12 @@ export function postMetadataItems(
 
   if (reading) {
     items.push({ kind: 'readingTime', label: reading })
+  }
+
+  const language = postLanguageLabel(content.language)
+
+  if (language) {
+    items.push({ kind: 'language', label: language, srPrefix: 'Language' })
   }
 
   if (showSeries && content.series) {
