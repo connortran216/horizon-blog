@@ -319,7 +319,6 @@ const BlogReaderFrame = ({
                   </ActionLink>
                 </Box>
               ) : null}
-
             </Stack>
           }
           title={

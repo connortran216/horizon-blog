@@ -112,9 +112,7 @@ function ReaderFrameEntry({ state }: { readonly state: string }) {
       onRetry={noop}
       identity={<Text recipe="metadata">Back to the archive</Text>}
       title={
-        <Heading recipe="pageTitle">
-          {isVietnamese ? VIETNAMESE_TITLE : gallery.post.title}
-        </Heading>
+        <Heading recipe="pageTitle">{isVietnamese ? VIETNAMESE_TITLE : gallery.post.title}</Heading>
       }
       metadata={<PostMetadata metadata={gallery.post.metadata} withAuthorAvatar />}
       cover={

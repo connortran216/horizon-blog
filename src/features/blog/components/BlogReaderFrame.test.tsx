@@ -458,7 +458,9 @@ describe('BlogReaderFrame', () => {
       )
 
       expect(markup).not.toMatch(/<article[^>]*\slang=/)
-      expect(markup).toMatch(new RegExp(`<div[^>]*\\slang="${language}"[^>]*>(<style[^>]*>[^<]*</style>)*<h1`))
+      expect(markup).toMatch(
+        new RegExp(`<div[^>]*\\slang="${language}"[^>]*>(<style[^>]*>[^<]*</style>)*<h1`),
+      )
       expect(markup.match(/\slang="/g)).toHaveLength(2)
     }
   })
