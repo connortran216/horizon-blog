@@ -3,11 +3,14 @@ import {
   AUTHOR_PAGE_SIZE,
   BLOG_PAGE_SIZE,
   TAG_SITEMAP_MIN_POSTS,
+  TOPIC_SITEMAP_MIN_POSTS,
+  isTopicSlug,
   resolvePublicTagKey,
   toCanonicalUrl,
   toPublicPostPath,
   toPublicSeriesPath,
   toPublicTagPath,
+  toPublicTopicPath,
 } from './urls.mjs';
 
 const SERIES_PAGE_SIZE = 9;
@@ -57,7 +60,7 @@ Allow: /
 Sitemap: ${toCanonicalUrl(origin, '/sitemap.xml')}
 `;
 
-export const renderSitemap = ({ origin, posts, series = [] }) => {
+export const renderSitemap = ({ origin, posts, series = [], topics = [] }) => {
   const published = posts.filter((post) => post.status === 'published');
   const urls = [
     { location: toCanonicalUrl(origin, '/') },
@@ -92,7 +95,14 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
 
   const postsByAuthor = new Map();
   const postsByTag = new Map();
+  const postsByTopic = new Map();
   for (const post of published) {
+    if (post.topic?.slug) {
+      const group = postsByTopic.get(post.topic.slug) ?? [];
+      group.push(post);
+      postsByTopic.set(post.topic.slug, group);
+    }
+
     // Counted from the published posts already loaded, never from the tag list's
     // `usage_count`, which can be a week stale and may include drafts.
     // Grouped by key, the tag's canonical name, and only for names the gateway
@@ -138,6 +148,23 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
       origin,
       basePath: toPublicTagPath(tag),
       posts: tagPosts,
+      pageSize: BLOG_PAGE_SIZE,
+    });
+  }
+
+  // `topics` is the visible list (hidden topics are never returned), and the counts
+  // come from the published posts already loaded, so one request to `/topics` is the
+  // sitemap's whole cost. A visible topic with no post is an empty page the gateway
+  // serves noindex, and a post whose topic is not in the list adds nothing.
+  for (const { slug } of [...topics].sort((left, right) => left.slug.localeCompare(right.slug))) {
+    if (!isTopicSlug(slug)) continue;
+    const topicPosts = postsByTopic.get(slug) ?? [];
+    if (topicPosts.length < TOPIC_SITEMAP_MIN_POSTS) continue;
+    addPaginatedUrls({
+      urls,
+      origin,
+      basePath: toPublicTopicPath(slug),
+      posts: topicPosts,
       pageSize: BLOG_PAGE_SIZE,
     });
   }

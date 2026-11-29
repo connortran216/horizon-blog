@@ -26,6 +26,7 @@ import {
   sampleAuthorWithoutAvatar,
   sampleFilterTags,
   samplePostWithLinkedTags,
+  samplePostWithTopic,
   sampleSortOptions,
 } from '../../patterns/posts/fixtures'
 import { useGallery } from '../GalleryContext'
@@ -61,17 +62,22 @@ function SignatureStoryEntry({ state }: { readonly state: string }) {
 
   return (
     <SignatureStory
-      post={gallery.post}
+      post={state === 'with topic' ? samplePostWithTopic : gallery.post}
       label="Latest"
       coverFit={state === 'complete artwork' ? 'contain' : undefined}
     />
   )
 }
 
-function FeaturedStoryEntry() {
+function FeaturedStoryEntry({ state }: { readonly state: string }) {
   const gallery = useGallery()
 
-  return <FeaturedStory post={gallery.post} label="Featured" />
+  return (
+    <FeaturedStory
+      post={state === 'with topic' ? samplePostWithTopic : gallery.post}
+      label="Featured"
+    />
+  )
 }
 
 function PostCardEntry({ state }: { readonly state: string }) {
@@ -81,12 +87,16 @@ function PostCardEntry({ state }: { readonly state: string }) {
     return <PostCard post={samplePostWithoutMedia} />
   }
 
-  if (state === 'many topics') {
+  if (state === 'many tags') {
     return <PostCard post={samplePostWithManyTags} />
   }
 
-  if (state === 'linked topics') {
+  if (state === 'linked tags') {
     return <PostCard post={samplePostWithLinkedTags} />
+  }
+
+  if (state === 'with topic') {
+    return <PostCard post={samplePostWithTopic} label="Most read" />
   }
 
   /* `coverFit="contain"`: artwork whose composition must not be cut. */

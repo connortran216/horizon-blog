@@ -409,4 +409,39 @@ describe('BlogReaderFrame', () => {
     expect(markup).toContain('This blog did not load')
     expect(markup).toContain('href="/blog"')
   })
+
+  it('links the topic above the title', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={{ ...post, topic: { id: 3, slug: 'engineering', name: 'Engineering' } }}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="View archive"
+      />,
+    )
+
+    const link = markup.indexOf('href="/topics/engineering"')
+
+    expect(link).toBeGreaterThan(-1)
+    expect(markup).toContain('aria-label="Topic: Engineering"')
+    expect(link).toBeLessThan(markup.indexOf('<h1'))
+  })
+
+  it('renders no topic line for a post without one', () => {
+    for (const topic of [undefined, null, { id: 1, slug: 'Bad Slug', name: 'Bad' }]) {
+      const markup = render(
+        <BlogReaderFrame
+          post={{ ...post, topic }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="View archive"
+        />,
+      )
+
+      expect(markup).not.toContain('/topics/')
+      expect(markup).not.toContain('Topic:')
+    }
+  })
 })

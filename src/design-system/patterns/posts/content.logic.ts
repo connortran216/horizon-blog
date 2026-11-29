@@ -83,6 +83,11 @@ export interface PostSummary {
    * omits it. The "+N more" overflow chip is never a link.
    */
   readonly tagHrefs?: Readonly<Record<string, string>>
+  /**
+   * The post's topic and the router path of its page. Drawn as a kicker link above
+   * the title; absent or null draws nothing.
+   */
+  readonly topic?: { readonly name: string; readonly href: string } | null
   readonly metadata: PostMetadataContent
 }
 
@@ -390,6 +395,6 @@ export function visibleTags(
     visible,
     overflowCount,
     overflowLabel: overflowCount > 0 ? `+${overflowCount} more` : null,
-    overflowSrLabel: overflowCount > 0 ? `${pluralise(overflowCount, 'more topic')}` : null,
+    overflowSrLabel: overflowCount > 0 ? `${pluralise(overflowCount, 'more tag')}` : null,
   }
 }

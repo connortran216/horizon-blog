@@ -18,6 +18,7 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
 const AuthorArchive = lazy(() => import('./pages/AuthorArchive'))
 const Tag = lazy(() => import('./pages/Tag'))
+const Topic = lazy(() => import('./pages/Topic'))
 const BlogEditor = lazy(() => import('./pages/BlogEditor'))
 const PublishBlog = lazy(() => import('./pages/PublishBlog'))
 const Profile = lazy(() => import('./pages/Profile'))
@@ -32,6 +33,7 @@ const NotFound = lazy(() => import('./features/errors/pages/NotFoundPage'))
 const AccessManagement = lazy(
   () => import('./features/access-management/pages/AccessManagementPage'),
 )
+const TopicAdmin = lazy(() => import('./pages/TopicAdmin'))
 
 const Routes = () => {
   return (
@@ -52,6 +54,7 @@ const Routes = () => {
         <Route path="/series/:slug" element={<Series />} />
         <Route path="/authors/:authorName" element={<AuthorArchive />} />
         <Route path="/tags/:tag" element={<Tag />} />
+        <Route path="/topics/:topic" element={<Topic />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/about" element={<About />} />
         <Route path="/write" element={<Write />} />
@@ -131,6 +134,14 @@ const Routes = () => {
           element={
             <ProtectedRoute requiredPermission="roles:assign">
               <AccessManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/topics"
+          element={
+            <ProtectedRoute requiredPermission="taxonomy:manage">
+              <TopicAdmin />
             </ProtectedRoute>
           }
         />

@@ -14,9 +14,11 @@
  */
 
 import {
+  isTopicSlug,
   resolvePublicTagKey,
   toPublicPostPath,
   toPublicTagPath,
+  toPublicTopicPath,
   type BlogPostSummary,
 } from '../../core'
 import { extractPreviewText } from '../../core'
@@ -28,6 +30,8 @@ export interface PostSummaryOptions {
   readonly coverSizes?: string
   /** Drop the author from the metadata line - an author archive, for instance. */
   readonly withAuthor?: boolean
+  /** Drop the topic kicker - a topic's own page, where every card shares it. */
+  readonly withTopic?: boolean
 }
 
 /**
@@ -148,7 +152,7 @@ function tagHrefsFrom(tags: readonly string[]): Record<string, string> {
 export function toPostSummary(
   post: BlogPostSummary,
   media: ResolvedMediaSource | undefined,
-  { coverSizes, withAuthor = true }: PostSummaryOptions = {},
+  { coverSizes, withAuthor = true, withTopic = true }: PostSummaryOptions = {},
 ): PostSummary {
   return {
     id: String(post.id),
@@ -158,6 +162,10 @@ export function toPostSummary(
     cover: postCoverFrom(media, post.title, coverSizes),
     tags: post.tags ?? [],
     tagHrefs: tagHrefsFrom(post.tags ?? []),
+    topic:
+      withTopic && post.topic && isTopicSlug(post.topic.slug)
+        ? { name: post.topic.name, href: toPublicTopicPath(post.topic.slug) }
+        : null,
     metadata: {
       author: withAuthor
         ? { name: post.author.username, avatarUrl: post.author.avatar ?? null }

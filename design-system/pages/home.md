@@ -20,7 +20,12 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
 
 - the first screen is the synapse field itself, edge to edge, with the message on it
 - the Signature below it is the real blog preview; the hero itself carries no post
-- order below the hero: Signature, Most read, Recent blogs, Series
+- order below the hero: Signature, Browse by topic, Most read, Recent blogs, Series
+- Browse by topic is a row of link chips, one per topic that has at least one blog (the count sits in
+  each chip), in the backend's order, each leading to its topic page. It loads itself and renders
+  nothing - no heading, no gap - while loading, on any failure (a 429 included), and when no topic
+  has a blog; nothing else on the page waits for it. It enters with `Reveal` and `Stagger` and simply
+  appears under reduced motion. It is not a navigation landmark.
 - Most read sits between the Signature and Recent blogs, is fed by the backend's most-read list, and
   is hidden entirely when it is absent: a `latest` answer, an empty list, a failed or malformed
   request, or one slower than 3 seconds leave no heading, no gap, no error and no retry. The

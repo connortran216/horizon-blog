@@ -1,10 +1,14 @@
 import { buildExcerpt } from './content.mjs';
 import {
+  isTopicSlug,
   legacyAuthorSlug,
+  normalizePostLanguage,
   normalizeTagKey,
   slugifyAuthorName,
   tagResultBelongsToTag,
   toPublicAuthorPath,
+  toTopicApiPath,
+  topicResultBelongsToTopic,
 } from './urls.mjs';
 
 /**
@@ -33,6 +37,13 @@ const normalizeSummaryExcerpt = (value) => {
   if (!excerpt) return undefined;
   const cleaned = excerpt.replace(/<br\s*\/\s*/gi, ' ').replace(/^\s*\d+\.\d+\s+/, '');
   return buildExcerpt(cleaned) || undefined;
+};
+
+// A post's topic, or null when the API sent none or a malformed one.
+const normalizeTopicRef = (value) => {
+  if (!value || typeof value !== 'object') return null;
+  const name = normalizeOptionalText(value.name);
+  return isTopicSlug(value.slug) && name ? { slug: value.slug, name } : null;
 };
 
 const canResolveImage = (imageUrl, config) => {
@@ -87,6 +98,8 @@ const normalizePost = (record, config) => {
     tags: Array.isArray(record.tags)
       ? record.tags.map((tag) => normalizeOptionalText(tag?.name)).filter(Boolean)
       : [],
+    topic: normalizeTopicRef(record.topic),
+    language: normalizePostLanguage(record.language),
   };
 };
 
@@ -129,6 +142,40 @@ const normalizePostSummary = (record, config) => {
     },
     tags: Array.isArray(record.tags)
       ? record.tags.map((tag) => normalizeOptionalText(tag?.name)).filter(Boolean)
+      : [],
+    topic: normalizeTopicRef(record.topic),
+    language: normalizePostLanguage(record.language),
+  };
+};
+
+const normalizeTopicAuthor = (record) => {
+  const id = Number(record?.id);
+  const name = normalizeOptionalText(record?.name);
+  const postCount = record?.post_count;
+  if (!Number.isInteger(id) || id <= 0 || !name) return [];
+  if (!Number.isInteger(postCount) || postCount < 0) return [];
+  return [
+    { id, name, avatarUrl: normalizeOptionalText(record?.avatar_url), postCount },
+  ];
+};
+
+const topicNotFound = () =>
+  new BackendError('Topic not found', { status: 404, transient: false });
+
+const normalizeTopicDetail = (record, slug) => {
+  const id = record?.id;
+  const name = normalizeOptionalText(record?.name);
+  // An answer for another slug is not this topic's page.
+  if (!Number.isInteger(id) || id <= 0 || record?.slug !== slug || !name) throw topicNotFound();
+  return {
+    id,
+    slug,
+    name,
+    description: normalizeOptionalText(record.description) ?? '',
+    hidden: record.hidden === true,
+    postCount: Number.isInteger(record.post_count) && record.post_count >= 0 ? record.post_count : 0,
+    topAuthors: Array.isArray(record.top_authors)
+      ? record.top_authors.flatMap(normalizeTopicAuthor).slice(0, 5)
       : [],
   };
 };
@@ -224,10 +271,12 @@ export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENT
 
   // `cacheable` lets a caller keep a value out of the cache (a page past the end of
   // a listing) while still returning it and still sharing the in-flight load.
-  const load = async (key, loader, { cacheable = () => true } = {}) => {
+  // `force` reloads even a fresh entry, and lets a failure through instead of
+  // answering with the old value: a refresh that cannot reach the backend should say so.
+  const load = async (key, loader, { cacheable = () => true, force = false } = {}) => {
     const cached = values.get(key);
     const age = cached ? now() - cached.timestamp : Infinity;
-    if (cached && age < ttlMs) {
+    if (!force && cached && age < ttlMs) {
       // A fresh hit moves to the back of the eviction order, so a hot entry (home,
       // archive) is not evicted by a flood of distinct keys.
       values.delete(key);
@@ -247,7 +296,7 @@ export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENT
         return value;
       })
       .catch((error) => {
-        if (cached && age < staleTtlMs && error?.transient !== false) {
+        if (!force && cached && age < staleTtlMs && error?.transient !== false) {
           return cached.value;
         }
         throw error;
@@ -260,23 +309,217 @@ export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENT
     return promise;
   };
 
-  return { load };
+  // What the cache holds for a key, fresh or stale, without loading anything.
+  const peek = (key) => {
+    const cached = values.get(key);
+    return cached && now() - cached.timestamp < staleTtlMs ? cached.value : undefined;
+  };
+
+  return { load, peek };
 };
+
+/*
+ * The backend limits `GET /topics` and `GET /topics/:slug` together, per client
+ * address, with `RateLimitMiddleware(100*time.Millisecond, 5)` (views/topic_views.go
+ * RegisterRoutes; middleware/ratelimit.go RateLimiter.isAllowed). The gateway sends
+ * no client address, so every call it makes to those two routes shares one bucket.
+ *
+ * isAllowed refuses a call only when five calls in a row each arrived less than
+ * 100 ms after the one before; any gap of 100 ms or more starts the count again. The
+ * pacer below releases at most one call per TOPIC_ROUTE_MIN_INTERVAL_MS, so every
+ * gap is 150 ms at the sender. A refusal would need five consecutive gaps each to
+ * shrink by 50 ms or more on the way (network jitter), never a burst of our own.
+ * Queued calls wait their turn; they are never sent early.
+ */
+export const BACKEND_TOPIC_RATE_MS = 100;
+export const TOPIC_ROUTE_MIN_INTERVAL_MS = 150;
+// Calls waiting for a send slot: a full queue is a wait of 50 x 150 ms = 7.5 s for the
+// last of them; a call that finds it full gets a 503 at once instead.
+export const TOPIC_ROUTE_QUEUE_MAX = 50;
+// Slugs the visible topic list does not carry (hidden or made up): one lookup at a
+// time, a few waiting, so a flood of invented slugs cannot crowd out real topics.
+export const UNKNOWN_TOPIC_IN_FLIGHT_MAX = 1;
+export const UNKNOWN_TOPIC_QUEUE_MAX = 5;
+// Slugs the backend answered 404 for, remembered apart from the main cache.
+export const NEGATIVE_CACHE_MAX_ENTRIES = 200;
+export const NEGATIVE_CACHE_TTL_MS = 60 * 1000;
+// Slugs the backend has answered with a topic, remembered (bounded, least recently
+// used out first) so they keep the main queue when no visible list is at hand.
+export const KNOWN_TOPIC_MAX_ENTRIES = 200;
+
+// After this many normal releases in a row, the next one goes to the oldest waiting
+// low call, so steady normal traffic cannot starve it for good.
+export const LOW_PRIORITY_TURN_EVERY = 4;
+// A low call still waiting after this long is turned away with the busy answer, which
+// frees what it held (a lane slot) for the next lookup.
+export const LOW_PRIORITY_MAX_WAIT_MS = 5 * 1000;
+
+const busyError = () =>
+  new BackendError('Backend topic requests are busy; try again shortly', {
+    status: 503,
+    transient: true,
+  });
+
+/**
+ * Releases queued callers one per `intervalMs`, first come first served within a
+ * priority. `acquire` resolves when the caller may send, and rejects at once, with
+ * a transient 503, when that priority's queue is full. Normal callers go first, but
+ * every `lowTurnEvery`th release in a row goes to the oldest low caller waiting, and
+ * a low caller waiting longer than `lowMaxWaitMs` is rejected with the same 503.
+ */
+export const createPacer = ({
+  intervalMs = TOPIC_ROUTE_MIN_INTERVAL_MS,
+  queueMax = TOPIC_ROUTE_QUEUE_MAX,
+  lowQueueMax = UNKNOWN_TOPIC_IN_FLIGHT_MAX,
+  lowTurnEvery = LOW_PRIORITY_TURN_EVERY,
+  lowMaxWaitMs = LOW_PRIORITY_MAX_WAIT_MS,
+  clock = () => performance.now(),
+} = {}) => {
+  const queues = { normal: [], low: [] };
+  const limits = { normal: queueMax, low: lowQueueMax };
+  let lastRelease = -Infinity;
+  let normalInARow = 0;
+  let timer;
+
+  const drain = () => {
+    timer = undefined;
+    const lowsTurn = queues.low.length > 0 && normalInARow >= lowTurnEvery;
+    const priority = queues.normal.length > 0 && !lowsTurn ? 'normal' : 'low';
+    const queue = queues[priority];
+    if (queue.length === 0) return;
+    const wait = lastRelease + intervalMs - clock();
+    if (wait > 0) {
+      timer = setTimeout(drain, wait);
+      return;
+    }
+    lastRelease = clock();
+    normalInARow = priority === 'normal' ? normalInARow + 1 : 0;
+    queue.shift().release();
+    if (queues.normal.length > 0 || queues.low.length > 0) {
+      timer = setTimeout(drain, intervalMs);
+    }
+  };
+
+  const acquire = (priority = 'normal') => {
+    const queue = queues[priority];
+    if (queue.length >= limits[priority]) return Promise.reject(busyError());
+    return new Promise((resolve, reject) => {
+      const waiter = { release: resolve };
+      if (priority === 'low') {
+        const deadline = setTimeout(() => {
+          queue.splice(queue.indexOf(waiter), 1);
+          reject(busyError());
+        }, lowMaxWaitMs);
+        waiter.release = () => {
+          clearTimeout(deadline);
+          resolve();
+        };
+      }
+      queue.push(waiter);
+      if (!timer) drain();
+    });
+  };
+
+  return { acquire };
+};
+
+/** At most `inFlightMax` tasks run at once; up to `queueMax` more wait their turn. */
+const createLane = ({ inFlightMax, queueMax }) => {
+  const waiting = [];
+  let running = 0;
+
+  const startNext = () => {
+    while (running < inFlightMax && waiting.length > 0) {
+      const { task, resolve, reject } = waiting.shift();
+      running += 1;
+      Promise.resolve()
+        .then(task)
+        .then(resolve, reject)
+        .finally(() => {
+          running -= 1;
+          startNext();
+        });
+    }
+  };
+
+  const run = (task) => {
+    if (running >= inFlightMax && waiting.length >= queueMax) return Promise.reject(busyError());
+    return new Promise((resolve, reject) => {
+      waiting.push({ task, resolve, reject });
+      startNext();
+    });
+  };
+
+  return { run };
+};
+
+// A small LRU of slugs known not to exist; entries expire after `ttlMs`.
+const createNegativeCache = ({ maxEntries, ttlMs, now }) => {
+  const entries = new Map();
+
+  const has = (key) => {
+    const storedAt = entries.get(key);
+    if (storedAt === undefined) return false;
+    if (now() - storedAt >= ttlMs) {
+      entries.delete(key);
+      return false;
+    }
+    entries.delete(key);
+    entries.set(key, storedAt);
+    return true;
+  };
+
+  const add = (key) => {
+    entries.delete(key);
+    entries.set(key, now());
+    while (entries.size > maxEntries) entries.delete(entries.keys().next().value);
+  };
+
+  return { has, add };
+};
+
+const isTopicRoute = (path) => path === '/topics' || path.startsWith('/topics/');
 
 export const createBackendClient = (
   config,
-  { fetchImpl = globalThis.fetch, now = Date.now } = {},
+  { fetchImpl = globalThis.fetch, now = Date.now, topicPacing = {} } = {},
 ) => {
   const cache = createCache({
     ttlMs: config.cacheTtlMs,
     staleTtlMs: config.staleTtlMs,
     now,
   });
+  const topicPacer = createPacer(topicPacing);
+  const unknownTopicLane = createLane({
+    inFlightMax: UNKNOWN_TOPIC_IN_FLIGHT_MAX,
+    queueMax: UNKNOWN_TOPIC_QUEUE_MAX,
+  });
+  const knownTopics = new Set();
+  // Until a list has loaded once, nothing says which slugs are real (a cold start),
+  // so lookups keep the main queue; afterwards a missing list sends strangers aside.
+  let topicListSeen = false;
+  const rememberKnownTopic = (slug) => {
+    knownTopics.delete(slug);
+    knownTopics.add(slug);
+    if (knownTopics.size > KNOWN_TOPIC_MAX_ENTRIES) {
+      knownTopics.delete(knownTopics.values().next().value);
+    }
+  };
+  const unknownTopics = createNegativeCache({
+    maxEntries: NEGATIVE_CACHE_MAX_ENTRIES,
+    ttlMs: NEGATIVE_CACHE_TTL_MS,
+    now,
+  });
 
-  const requestJson = async (path, options = {}) => {
+  // `priority: 'low'` is for lookups that must never delay a real topic's; they take
+  // a send slot only when no normal call is waiting.
+  const requestJson = async (path, options = {}, { priority = 'normal' } = {}) => {
     let lastError;
 
     for (const host of config.backendHosts) {
+      // Every attempt to a topic route, a retry on the next host included, takes a
+      // slot first. A full queue is a 503 for this caller, not a reason to try on.
+      if (isTopicRoute(path)) await topicPacer.acquire(priority);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), config.requestTimeoutMs);
 
@@ -433,6 +676,113 @@ export const createBackendClient = (
 
       return result;
     });
+
+  const listTopicPostSummaries = (slug, { page = 1, limit = 9 } = {}) => {
+    if (!isTopicSlug(slug) || unknownTopics.has(slug)) return Promise.reject(topicNotFound());
+
+    return cache.load(`topic-summaries:${slug}:${page}:${limit}`, async () => {
+      const query = new URLSearchParams({
+        topic: slug,
+        page: String(page),
+        limit: String(limit),
+        status: 'published',
+      });
+      const payload = await requestJson(`/posts/summaries?${query}`);
+      const records = Array.isArray(payload?.data) ? payload.data : [];
+      const posts = records.flatMap((record) => {
+        try {
+          return [normalizePostSummary(record, config)];
+        } catch (error) {
+          if (error instanceof BackendError && error.status === 404) return [];
+          throw error;
+        }
+      });
+
+      const result = {
+        posts,
+        page: Number(payload?.page || page),
+        limit: Number(payload?.limit || limit),
+        total: Number(payload?.total ?? posts.length),
+      };
+      // A backend that ignores `topic=` returns the whole archive; throwing leaves
+      // nothing cached. A page past the topic's last page is not a page either, and
+      // an empty topic has only a first one.
+      if (
+        !topicResultBelongsToTopic(slug, posts) ||
+        (page > 1 && (isPastTheEnd(result) || result.total === 0))
+      ) {
+        throw topicNotFound();
+      }
+
+      return result;
+    }, {
+      // An empty page 1 is what the backend answers for any slug it does not know
+      // (and for a real topic with no blog yet); caching it would store an entry per
+      // made-up slug. It is a cheap request, and it is the topic call that is shared.
+      cacheable: (result) => result.total > 0,
+    });
+  };
+
+  // The slugs of the visible topic list as the cache holds it, fresh or stale; nothing
+  // is loaded here. Undefined while no list has been loaded (or it has aged out).
+  const peekVisibleTopicSlugs = () => {
+    const topics = cache.peek('topics:list');
+    return topics ? new Set(topics.map((topic) => topic.slug)) : undefined;
+  };
+
+  // One request per topic, then served from the cache. Every call to the topic
+  // routes goes through the pacer (see TOPIC_ROUTE_MIN_INTERVAL_MS). A slug the
+  // cached visible list does not carry (hidden, new, or made up) is looked up in its
+  // own small lane at low priority; so is every slug that has not been seen as a
+  // topic while no list is at hand. A 404 from the backend is remembered for a
+  // minute on every path. An unknown topic throws and is never stored in the main
+  // cache.
+  const getPublicTopic = (slug) => {
+    if (!isTopicSlug(slug)) return Promise.reject(topicNotFound());
+    if (unknownTopics.has(slug)) return Promise.reject(topicNotFound());
+
+    return cache.load(`topic:${slug}`, async () => {
+      const lookup = async (pacing) => {
+        let payload;
+        try {
+          payload = await requestJson(toTopicApiPath(slug), {}, pacing);
+        } catch (error) {
+          if (error instanceof BackendError && !error.transient) {
+            // Only a 404 says the topic does not exist; any other refusal reads as
+            // not found to the visitor without being remembered.
+            if (error.status === 404) unknownTopics.add(slug);
+            else throw topicNotFound();
+          }
+          throw error;
+        }
+        const topic = normalizeTopicDetail(payload?.data ?? payload, slug);
+        rememberKnownTopic(slug);
+        return topic;
+      };
+
+      const visible = peekVisibleTopicSlugs();
+      if (visible ? visible.has(slug) : !topicListSeen || knownTopics.has(slug)) return lookup();
+      return unknownTopicLane.run(() => lookup({ priority: 'low' }));
+    });
+  };
+
+  // The visible topics, in the backend's order, from one cached request. The
+  // sitemap reads this instead of asking for each topic.
+  const listPublicTopics = ({ force = false } = {}) =>
+    cache.load('topics:list', async () => {
+      const payload = await requestJson('/topics');
+      const records = Array.isArray(payload?.data) ? payload.data : [];
+      const topics = records.flatMap((record) => {
+        const name = normalizeOptionalText(record?.name);
+        const postCount = record?.post_count;
+        if (!isTopicSlug(record?.slug) || !name) return [];
+        if (!Number.isInteger(postCount) || postCount < 0) return [];
+        return [{ slug: record.slug, name, postCount }];
+      });
+      topicListSeen = true;
+      topics.forEach((topic) => rememberKnownTopic(topic.slug));
+      return topics;
+    }, { force });
 
   const listAllPublishedPosts = ({ limit = 100 } = {}) =>
     cache.load(`posts:all:${limit}`, async () => {
@@ -607,6 +957,9 @@ export const createBackendClient = (
     listAllPublishedPosts,
     listAuthorPostSummaries,
     listTagPostSummaries,
+    listTopicPostSummaries,
+    getPublicTopic,
+    listPublicTopics,
     listPublicSeries,
     listAllPublicSeries,
     getPublicSeries,

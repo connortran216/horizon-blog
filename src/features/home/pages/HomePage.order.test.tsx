@@ -43,14 +43,20 @@ const series: PublicSeriesSummary = {
   updatedAt: '2026-08-16T00:00:00Z',
 }
 
+const service = vi.hoisted(() => ({
+  mostRead: [] as unknown[],
+  topics: [] as unknown[],
+}))
+
 vi.mock('../../../core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../core')>()
   return {
     ...actual,
-    // Home now also asks for the most-read list; no list means no block.
+    // Home also asks for the most-read list and the topics; no list means no block.
     getBlogService: () => ({
       getPublishedPosts: async () => posts,
-      getMostReadPosts: async () => [],
+      getMostReadPosts: async () => service.mostRead,
+      getPublicTopics: async () => service.topics,
     }),
   }
 })
@@ -84,6 +90,8 @@ describe('HomePage section order', () => {
 
   beforeEach(() => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    service.mostRead = []
+    service.topics = []
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -116,5 +124,47 @@ describe('HomePage section order', () => {
     expect(
       latest!.compareDocumentPosition(seriesLink!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+  })
+
+  it('places the topic row after the Signature and before Most read', async () => {
+    service.mostRead = [posts[2], posts[0]]
+    service.topics = [
+      { id: 1, slug: 'engineering', name: 'Engineering', description: '', postCount: 12 },
+      { id: 2, slug: 'ai', name: 'AI', description: '', postCount: 0 },
+    ]
+
+    await act(async () => {
+      root.render(
+        <ChakraProvider theme={theme}>
+          <AuthProvider>
+            <MemoryRouter>
+              <HomePage />
+            </MemoryRouter>
+          </AuthProvider>
+        </ChakraProvider>,
+      )
+    })
+
+    const signature = Array.from(container.querySelectorAll('h2')).find(
+      (heading) => heading.textContent === 'Blog 1',
+    )
+    const topicHeading = container.querySelector('#topic-row-heading')
+    const mostRead = container.querySelector('#home-most-read-heading')
+    const latest = container.querySelector('#home-latest-heading')
+
+    expect(signature && topicHeading && mostRead && latest).toBeTruthy()
+    expect(topicHeading!.textContent).toBe('Browse by topic')
+    expect(
+      signature!.compareDocumentPosition(topicHeading!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      topicHeading!.compareDocumentPosition(mostRead!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      mostRead!.compareDocumentPosition(latest!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    // Topics with no blogs are not shown.
+    expect(container.querySelector('a[href="/topics/engineering"]')).not.toBeNull()
+    expect(container.querySelector('a[href="/topics/ai"]')).toBeNull()
   })
 })

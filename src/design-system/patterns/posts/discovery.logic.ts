@@ -106,7 +106,7 @@ export function activeFilterChips(state: FilterState): ActiveFilterChip[] {
       kind: 'tag',
       label: `#${tag}`,
       value: tag,
-      removeLabel: `Remove the ${tag} topic filter`,
+      removeLabel: `Remove the ${tag} tag filter`,
     })
   }
 
@@ -169,7 +169,7 @@ export function filterResultSummary(
 /** The sentence an `EmptyState` shows when the filters match nothing. */
 export function noResultsNextAction(state: FilterState): string {
   return hasActiveFilters(state)
-    ? 'Try a broader phrase, or clear the topic filters.'
+    ? 'Try a broader phrase, or clear the tag filters.'
     : 'New writing appears here as it is published.'
 }
 

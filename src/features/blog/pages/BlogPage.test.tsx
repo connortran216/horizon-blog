@@ -2,10 +2,17 @@ import { ChakraProvider } from '@chakra-ui/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { JSDOM } from 'jsdom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import theme from '../../../theme/horizon'
+import type { TopicLink } from '../../topics/topics.presentation'
 import BlogPage from './BlogPage'
 import BlogFilterToolbar from '../components/BlogFilterToolbar'
+
+const topicLinks = vi.hoisted(() => ({ current: [] as TopicLink[] }))
+
+vi.mock('../../topics/usePublicTopics', () => ({
+  usePublicTopics: () => topicLinks.current,
+}))
 
 const renderPage = (path: string) =>
   renderToStaticMarkup(
@@ -25,7 +32,37 @@ describe('BlogPage Series placement', () => {
   })
 })
 
-describe('BlogPage topic chips', () => {
+describe('BlogPage topic row', () => {
+  it('renders topic links between the hero and the filters', () => {
+    topicLinks.current = [
+      { slug: 'engineering', name: 'Engineering', count: 12, href: '/topics/engineering' },
+      { slug: 'ai', name: 'AI', count: 3, href: '/topics/ai' },
+    ]
+    try {
+      const markup = renderPage('/blog')
+      const hero = markup.indexOf('<h1')
+      const row = markup.indexOf('href="/topics/engineering"')
+      const filters = markup.indexOf('placeholder="Search blogs and')
+
+      expect(hero).toBeGreaterThan(-1)
+      expect(row).toBeGreaterThan(hero)
+      expect(filters).toBeGreaterThan(row)
+      expect(markup).toContain('aria-label="Browse by topic"')
+      expect(markup).toContain('href="/topics/ai"')
+    } finally {
+      topicLinks.current = []
+    }
+  })
+
+  it('renders no topic row without topics', () => {
+    const markup = renderPage('/blog')
+
+    expect(markup).not.toContain('Browse by topic')
+    expect(markup).not.toContain('/topics/')
+  })
+})
+
+describe('BlogPage tag chips', () => {
   const renderToolbar = (activeTags: string[]) =>
     renderToStaticMarkup(
       <ChakraProvider theme={theme}>
@@ -48,7 +85,7 @@ describe('BlogPage topic chips', () => {
       </ChakraProvider>,
     )
 
-  it('topic chips still toggle the filter in place and are buttons', () => {
+  it('tag chips still toggle the filter in place and are buttons', () => {
     const doc = new JSDOM(renderToolbar(['python']).replace(/<style[^>]*>[\s\S]*?<\/style>/g, ''))
       .window.document
     const chip = (name: string) =>

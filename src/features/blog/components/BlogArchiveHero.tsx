@@ -3,7 +3,7 @@
  *
  * It says what the page is and nothing else. The search field moved into
  * `BlogFilterToolbar`, which is now the design system's `FilterBar` and owns
- * search, topics and the row of filters currently in force together - a reader
+ * search, tags and the row of filters currently in force together - a reader
  * who wants to narrow the list finds every control for it in one place instead
  * of two.
  *
@@ -45,8 +45,8 @@ const BlogArchiveHero = () => (
       </Heading>
 
       <Text recipe="prose">
-        Browse the latest blogs, search by topic, and open the writing that deserves your full
-        attention.
+        Browse the latest blogs, search by keyword or tag, and open the writing that deserves your
+        full attention.
       </Text>
     </Stack>
 

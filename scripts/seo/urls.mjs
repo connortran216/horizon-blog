@@ -22,25 +22,47 @@ import {
   tagResultBelongsToTag,
   toPublicTagPath,
 } from '../../src/core/utils/public-tag-path.mjs';
+import {
+  OG_LOCALE_BY_LANGUAGE,
+  POST_LANGUAGES,
+  normalizePostLanguage,
+} from '../../src/core/utils/post-language.mjs';
+import {
+  TOPIC_SITEMAP_MIN_POSTS,
+  isTopicSlug,
+  resolvePublicTopicSegment,
+  toPublicTopicPath,
+  toTopicApiPath,
+  topicResultBelongsToTopic,
+} from '../../src/core/utils/public-topic-path.mjs';
 
 export {
+  OG_LOCALE_BY_LANGUAGE,
+  POST_LANGUAGES,
   TAG_SITEMAP_MIN_POSTS,
+  TOPIC_SITEMAP_MIN_POSTS,
   authorCanonicalRedirect,
   decodePublicAuthorCode,
   decodePublicPostCode,
   decodePublicTagSegment,
   encodePublicAuthorId,
   encodePublicPostId,
+  isTopicSlug,
   legacyAuthorSlug,
+  normalizePostLanguage,
   normalizeTagKey,
   parseAuthorRouteSegment,
   resolvePublicPostRouteSegment,
   resolvePublicTagKey,
+  resolvePublicTopicSegment,
   slugifyAuthorName,
   tagResultBelongsToTag,
   toPublicAuthorPath,
   toPublicPostPath,
   toPublicTagPath,
+  toPublicTopicPath,
+  toTopicApiPath,
+  topicResultBelongsToTopic,
 };
 
 const PRIVATE_PATHS = new Set([
@@ -53,7 +75,6 @@ const PRIVATE_PATHS = new Set([
   '/oauth/authorize',
   '/blog-editor',
   '/analytics',
-  '/admin/access',
 ]);
 
 // The gateway's page sizes, one value each. The listing pages (server.mjs) and
@@ -148,6 +169,8 @@ export const classifyRoute = (url) => {
     PRIVATE_PATHS.has(pathname) ||
     pathname === '/series/manage' ||
     pathname === '/series/manage/' ||
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/') ||
     pathname.startsWith('/profile/') ||
     pathname.startsWith('/analytics/') ||
     pathname.startsWith('/blog-editor/')
@@ -271,6 +294,37 @@ export const classifyRoute = (url) => {
       page,
       indexing: duplicate ? 'noindex-follow' : 'index-follow',
       canonicalPath: duplicate ? tagPath : canonicalPagePath(tagPath, page),
+    };
+  }
+
+  // The topic segment is read from the path as sent, like the tag segment above, so
+  // an encoded slash cannot become a second segment. A segment that is not a slug
+  // (including CR, LF, backslashes and slashes) is not found without a backend call.
+  const topicMatch = url.pathname.match(/^\/topics\/([^/]+)(\/)?$/);
+  if (topicMatch) {
+    const resolved = resolvePublicTopicSegment(topicMatch[1]);
+    const { page, valid } = parsePage(url.searchParams);
+    if (!resolved || !valid) {
+      return { kind: 'not-found', indexing: 'noindex-nofollow', canonicalPath: undefined };
+    }
+
+    const topicPath = toPublicTopicPath(resolved.slug);
+    if (resolved.redirect || topicMatch[2]) {
+      // Built from the slug, never from the request, so it stays a path on this site.
+      return {
+        kind: 'topic-redirect',
+        indexing: 'noindex-nofollow',
+        canonicalPath: `${topicPath}${url.search}`,
+      };
+    }
+
+    const duplicate = noindexForQuery(url.searchParams, new Set(['page']));
+    return {
+      kind: 'topic',
+      slug: resolved.slug,
+      page,
+      indexing: duplicate ? 'noindex-follow' : 'index-follow',
+      canonicalPath: duplicate ? topicPath : canonicalPagePath(topicPath, page),
     };
   }
 

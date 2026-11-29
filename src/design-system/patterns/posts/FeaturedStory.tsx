@@ -21,7 +21,8 @@ import type { HeadingElement } from '../../components/layout'
 import { ResponsiveImage } from '../../components/media'
 import { Chip } from '../../components/status'
 import { Surface, type SurfaceProps } from '../../components/surface'
-import { Eyebrow, Heading, Text } from '../../components/typography'
+import { Heading, Text } from '../../components/typography'
+import { PostKickerRow } from './PostKickerRow'
 import { PostMetadata } from './PostMetadata'
 import { excerptOrNull, visibleTags, type PostSummary } from './content.logic'
 import { resolveHierarchyLabel } from './hierarchy.logic'
@@ -84,7 +85,7 @@ export const FeaturedStory = forwardRef<HTMLElement, FeaturedStoryProps>(functio
         />
 
         <Box display="flex" flexDirection="column" gap={space[4]} minW={0}>
-          {resolvedLabel ? <Eyebrow as="p">{resolvedLabel}</Eyebrow> : null}
+          <PostKickerRow label={resolvedLabel} topic={post.topic} />
 
           <Heading as={titleAs} recipe={presentation.titleRecipe}>
             <ActionLink

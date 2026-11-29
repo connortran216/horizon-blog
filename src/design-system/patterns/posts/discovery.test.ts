@@ -29,14 +29,14 @@ describe('filter state', () => {
     expect(hasActiveFilters({ query: '   ', selectedTags: [] })).toBe(false)
   })
 
-  it('adds and removes a topic without reordering the others', () => {
+  it('adds and removes a tag without reordering the others', () => {
     const withTwo = toggleTag(toggleTag(emptyFilterState, 'python'), 'kafka')
 
     expect(withTwo.selectedTags).toEqual(['python', 'kafka'])
     expect(toggleTag(withTwo, 'python').selectedTags).toEqual(['kafka'])
   })
 
-  it('ignores a blank topic', () => {
+  it('ignores a blank tag', () => {
     expect(toggleTag(emptyFilterState, '  ')).toBe(emptyFilterState)
   })
 
@@ -60,7 +60,7 @@ describe('activeFilterChips', () => {
     const chips = activeFilterChips({ query: 'dns', selectedTags: ['python'] })
 
     expect(chips[0].removeLabel).toBe('Clear the search for dns')
-    expect(chips[1].removeLabel).toBe('Remove the python topic filter')
+    expect(chips[1].removeLabel).toBe('Remove the python tag filter')
   })
 
   it('is empty when nothing is filtering', () => {
@@ -77,7 +77,7 @@ describe('filterBarStatus', () => {
     expect(filterBarStatus({ error: 'boom', tagCount: 0 })).toBe('error')
   })
 
-  it('separates a loaded-but-empty topic list from a loaded one', () => {
+  it('separates a loaded-but-empty tag list from a loaded one', () => {
     expect(filterBarStatus({ tagCount: 0 })).toBe('empty')
     expect(filterBarStatus({ tagCount: 3 })).toBe('ready')
   })
@@ -100,6 +100,15 @@ describe('filterResultSummary', () => {
     expect(filterResultSummary(emptyFilterState, 0)).toBeNull()
     expect(noResultsNextAction({ query: 'dns', selectedTags: [] })).toContain('clear')
     expect(noResultsNextAction(emptyFilterState)).toContain('published')
+  })
+})
+
+describe('tag wording', () => {
+  it('asks to clear the tag filters when nothing matched', () => {
+    expect(noResultsNextAction({ query: 'dns', selectedTags: [] })).toBe(
+      'Try a broader phrase, or clear the tag filters.',
+    )
+    expect(noResultsNextAction({ query: '', selectedTags: ['python'] })).not.toMatch(/topic/i)
   })
 })
 

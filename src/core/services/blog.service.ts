@@ -23,7 +23,9 @@ import {
 } from '../types/blog.types'
 import { IBlogRepository } from '../types/blog-repository.types'
 import { RepositoryResult } from '../types/blog-repository.types'
+import type { PublicTopic, PublicTopicDetail } from '../types/topic.types'
 import { ApiError } from './api.service'
+import { isTopicSlug } from '../utils/public-topic-path.mjs'
 import { matchAuthorIdBySlug } from '../utils/author-slug.utils'
 import {
   calculateReadingTime,
@@ -282,6 +284,32 @@ export class BlogService implements IBlogService {
     }
 
     return result.data
+  }
+
+  async getPublicTopics(): Promise<PublicTopic[]> {
+    return this.unwrapResult(await this.repository.getPublicTopics(), 'Failed to fetch topics')
+  }
+
+  /** One topic's detail, hidden topics included. A 404 keeps its status. */
+  async getPublicTopic(slug: string): Promise<PublicTopicDetail> {
+    return this.unwrapResult(await this.repository.getPublicTopic(slug), 'Failed to fetch topic')
+  }
+
+  /**
+   * One topic's published posts as summaries. Not routed through
+   * getPublishedArchivePosts, which sends filters to /search/posts. A slug that is
+   * not a slug is refused here: an empty `topic=` would return the whole archive.
+   */
+  async getPublishedTopicPosts(
+    slug: string,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<BlogPostSummariesPage> {
+    if (!isTopicSlug(slug)) throw new RangeError('Topic slug is not a valid slug')
+    return this.unwrapResult(
+      await this.repository.getPublishedPostSummaries({ topic: slug, page, limit }),
+      'Failed to fetch topic posts',
+    )
   }
 
   async getPublicAuthorPosts(

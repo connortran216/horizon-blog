@@ -547,12 +547,16 @@ export const galleryRegistry = [
   {
     name: 'SignatureStory',
     area: 'posts',
-    states: [{ name: 'ready', kind: 'ready' }, { name: 'complete artwork' }],
+    states: [
+      { name: 'ready', kind: 'ready' },
+      { name: 'complete artwork' },
+      { name: 'with topic' },
+    ],
   },
   {
     name: 'FeaturedStory',
     area: 'posts',
-    states: [{ name: 'ready', kind: 'ready' }],
+    states: [{ name: 'ready', kind: 'ready' }, { name: 'with topic' }],
   },
   {
     name: 'PostCard',
@@ -560,8 +564,9 @@ export const galleryRegistry = [
     states: [
       { name: 'ready', kind: 'ready' },
       { name: 'no artwork' },
-      { name: 'many topics' },
-      { name: 'linked topics' },
+      { name: 'many tags' },
+      { name: 'linked tags' },
+      { name: 'with topic' },
       { name: 'complete cover' },
     ],
   },

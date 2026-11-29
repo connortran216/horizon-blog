@@ -22,6 +22,16 @@ const post = {
   tags: ['api'],
 };
 
+const topicDetail = {
+  id: 3,
+  slug: 'engineering',
+  name: 'Engineering',
+  description: 'How software gets built.',
+  hidden: false,
+  postCount: 3,
+  topAuthors: [{ id: 1, name: 'Connor Tran', postCount: 3 }],
+};
+
 const series = {
   id: 9,
   slug: 'database-engineering',
@@ -121,6 +131,24 @@ const createBackend = () => ({
     limit: 9,
     total: 3,
   })),
+  getPublicTopic: vi.fn().mockImplementation(async (slug) => ({ ...topicDetail, slug })),
+  // Like the real backend for a known topic: every post carries the topic asked for.
+  listTopicPostSummaries: vi.fn().mockImplementation(async (slug) => ({
+    posts: [
+      {
+        ...post,
+        description: 'Measure first, then optimize.',
+        topic: { slug, name: 'Engineering' },
+      },
+    ],
+    page: 1,
+    limit: 9,
+    total: 3,
+  })),
+  listPublicTopics: vi.fn().mockResolvedValue([
+    { slug: 'engineering', name: 'Engineering', postCount: 1 },
+    { slug: 'empty', name: 'Empty', postCount: 0 },
+  ]),
   resolvePostImageSource: vi
     .fn()
     .mockResolvedValue('https://minio.connortran.io.vn/cover.png?X-Amz-Signature=secret'),
@@ -530,6 +558,238 @@ describe('SEO HTTP gateway', () => {
     expect(html).toContain('Write long-form blogs and series on Horizon');
     expect(html).toContain(`rel="canonical" href="${baseUrl}/write"`);
     expect(html).toContain('<h1>Write on Horizon</h1>');
+  });
+
+  describe('topic pages', () => {
+    const topicPost = (slug = 'engineering') => ({
+      ...post,
+      description: 'Measure first, then optimize.',
+      topic: { slug, name: 'Engineering' },
+    });
+    const get = (path, options = {}) =>
+      fetch(`${baseUrl}${path}`, { headers: crawlerHeaders, ...options });
+
+    it('serves a topic page with canonical and JSON-LD', async () => {
+      backend.listTopicPostSummaries.mockResolvedValueOnce({
+        posts: [topicPost()],
+        page: 2,
+        limit: 9,
+        total: 25,
+      });
+
+      const response = await get('/topics/engineering?page=2');
+      const html = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(backend.getPublicTopic).toHaveBeenCalledWith('engineering');
+      expect(backend.listTopicPostSummaries).toHaveBeenCalledWith('engineering', {
+        page: 2,
+        limit: 9,
+      });
+      expect(html).toContain(`rel="canonical" href="${baseUrl}/topics/engineering?page=2"`);
+      expect(html).toContain(`rel="prev" href="${baseUrl}/topics/engineering"`);
+      expect(html).toContain(`rel="next" href="${baseUrl}/topics/engineering?page=3"`);
+      expect(html).toContain('content="index,follow,max-image-preview:large"');
+      expect(html).toContain(
+        '<title data-horizon-seo="true">Engineering - Topic - Page 2 | Horizon</title>',
+      );
+      expect(html).toContain('content="How software gets built."');
+      expect(html).toContain('"@type":"CollectionPage"');
+      expect(html).toContain('"@type":"BreadcrumbList"');
+      expect(html).toContain('<h1>Engineering</h1>');
+      expect(html).toContain(`href="${articlePath}"`);
+    });
+
+    it('makes one topic call and one list call for a page', async () => {
+      await get('/topics/engineering');
+
+      expect(backend.getPublicTopic).toHaveBeenCalledTimes(1);
+      expect(backend.listTopicPostSummaries).toHaveBeenCalledTimes(1);
+      expect(backend.listPublicTopics).not.toHaveBeenCalled();
+    });
+
+    it('cuts a long description at a word boundary within 160 characters', async () => {
+      backend.getPublicTopic.mockResolvedValueOnce({
+        ...topicDetail,
+        description: `${'word '.repeat(60)}end`,
+      });
+
+      const html = await (await get('/topics/engineering')).text();
+      const content = html.match(/ name="description" content="([^"]*)"/)?.[1] ?? '';
+
+      expect(content.length).toBeLessThanOrEqual(160);
+      expect(content.endsWith('word...')).toBe(true);
+    });
+
+    it('escapes the topic name and description in the head and the body', async () => {
+      backend.getPublicTopic.mockResolvedValueOnce({
+        ...topicDetail,
+        name: '<script>alert("x")</script> "q"',
+        description: '<script>alert(1)</script> it\'s "quoted"',
+      });
+
+      const html = await (await get('/topics/engineering')).text();
+
+      expect(html).not.toContain('<script>alert');
+      expect(html).not.toContain('</script> "q"');
+      expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &quot;q&quot;');
+      const jsonLd = [...html.matchAll(/<script[^>]*ld\+json[^>]*>([\s\S]*?)<\/script>/g)];
+      expect(jsonLd.length).toBeGreaterThan(0);
+      for (const [, body] of jsonLd) expect(() => JSON.parse(body)).not.toThrow();
+    });
+
+    it('404s an unknown topic and does not render a list', async () => {
+      backend.getPublicTopic.mockRejectedValueOnce(
+        new BackendError('Topic not found', { status: 404, transient: false }),
+      );
+
+      const response = await get('/topics/no-such-topic');
+
+      expect(response.status).toBe(404);
+      expect(await response.text()).toContain('Page Not Found');
+    });
+
+    it('404s an unknown topic even when the list answered with the whole archive', async () => {
+      backend.getPublicTopic.mockRejectedValueOnce(
+        new BackendError('Topic not found', { status: 404, transient: false }),
+      );
+      backend.listTopicPostSummaries.mockResolvedValueOnce({
+        posts: [post],
+        page: 1,
+        limit: 9,
+        total: 40,
+      });
+
+      const response = await get('/topics/no-such-topic');
+      const html = await response.text();
+
+      expect(response.status).toBe(404);
+      expect(html).not.toContain('API Performance');
+    });
+
+    it('404s a topic the backend ignored, which returns the whole archive', async () => {
+      for (const posts of [
+        [{ ...post, description: 'x', topic: { slug: 'design', name: 'Design' } }],
+        [{ ...post, description: 'x', topic: null }],
+        [topicPost(), { ...post, id: 77, description: 'y', topic: { slug: 'design', name: 'Design' } }],
+      ]) {
+        backend.listTopicPostSummaries.mockResolvedValueOnce({ posts, page: 1, limit: 9, total: 40 });
+
+        const response = await get('/topics/engineering');
+
+        expect(response.status).toBe(404);
+        expect(await response.text()).not.toContain('API Performance');
+      }
+    });
+
+    it('404s a topic page past the end', async () => {
+      backend.listTopicPostSummaries.mockResolvedValueOnce({
+        posts: [topicPost()],
+        page: 2,
+        limit: 9,
+        total: 9,
+      });
+
+      expect((await get('/topics/engineering?page=2')).status).toBe(404);
+    });
+
+    it('serves page 1 of an empty visible topic noindex, and 404s a later page', async () => {
+      backend.getPublicTopic.mockResolvedValue({ ...topicDetail, postCount: 0 });
+      backend.listTopicPostSummaries.mockResolvedValue({ posts: [], page: 1, limit: 9, total: 0 });
+
+      const first = await get('/topics/engineering');
+      const html = await first.text();
+
+      expect(first.status).toBe(200);
+      expect(html).toContain('content="noindex,follow');
+      expect(html).toContain(`rel="canonical" href="${baseUrl}/topics/engineering"`);
+      expect(html).toContain('No published articles are available yet.');
+      expect((await get('/topics/engineering?page=2')).status).toBe(404);
+    });
+
+    it('noindexes a hidden topic', async () => {
+      backend.getPublicTopic.mockResolvedValueOnce({ ...topicDetail, hidden: true });
+
+      const response = await get('/topics/engineering');
+      const html = await response.text();
+
+      expect(response.status).toBe(200);
+      expect(html).toContain('content="noindex,follow');
+      expect(html).toContain('<h1>Engineering</h1>');
+    });
+
+    it('keeps a duplicate-query topic page out of the index with a clean canonical', async () => {
+      const html = await (await get('/topics/engineering?utm_source=x')).text();
+
+      expect(html).toContain('content="noindex,follow');
+      expect(html).toContain(`rel="canonical" href="${baseUrl}/topics/engineering"`);
+    });
+
+    it('redirects a non-canonical spelling without asking the backend', async () => {
+      for (const [from, to] of [
+        ['/topics/Engineering', '/topics/engineering'],
+        ['/topics/ENGINEERING?page=2', '/topics/engineering?page=2'],
+        ['/topics/engineering/', '/topics/engineering'],
+        ['/topics/%65ngineering', '/topics/engineering'],
+      ]) {
+        const response = await get(from, { redirect: 'manual' });
+
+        expect(response.status, from).toBe(301);
+        expect(response.headers.get('location'), from).toBe(to);
+      }
+      expect(backend.getPublicTopic).not.toHaveBeenCalled();
+      expect(backend.listTopicPostSummaries).not.toHaveBeenCalled();
+    });
+
+    it('never redirects, and never calls the backend for, anything that is not a slug', async () => {
+      for (const from of [
+        '/topics/%2F%2Fevil.com',
+        '/topics/%5C%5Cevil.com',
+        '/topics//evil.com',
+        '/topics/a%0D%0Alocation:%20//evil.com',
+        '/topics/a%00b',
+        '/topics/100%',
+        '/topics/a b',
+        '/topics/',
+        `/topics/${'a'.repeat(65)}`,
+      ]) {
+        const response = await get(from, { redirect: 'manual' });
+
+        expect(response.status, from).toBe(404);
+        expect(response.headers.get('location'), from).toBeNull();
+      }
+      expect(backend.getPublicTopic).not.toHaveBeenCalled();
+      expect(backend.listTopicPostSummaries).not.toHaveBeenCalled();
+    });
+
+    it('answers 503, not 404, while the topic call is rate limited', async () => {
+      backend.getPublicTopic.mockRejectedValueOnce(new BackendError('Backend returned 429'));
+
+      const response = await get('/topics/engineering');
+
+      expect(response.status).toBe(503);
+    });
+
+    it('lists the visible topics with posts in the sitemap from one /topics request', async () => {
+      backend.listAllPublishedPosts.mockResolvedValueOnce([
+        { ...post, topic: { slug: 'engineering', name: 'Engineering' } },
+        { ...post, id: 77, topic: { slug: 'secret', name: 'Secret' } },
+      ]);
+
+      const body = await (await fetch(`${baseUrl}/sitemap.xml`)).text();
+
+      expect(backend.listPublicTopics).toHaveBeenCalledTimes(1);
+      expect(backend.getPublicTopic).not.toHaveBeenCalled();
+      expect(body).toContain(`<loc>${baseUrl}/topics/engineering</loc>`);
+      expect(body).not.toContain('/topics/secret');
+      expect(body).not.toContain('/topics/empty');
+    });
+
+    it('does not ask for topics when serving the feed', async () => {
+      await fetch(`${baseUrl}/feed.xml`);
+
+      expect(backend.listPublicTopics).not.toHaveBeenCalled();
+    });
   });
 
   it('serves valid robots, sitemap, and RSS instead of application HTML', async () => {

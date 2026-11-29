@@ -87,18 +87,18 @@ describe('BlogPage async states', () => {
 
     const markup = render()
 
-    expect(markup).toContain('Try a broader phrase, or clear the topic filters.')
+    expect(markup).toContain('Try a broader phrase, or clear the tag filters.')
     expect(markup).toContain('Clear all filters')
     expect(markup).not.toContain('We could not load the blog archive.')
   })
 
-  it('replaces the topic chips with a retry when only the topic list failed', () => {
-    state.current = { ...archive, tagsError: 'The topic list could not load right now.' }
+  it('replaces the tag chips with a retry when only the tag list failed', () => {
+    state.current = { ...archive, tagsError: 'The tag list could not load right now.' }
 
     const markup = render()
 
-    expect(markup).toContain('We could not load the topic list.')
-    expect(markup).toContain('Try to load the topic list again')
+    expect(markup).toContain('We could not load the tag list.')
+    expect(markup).toContain('Try to load the tag list again')
   })
 
   it('shows no stale result count while a page is loading', () => {

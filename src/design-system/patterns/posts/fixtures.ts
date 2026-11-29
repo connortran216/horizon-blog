@@ -94,7 +94,7 @@ export const samplePostWithoutMedia: PostSummary = {
 export const samplePostWithManyTags: PostSummary = {
   id: 'sample-post-4',
   href: '/blog/sample-post-4',
-  title: 'Sample post with a great many topics',
+  title: 'Sample post with a great many tags',
   excerpt: 'Sample excerpt for the topic overflow case.',
   cover: { src: samplePlate('SAMPLE'), alt: 'Sample placeholder artwork' },
   tags: [
@@ -122,7 +122,7 @@ export const samplePostWithLinkedTags: PostSummary = {
   ...samplePostWithManyTags,
   id: 'sample-post-linked-tags',
   href: '/blog/sample-post-linked-tags',
-  title: 'Sample post with linked topics',
+  title: 'Sample post with linked tags',
   tagHrefs: {
     python: '/tags/python',
     django: '/tags/django',
@@ -136,6 +136,15 @@ export const samplePostWithLinkedTags: PostSummary = {
     ci: '/tags/ci',
     performance: '/tags/performance',
   },
+}
+
+/** A post that belongs to a topic, so the topic kicker shows above the title. */
+export const samplePostWithTopic: PostSummary = {
+  ...samplePost,
+  id: 'sample-post-with-topic',
+  href: '/blog/sample-post-with-topic',
+  title: 'Sample post with a topic',
+  topic: { name: 'Engineering', href: '/topics/engineering' },
 }
 
 /** Part of a Series, so the Series line appears in the metadata row. */

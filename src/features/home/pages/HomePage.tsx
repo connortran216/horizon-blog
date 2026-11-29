@@ -50,6 +50,8 @@ import HeroArchivePreview from '../components/HeroArchivePreview'
 import MostReadSection from '../components/MostReadSection'
 import StoryCard from '../components/StoryCard'
 import SeriesShelf from '../../series/components/SeriesShelf'
+import TopicRow from '../../topics/components/TopicRow'
+import { usePublicTopics } from '../../topics/usePublicTopics'
 
 /*
  * Ten: the Signature, then three full rows of three under "Keep reading". Nine
@@ -74,6 +76,7 @@ const HomePage = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [reloadVersion, setReloadVersion] = useState(0)
+  const topics = usePublicTopics()
   const { user } = useAuth()
   const canWrite = can(user?.authorization, 'content:manage:own')
   const policy = useMotionPolicy()
@@ -287,6 +290,9 @@ const HomePage = () => {
                 </ActionLink>
               </EmptyState>
             )}
+
+            {/* Renders nothing until topics with blogs arrive; nothing here waits for it. */}
+            <TopicRow topics={topics} heading="Browse by topic" />
 
             {/* Loads itself and renders nothing when there is no most-read list. */}
             <MostReadSection />

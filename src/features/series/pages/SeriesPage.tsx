@@ -188,7 +188,7 @@ const SeriesPage = () => {
                 listStyleType="none"
                 margin={0}
                 padding={0}
-                aria-label="Series topics"
+                aria-label="Series tags"
               >
                 {topics.map((topic) => (
                   <Box as="li" key={topic} display="inline-flex">

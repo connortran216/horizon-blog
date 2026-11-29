@@ -18,11 +18,16 @@ interface EditorialCardProps {
   post: BlogArchiveSummary
   /** The enclosing section's eyebrow and heading, for label de-duplication. */
   sectionLabels?: readonly string[]
+  /** Leave the topic kicker out - a topic's own page, where every card shares it. */
+  withTopic?: boolean
 }
 
-const EditorialCard = ({ post, sectionLabels = [] }: EditorialCardProps) => {
+const EditorialCard = ({ post, sectionLabels = [], withTopic = true }: EditorialCardProps) => {
   const coverMedia = useResolvedCoverMedia(post.featuredImage)
-  const summary = toPostSummary(post, coverMedia, { coverSizes: COVER_SIZES })
+  const summary = toPostSummary(post, coverMedia, {
+    coverSizes: COVER_SIZES,
+    withTopic,
+  })
 
   return (
     <PostCard

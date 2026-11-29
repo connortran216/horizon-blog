@@ -51,6 +51,8 @@ interface BlogResultsListProps {
   emptyState: ReactNode
   /** What the list is, for the skeleton and the retry copy. */
   subject?: string
+  /** Leave the topic kicker off every card - a topic's own page. */
+  withTopic?: boolean
 }
 
 const BlogResultsList = ({
@@ -66,6 +68,7 @@ const BlogResultsList = ({
   eyebrow,
   emptyState,
   subject = 'the blog archive',
+  withTopic = true,
 }: BlogResultsListProps) => {
   const motionPolicy = useMotionPolicy()
   /*
@@ -136,7 +139,11 @@ const BlogResultsList = ({
                     exit={{ opacity: 0, scale: reflowScale }}
                     transition={reflowTransition}
                   >
-                    <FeaturedStory post={featuredPost} sectionLabels={sectionLabels} />
+                    <FeaturedStory
+                      post={featuredPost}
+                      sectionLabels={sectionLabels}
+                      withTopic={withTopic}
+                    />
                   </LayoutTransition>
                 ) : null}
               </AnimatePresence>
@@ -166,7 +173,11 @@ const BlogResultsList = ({
                           delay={(index % GRID_COLUMNS) * columnBeat}
                           style={{ height: '100%' }}
                         >
-                          <EditorialCard post={post} sectionLabels={sectionLabels} />
+                          <EditorialCard
+                            post={post}
+                            sectionLabels={sectionLabels}
+                            withTopic={withTopic}
+                          />
                         </Reveal>
                       </LayoutTransition>
                     ))}

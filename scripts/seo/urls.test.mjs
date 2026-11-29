@@ -337,6 +337,10 @@ describe('SEO URL policy', () => {
       '/series/manage',
       '/series/manage/',
       '/admin/access',
+      '/admin/topics',
+      '/admin/anything',
+      '/admin/anything/nested/',
+      '/admin',
       '/profile/connor',
       '/analytics',
       '/analytics/blog/76',
@@ -345,6 +349,11 @@ describe('SEO URL policy', () => {
         kind: 'private',
         indexing: 'noindex-nofollow',
       });
+    }
+
+    // Only `/admin` itself and paths under `/admin/` are private; look-alikes are not.
+    for (const pathname of ['/administer', '/admin-tools', '/tags/admin']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`)).kind).not.toBe('private');
     }
 
     for (const pathname of ['/blog/abc', '/authors/Bad Slug', '/blog?page=0', '/unknown']) {
@@ -367,5 +376,108 @@ describe('SEO URL policy', () => {
     expect(getSafeAssetPath('/tmp/dist', '/assets/app.js')).toBe('/tmp/dist/assets/app.js');
     expect(getSafeAssetPath('/tmp/dist', '/../secret')).toBeUndefined();
     expect(getSafeAssetPath('/tmp/dist', '/%2e%2e/secret')).toBeUndefined();
+  });
+});
+
+describe('SEO URL policy for topic pages', () => {
+  const at = (path) => classifyRoute(new URL(`https://example.com${path}`));
+
+  it('classifies a topic page and its pages', () => {
+    expect(at('/topics/engineering')).toEqual({
+      kind: 'topic',
+      slug: 'engineering',
+      page: 1,
+      indexing: 'index-follow',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/engineering?page=2')).toMatchObject({
+      kind: 'topic',
+      slug: 'engineering',
+      page: 2,
+      indexing: 'index-follow',
+      canonicalPath: '/topics/engineering?page=2',
+    });
+    expect(at('/topics/web-3')).toMatchObject({ kind: 'topic', slug: 'web-3' });
+  });
+
+  it('redirects a non-canonical spelling to the slug, keeping the query', () => {
+    expect(at('/topics/Engineering')).toEqual({
+      kind: 'topic-redirect',
+      indexing: 'noindex-nofollow',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/ENGINEERING?page=2')).toMatchObject({
+      kind: 'topic-redirect',
+      canonicalPath: '/topics/engineering?page=2',
+    });
+    expect(at('/topics/engineering/')).toMatchObject({
+      kind: 'topic-redirect',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/%65ngineering')).toMatchObject({
+      kind: 'topic-redirect',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/Engineering?page=0')).toMatchObject({ kind: 'not-found' });
+  });
+
+  it('builds every redirect from the slug, so it cannot leave the site', () => {
+    for (const path of ['/topics/Engineering', '/topics/ENGINEERING/', '/topics/%45ngineering?utm_source=x']) {
+      const { kind, canonicalPath } = at(path);
+      expect(kind).toBe('topic-redirect');
+      expect(canonicalPath).toMatch(/^\/topics\/engineering(\?[a-z0-9_=&]+)?$/);
+    }
+  });
+
+  it('is not found for anything that is not a slug, and for CR, LF and slashes', () => {
+    for (const path of [
+      '/topics/a%20b',
+      '/topics/a b',
+      '/topics/%2F%2Fevil.com',
+      '/topics//evil.com',
+      '/topics/%5C%5Cevil.com',
+      '/topics/\\\\evil.com',
+      '/topics/a%0D%0Ab',
+      '/topics/a%0Ab',
+      '/topics/a%00b',
+      '/topics/a--b',
+      '/topics/-a',
+      '/topics/100%',
+      '/topics/%ZZ',
+      '/topics/a%2Fb',
+      '/topics/a/b',
+      '/topics/%252F',
+      '/topics/caf%C3%A9',
+      '/topics',
+      '/topics/',
+      `/topics/${'a'.repeat(65)}`,
+    ]) {
+      // A path with a file extension is the existing `asset` kind (served from dist or
+      // 404); either way it is neither a topic nor a redirect, and it asks no backend.
+      const route = at(path);
+      expect(['not-found', 'asset'], path).toContain(route.kind);
+      expect(route.indexing).toBe('noindex-nofollow');
+      expect(route.canonicalPath).toBeUndefined();
+    }
+    expect(at(`/topics/${'a'.repeat(64)}`)).toMatchObject({ kind: 'topic' });
+  });
+
+  it('noindexes topic pages with extra query', () => {
+    expect(at('/topics/engineering?utm_source=x')).toMatchObject({
+      kind: 'topic',
+      indexing: 'noindex-follow',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/engineering?page=2&q=x')).toMatchObject({
+      kind: 'topic',
+      indexing: 'noindex-follow',
+      canonicalPath: '/topics/engineering',
+    });
+  });
+
+  it('rejects an invalid topic page number', () => {
+    for (const search of ['?page=0', '?page=abc', '?page=1&page=2', '?page=-1']) {
+      expect(at(`/topics/engineering${search}`)).toMatchObject({ kind: 'not-found' });
+    }
   });
 });
