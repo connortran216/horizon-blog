@@ -19,8 +19,8 @@ Regenerate it rather than editing it.
 
 ## Counts
 
-- Legacy UI files on disk: **132**
-- Ledger rows: **132**
+- Legacy UI files on disk: **135**
+- Ledger rows: **135**
 - Exported v2 components: **121**
 - Exported components demonstrated in the gallery: **121**
 
@@ -28,7 +28,7 @@ Regenerate it rather than editing it.
 | --- | ---: |
 | adapt | 4 |
 | deferred-page-migration | 4 |
-| migrated | 108 |
+| migrated | 111 |
 | replace-with-adapter | 11 |
 | retain-behavior | 5 |
 

@@ -50,6 +50,7 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Users: `POST /users`, `GET /users/me`, `PATCH /users/me`, avatar upload/delete endpoints.
 - Posts: `GET /posts`, `GET /posts/:id`, `POST /posts`, `PUT /posts/:id`, `PATCH /posts/:id`, `DELETE /posts/:id`, `GET /posts/search`, `GET /users/me/posts`.
 - Authors: `GET /users/:id/public-profile`, `GET /users/:id/posts`.
+- Topics: `GET /topics` (visible topics with `post_count`, busiest first), `GET /topics/{slug}` (name, description, `hidden`, `post_count`, `top_authors`; 404 for an unknown slug), and `topic=<slug>` on `/posts` and `/posts/summaries` (an empty `topic=` means no filter and must never be sent). The two topic routes share one rate limit per client IP, so the SEO gateway caches them. Every post and post summary carries `topic` (`{ id, slug, name }` or `null`) and `language` (`'en'`, `'vi'` or `null`); both can be null for a published post, and the app maps anything malformed to `null`.
 - Authorization admin: `GET /admin/users`, `PATCH /admin/users/:user_id/role`.
 - Media/images: `POST /images/upload` and media endpoints in `src/features/media/media.api.ts`.
 - Public author links render as `/authors/{name-slug}-{code}`; the code is a reversible encoding of the numeric user id (`toPublicAuthorPath`), so the URL alone identifies the author while the backend keeps resolving public author data by id.

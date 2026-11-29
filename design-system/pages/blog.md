@@ -72,13 +72,30 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 
 A tag's page reuses the archive list rather than adding a pattern.
 
-- the header is the same Dawn header as the archive at the same volume: the eyebrow "Topic", the tag as
+- the header is the same Dawn header as the archive at the same volume: the eyebrow "Tag", the tag as
   the display heading (`#tag`), and a count line ("N blogs")
 - the results are `BlogResultsList`: the featured story, the card grid and the pager, exactly as on
-  `/blog`; the topic pages of E1 reuse it too
+  `/blog`; the topic page reuses it too
 - an unknown or empty tag shows the standard empty state with a link back to `/blog`; the gateway
   answers 404 for it
 - tags link to their page wherever a post shows them as tags (the post header, cards, Featured and
   Signature stories), through `Chip` with an `href`, which renders a real anchor; the "+N more"
   overflow chip stays a plain label
 - the filter chips on `/blog` filter in place and stay buttons; they never become links
+
+## Topic landing (`/topics/:topic`)
+
+A topic's page is the tag page's sibling: the same list, a richer header.
+
+- the header is the Dawn header at the same volume: the eyebrow "Topic", the topic name as the display
+  heading, its description as prose, and a count line ("N blogs")
+- "Who writes here" lists up to five top authors, each linking to their author page, with
+  "N blogs in {topic}"; the section is absent when there are none
+- the results are `BlogResultsList` ("Latest blogs", "Blogs in {topic}"), with the topic kicker left off
+  every card because they all share it; the page size is 10
+- an unknown or malformed topic shows "We couldn't find that topic" with a link to `/blog`; a visible
+  topic with no blogs shows the empty state; a page past the end keeps the count and the pager
+- a hidden topic renders like any other for a reader who has its address; the gateway serves it
+  `noindex` and it is never in the sitemap or any topic list
+- a post shows its topic as a kicker link above the title (cards, Featured and Signature stories, the
+  reader header), separate from the tag chips; a post with no topic shows no kicker
