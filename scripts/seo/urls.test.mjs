@@ -481,3 +481,41 @@ describe('SEO URL policy for topic pages', () => {
     }
   });
 });
+
+describe('feed language policy', () => {
+  const feed = (search) => classifyRoute(new URL(`https://example.com/feed.xml${search}`));
+
+  it('classifies /feed.xml?lang=vi and en as language feeds', () => {
+    expect(feed('?lang=vi')).toMatchObject({
+      kind: 'feed',
+      language: 'vi',
+      indexing: 'noindex-nofollow',
+    });
+    expect(feed('?lang=en')).toMatchObject({ kind: 'feed', language: 'en' });
+  });
+
+  it('is not found for an unknown, uppercase, empty or repeated lang', () => {
+    for (const search of [
+      '?lang=fr',
+      '?lang=EN',
+      '?lang=',
+      '?lang=undefined',
+      '?lang=null',
+      '?lang=en&lang=vi',
+      '?lang=en&lang=en',
+      '?lang=%3Cscript%3E',
+      '?lang=en%20',
+      '?lang=en,vi',
+    ]) {
+      const route = feed(search);
+      expect(route.kind, search).toBe('not-found');
+      expect(route.language, search).toBeUndefined();
+    }
+  });
+
+  it('keeps /feed.xml without lang as the full feed and ignores other parameters', () => {
+    expect(feed('')).toMatchObject({ kind: 'feed', language: undefined });
+    expect(feed('?utm_source=x')).toMatchObject({ kind: 'feed', language: undefined });
+    expect(feed('?page=2')).toMatchObject({ kind: 'feed', language: undefined });
+  });
+});

@@ -152,7 +152,24 @@ export const classifyRoute = (url) => {
     return { kind: 'sitemap', indexing: 'noindex-nofollow', canonicalPath: undefined };
   }
   if (pathname === '/feed.xml') {
-    return { kind: 'feed', indexing: 'noindex-nofollow', canonicalPath: undefined };
+    const languages = url.searchParams.getAll('lang');
+    if (languages.length === 0) {
+      return {
+        kind: 'feed',
+        language: undefined,
+        indexing: 'noindex-nofollow',
+        canonicalPath: undefined,
+      };
+    }
+    if (languages.length === 1 && POST_LANGUAGES.includes(languages[0])) {
+      return {
+        kind: 'feed',
+        language: languages[0],
+        indexing: 'noindex-nofollow',
+        canonicalPath: undefined,
+      };
+    }
+    return { kind: 'not-found', indexing: 'noindex-nofollow', canonicalPath: undefined };
   }
 
   const imageMatch = pathname.match(/^\/seo\/post-image\/(\d+)\/?$/);
