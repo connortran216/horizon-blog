@@ -435,6 +435,77 @@ describe('the language order control for signed-in readers', () => {
   })
 })
 
+describe('the notifications bell in the header', () => {
+  const signedIn = { id: 1, username: 'reader' } as unknown as User
+  const bellTag = (html: string) => html.match(/<a [^>]*href="\/notifications"[^>]*>/)?.[0]
+
+  it('shows the bell only to a signed-in reader and only from sm', () => {
+    authState.user = null
+    expect(render(<Navbar />)).not.toContain('aria-label="Notifications')
+
+    authState.user = signedIn
+    try {
+      const html = render(<Navbar />)
+      const tag = bellTag(html)
+
+      expect(tag).toBeDefined()
+      expect(tag).toContain('aria-label="Notifications"')
+      const cls = tag!
+        .match(/class="([^"]+)"/)![1]
+        .split(' ')
+        .find((token) => token.startsWith('css-'))!
+      const rules = rulesForClass(html, cls)
+
+      // Not in the bar below sm (the menu button carries the dot); shown from sm at 44px.
+      expect(rules).toContain('display:none')
+      expect(rules).toContain('display:inline-flex')
+      expect(rules).toContain('min-width:44px')
+      expect(rules).toContain('min-height:44px')
+    } finally {
+      authState.user = null
+    }
+  })
+
+  it('places the bell after Write and before the account menu', () => {
+    authState.user = signedIn
+    try {
+      const html = render(<Navbar />)
+      const write = html.indexOf('href="/write"')
+      const bell = html.indexOf('href="/notifications"')
+      const account = html.indexOf('aria-label="Account menu for reader"')
+
+      expect(write).toBeGreaterThan(-1)
+      expect(bell).toBeGreaterThan(write)
+      expect(account).toBeGreaterThan(bell)
+    } finally {
+      authState.user = null
+    }
+  })
+
+  it('keeps the language order button in the bar for guests only', () => {
+    authState.user = null
+    expect(render(<Navbar />)).toContain('aria-label="Language order: Both languages"')
+    authState.user = signedIn
+    try {
+      expect(render(<Navbar />)).not.toContain('aria-label="Language order: Both languages"')
+    } finally {
+      authState.user = null
+    }
+  })
+
+  it('offers the language order in the account menu', () => {
+    authState.user = signedIn
+    try {
+      const html = render(<Navbar />)
+
+      expect(html).toContain('Language order')
+      expect(html).toContain('English first')
+    } finally {
+      authState.user = null
+    }
+  })
+})
+
 describe('the search control in the header', () => {
   it('hides the search button below sm and shows it from sm', () => {
     authState.user = null
