@@ -2,6 +2,8 @@
  * The publish screen - migrated onto Horizon Design System v2 (release M6).
  *
  * Composed from `ContentContainer`, `Section`, `Grid`, `PublishPanel`, `CoverPicker`,
+ * `AiSuggestionsPanel` (not for a published post: accepting saves the draft, which would
+ * unpublish it),
  * `ScheduleNotice`, `PreviewCard` (through `PublishBlogPreviewCard`), `Field` +
  * `Select` and `ActionLink`. Removed on the way: two hand-built bordered
  * panels, the uppercase letter-spaced "PUBLISH SETTINGS" labels, the Chakra
@@ -48,6 +50,7 @@ import { mapApiPostToSummary } from '../../../core/utils/blog-mapping.utils'
 import { useAuth } from '../../../context/AuthContext'
 import CoverPicker from '../components/CoverPicker'
 import PublishBlogPreviewCard from '../components/PublishBlogPreviewCard'
+import AiSuggestionsPanel from '../suggestions/components/AiSuggestionsPanel'
 import { getEditorPostService } from '../editor-post.service'
 import { getSeriesService } from '../../series/series.dependencies'
 import { OwnerSeries } from '../../series/series.types'
@@ -229,64 +232,74 @@ const PublishBlogPage = () => {
           {existingSchedule ? <ScheduleNotice scheduledAt={existingSchedule} /> : null}
 
           <Grid columns={2} gap={8} collapseAt="lg" alignItems="start">
-            <PublishPanel
-              mode={mode}
-              onModeChange={chooseMode}
-              date={date}
-              onDateChange={setDate}
-              time={time}
-              onTimeChange={setTime}
-              onSubmit={submit}
-              hasTitle={Boolean(blog.title?.trim())}
-              hasContent={Boolean(blog.content_markdown?.trim())}
-              isSubmitting={isSubmitting}
-              submitError={error || undefined}
-              existingScheduledAt={existingSchedule ?? undefined}
-              isSeriesReady={seriesLoaded}
-            >
-              <CoverPicker
-                postId={blog.id}
-                markdown={blog.content_markdown}
-                coverMediaId={blog.cover_media_id ?? null}
-                onSaved={(coverMediaId) =>
-                  setBlog((current) =>
-                    current ? { ...current, cover_media_id: coverMediaId } : current,
-                  )
-                }
-                onPostMissing={leaveForProfile}
-              />
-
-              <Field
-                label="Series"
-                hint="A blog can belong to one series."
-                isDisabled={!seriesLoaded}
+            <Stack gap={6}>
+              <PublishPanel
+                mode={mode}
+                onModeChange={chooseMode}
+                date={date}
+                onDateChange={setDate}
+                time={time}
+                onTimeChange={setTime}
+                onSubmit={submit}
+                hasTitle={Boolean(blog.title?.trim())}
+                hasContent={Boolean(blog.content_markdown?.trim())}
+                isSubmitting={isSubmitting}
+                submitError={error || undefined}
+                existingScheduledAt={existingSchedule ?? undefined}
+                isSeriesReady={seriesLoaded}
               >
-                <Select
-                  value={selectedSeriesId}
-                  onChange={(event) => setSelectedSeriesId(event.target.value)}
-                >
-                  <option value="">Standalone blog</option>
-                  {ownedSeries.map((series) => (
-                    <option key={series.id} value={series.id}>
-                      {series.title}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
+                <CoverPicker
+                  postId={blog.id}
+                  markdown={blog.content_markdown}
+                  coverMediaId={blog.cover_media_id ?? null}
+                  onSaved={(coverMediaId) =>
+                    setBlog((current) =>
+                      current ? { ...current, cover_media_id: coverMediaId } : current,
+                    )
+                  }
+                  onPostMissing={leaveForProfile}
+                />
 
-              {/*
-               * The list failing to load is not the select being invalid, so it
-               * is reported beside the field rather than through `Field`'s
-               * error channel, which would mark the control `aria-invalid`.
-               */}
-              {seriesLoadError ? (
-                <Text recipe="metadata" role="status" aria-live="polite">
-                  {seriesLoadError}
-                </Text>
-              ) : (
-                <ActionLink to="/series/manage">Manage Series</ActionLink>
-              )}
-            </PublishPanel>
+                <Field
+                  label="Series"
+                  hint="A blog can belong to one series."
+                  isDisabled={!seriesLoaded}
+                >
+                  <Select
+                    value={selectedSeriesId}
+                    onChange={(event) => setSelectedSeriesId(event.target.value)}
+                  >
+                    <option value="">Standalone blog</option>
+                    {ownedSeries.map((series) => (
+                      <option key={series.id} value={series.id}>
+                        {series.title}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+
+                {/*
+                 * The list failing to load is not the select being invalid, so it
+                 * is reported beside the field rather than through `Field`'s
+                 * error channel, which would mark the control `aria-invalid`.
+                 */}
+                {seriesLoadError ? (
+                  <Text recipe="metadata" role="status" aria-live="polite">
+                    {seriesLoadError}
+                  </Text>
+                ) : (
+                  <ActionLink to="/series/manage">Manage Series</ActionLink>
+                )}
+              </PublishPanel>
+
+              {blog.status !== 'published' ? (
+                <AiSuggestionsPanel
+                  post={blog}
+                  onSaved={(update) => setBlog((current) => (current ? update(current) : current))}
+                  onPostMissing={leaveForProfile}
+                />
+              ) : null}
+            </Stack>
 
             <Stack as="section" gap={4}>
               <Heading recipe="sectionTitle" as="h2">
