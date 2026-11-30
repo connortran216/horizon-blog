@@ -35,6 +35,14 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Mermaid HTML labels such as `<br/>` inside node text are valid and should be preserved.
 - When debugging Mermaid labels, verify populated `foreignObject` children in the rendered DOM.
 
+### Embeds (`youtube`, `link-card`)
+
+- Embeds are fenced code blocks in the Markdown, written through the editor's code-block node (no schema change). `youtube` holds one canonical watch URL; `link-card` holds one line of JSON with the keys `url`, `title`, `description`, `image_url`, `site_name`.
+- All validation lives in `src/core/utils/embed-blocks.mjs`, shared by the app and the SEO gateway, and runs again on every render: YouTube hosts are an exact allow-list, ids are 11 safe characters, URLs are http(s) with no user info or port, card images are https only, and card text is plain text capped at 200/300/100 characters.
+- Renderers (`src/components/editor/embeds.ts`) build DOM only: no `innerHTML`, no string previews. An iframe exists only for a valid YouTube block, always on `www.youtube-nocookie.com`, with the sandbox, allow, referrerpolicy and lazy-loading attributes fixed in that file. Nothing else becomes an iframe.
+- The slash-menu "Embed a link" dialog calls `POST /link-previews` for non-YouTube addresses; a failed preview never blocks writing and always offers a plain link. A 429 or 503 waits for `Retry-After`.
+- The SEO gateway renders embeds as plain links (no iframe, no third-party image); an invalid block stays escaped code. Its CSP adds only `frame-src https://www.youtube-nocookie.com`.
+
 ## API Integration
 
 - Runtime base URL is chosen by `getRuntimeConfig()`.

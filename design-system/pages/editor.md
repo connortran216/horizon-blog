@@ -20,6 +20,7 @@ The writing surface is more important than the tooling around it.
 - choose immediate or scheduled publication while reviewing the landing-page card
 - assign a blog to zero or one owned series
 - create, edit, remove, and reorder owned learning paths
+- embed a link from the slash menu ("Embed a link"): a YouTube address becomes a player, any other http(s) address becomes a preview card, and a failed or unavailable preview always offers the plain link
 
 ## Layout
 
@@ -74,3 +75,5 @@ The writing surface is more important than the tooling around it.
 - editor labels should say `blog`, not `post`
 - draft state matters here and may be explicit
 - deleting a series must clearly state that its blogs remain
+- the Embed a link dialog (`EmbedLinkDialog`) uses a Chakra `Modal` with design-system `Field`, `Input` and `Button`; results are announced in a mounted polite status region, the card preview is the same DOM element the reader renders, and the code-block preview controls read "Preview" and "Show code" / "Show preview" for every language
+- an invalid `youtube` or `link-card` block shows a text-only explanation while writing

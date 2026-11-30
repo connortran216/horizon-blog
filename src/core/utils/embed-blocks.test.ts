@@ -179,10 +179,12 @@ describe('link card rules', () => {
   })
 
   it('falls back to the host for site_name', () => {
-    expect(parseLinkCard(JSON.stringify({ url: 'https://example.com/a', site_name: ' ' }))).toEqual({
-      url: 'https://example.com/a',
-      site_name: 'example.com',
-    })
+    expect(parseLinkCard(JSON.stringify({ url: 'https://example.com/a', site_name: ' ' }))).toEqual(
+      {
+        url: 'https://example.com/a',
+        site_name: 'example.com',
+      },
+    )
     expect(parseLinkCard(JSON.stringify({ url: 'https://example.com/a' }))?.site_name).toBe(
       'example.com',
     )
