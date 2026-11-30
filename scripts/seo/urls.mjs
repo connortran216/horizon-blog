@@ -75,6 +75,7 @@ const PRIVATE_PATHS = new Set([
   '/oauth/authorize',
   '/blog-editor',
   '/analytics',
+  '/notifications',
 ]);
 
 // The gateway's page sizes, one value each. The listing pages (server.mjs) and
@@ -186,6 +187,7 @@ export const classifyRoute = (url) => {
     PRIVATE_PATHS.has(pathname) ||
     pathname === '/series/manage' ||
     pathname === '/series/manage/' ||
+    pathname === '/notifications/' ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||
     pathname.startsWith('/profile/') ||
