@@ -69,7 +69,10 @@ export const usePersonalFeed = ({
   const signedOut = useRef(onSignedOut)
   signedOut.current = onSignedOut
 
-  const resetting = useLanguageOrderPageReset(priority, page, () => onResetPage?.())
+  /* On Latest (no feed) this hook writes nothing: the archive owns its own page reset. */
+  const resetting = useLanguageOrderPageReset(priority, page, () => {
+    if (feed) onResetPage?.()
+  })
   const key = `${feed}|${page}|${limit}|${priority}|${attempt}`
 
   useEffect(() => {

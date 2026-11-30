@@ -153,6 +153,18 @@ describe('BlogPage feed flow', () => {
     expect(service.getPublishedArchivePosts).toHaveBeenCalledTimes(1)
   })
 
+  it("keeps a guest's filters and asks for the filtered Latest once", async () => {
+    auth.status = 'unauthenticated'
+    await open('/blog?feed=for-you&topic=ai&page=2')
+
+    expect(search).toBe('?topic=ai&page=2')
+    expect(getFeed).not.toHaveBeenCalled()
+    expect(service.getPublishedArchivePosts).toHaveBeenCalledTimes(1)
+    expect(service.getPublishedArchivePosts).toHaveBeenCalledWith(
+      expect.objectContaining({ topic: 'ai', page: 2 }),
+    )
+  })
+
   it('asks for nothing while the session loads and the URL carries a feed', async () => {
     auth.status = 'loading'
     await open('/blog?feed=for-you')

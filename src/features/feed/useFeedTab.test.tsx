@@ -108,6 +108,15 @@ describe('useFeedTab', () => {
     expect(location.search).toBe('?feed=following')
   })
 
+  it("keeps a guest's /blog filters and removes only the feed", async () => {
+    auth.status = 'unauthenticated'
+    blogFilters = true
+    await mount('/blog?feed=for-you&topic=ai&page=2')
+
+    expect(location.search).toBe('?topic=ai&page=2')
+    expect(latest.latestReady).toBe(true)
+  })
+
   it('leaves Home filters alone', async () => {
     await mount('/?feed=following&topic=ai')
 

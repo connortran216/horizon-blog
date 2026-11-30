@@ -212,6 +212,17 @@ describe('usePersonalFeed', () => {
     expect(getFeed).not.toHaveBeenCalled()
   })
 
+  it('writes nothing on Latest when the language order changes on a later page', async () => {
+    const onResetPage = vi.fn()
+    options = { ...options, feed: null, page: 3, onResetPage }
+    await mount()
+
+    await act(async () => setPriority('vi'))
+
+    expect(onResetPage).not.toHaveBeenCalled()
+    expect(getFeed).not.toHaveBeenCalled()
+  })
+
   it('asks again when the language order changes on page 1', async () => {
     await mount()
     await act(async () => setPriority('en'))

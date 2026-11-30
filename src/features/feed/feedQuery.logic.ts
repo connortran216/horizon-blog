@@ -26,8 +26,9 @@ export interface FeedRead {
 /**
  * The feed tab held in `?feed=`. An empty, unknown or guest value is reported in `strip` and never
  * becomes a tab, so it is never sent. With `blogFilters` (the /blog page) a personal tab also strips
- * the filters the feeds do not take. While the session is loading a valid value is kept, not
- * judged, so a signed-in reader's reload does not lose the tab.
+ * the filters the feeds do not take, once the session is known to be signed in. While it is loading
+ * a valid value is kept, not judged, so a signed-in reader's reload does not lose the tab and a
+ * guest's filters are not lost before their `feed` is.
  */
 export const readFeed = (
   searchParams: URLSearchParams,
@@ -41,7 +42,8 @@ export const readFeed = (
 
   const feed: FeedTab = requested && auth !== 'guest' ? requested : 'latest'
 
-  if (blogFilters && feed !== 'latest') {
+  // Only a signed-in reader's personal tab drops filters: a guest keeps them and loses `feed` alone.
+  if (blogFilters && feed !== 'latest' && auth === 'signed-in') {
     const filters = FEED_FILTER_KEYS.filter((key) => searchParams.has(key))
     strip.push(...filters)
     // A page number of a filtered list does not point at anything in the feed.

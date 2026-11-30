@@ -163,37 +163,40 @@ const BlogPage = () => {
                 }
                 onSaved={personal.refetch}
               />
-              <BlogResultsList
-                posts={feedPosts}
-                total={feedAnswer?.total ?? 0}
-                page={page}
-                pageSize={PAGE_SIZE}
-                loading={personal.loading}
-                error={
-                  personal.error
-                    ? personal.error.kind === 'rate-limited'
-                      ? FEED_RATE_LIMITED
-                      : FEED_ERROR
-                    : null
-                }
-                onRetry={personal.retry}
-                onPageChange={setPage}
-                heading={FEED_HEADINGS[personalTab]}
-                eyebrow={FEED_EYEBROW}
-                subject="this list"
-                languageDivider={feedDivider}
-                emptyState={
-                  feedEmpty === 'no-follows' || feedEmpty === 'following-empty' ? (
-                    <FeedEmptyState kind={feedEmpty} />
-                  ) : (
-                    <EmptyState
-                      subject="blogs"
-                      nextAction="New writing appears here as it is published."
-                      align="start"
-                    />
-                  )
-                }
-              />
+              {/* Same gap between the list and its pager as on Latest, where both are children of the page Stack. */}
+              <Stack gap={12}>
+                <BlogResultsList
+                  posts={feedPosts}
+                  total={feedAnswer?.total ?? 0}
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  loading={personal.loading}
+                  error={
+                    personal.error
+                      ? personal.error.kind === 'rate-limited'
+                        ? FEED_RATE_LIMITED
+                        : FEED_ERROR
+                      : null
+                  }
+                  onRetry={personal.retry}
+                  onPageChange={setPage}
+                  heading={FEED_HEADINGS[personalTab]}
+                  eyebrow={FEED_EYEBROW}
+                  subject="this list"
+                  languageDivider={feedDivider}
+                  emptyState={
+                    feedEmpty === 'no-follows' || feedEmpty === 'following-empty' ? (
+                      <FeedEmptyState kind={feedEmpty} />
+                    ) : (
+                      <EmptyState
+                        subject="blogs"
+                        nextAction="New writing appears here as it is published."
+                        align="start"
+                      />
+                    )
+                  }
+                />
+              </Stack>
             </Box>
           ) : (
             <>

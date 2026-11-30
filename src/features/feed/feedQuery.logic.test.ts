@@ -63,6 +63,21 @@ describe('readFeed', () => {
     expect(read.strip).toEqual(['q', 'tags', 'topic', 'language', 'sort', 'page'])
   })
 
+  it('keeps the filters of a reader whose session is still loading, or who is a guest', () => {
+    const query = 'feed=for-you&topic=ai&page=2'
+
+    expect(readFeed(params(query), { auth: 'loading', blogFilters: true })).toEqual({
+      feed: 'for-you',
+      waiting: true,
+      strip: [],
+    })
+    expect(readFeed(params(query), { auth: 'guest', blogFilters: true })).toEqual({
+      feed: 'latest',
+      waiting: false,
+      strip: ['feed'],
+    })
+  })
+
   it('keeps the page of a personal tab that carries no filters', () => {
     const read = readFeed(params('feed=for-you&page=3'), { auth: 'signed-in', blogFilters: true })
 
