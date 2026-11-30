@@ -88,7 +88,7 @@ const TagRow = ({
             size="sm"
             isLoading={busy}
             loadingLabel={added ? 'Removing the tag' : 'Adding the tag'}
-            aria-disabled={(model.savingKey !== null && !busy) || locked ? true : undefined}
+            {...((model.savingKey !== null && !busy) || locked ? { 'aria-disabled': true } : {})}
             aria-label={added ? `Undo adding tag ${name}` : `Add tag ${name}`}
             onClick={() => {
               if (locked) return
@@ -167,8 +167,11 @@ export const AiSuggestionsPanelView = ({
                 aria-describedby={NOTE_ID}
                 isLoading={loading}
                 loadingLabel="Asking for suggestions"
-                aria-disabled={model.waiting || saving ? true : undefined}
-                onClick={model.ask}
+                {...(model.waiting || saving || isSubmitting ? { 'aria-disabled': true } : {})}
+                onClick={() => {
+                  if (isSubmitting) return
+                  model.ask()
+                }}
               >
                 {model.hasResults ? 'Suggest again' : 'Suggest tags and a description'}
               </Button>
@@ -239,9 +242,9 @@ export const AiSuggestionsPanelView = ({
                                     ? 'Removing the description'
                                     : 'Adding the description'
                                 }
-                                aria-disabled={
-                                  (saving && !descriptionBusy) || locked ? true : undefined
-                                }
+                                {...((saving && !descriptionBusy) || locked
+                                  ? { 'aria-disabled': true }
+                                  : {})}
                                 aria-label={
                                   model.descriptionAdded
                                     ? 'Undo adding the description'

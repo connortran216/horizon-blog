@@ -280,6 +280,12 @@ describe('PublishBlogPage suggestions', () => {
     await act(async () => button('Suggest tags and a description').click())
 
     await act(async () => button('Publish now').click())
+    // A loading Publish button is still marked unavailable.
+    expect(
+      [...container.querySelectorAll('button')]
+        .find((b) => (b.textContent ?? '').includes('Publishing'))
+        ?.getAttribute('aria-disabled'),
+    ).toBe('true')
     await act(async () => button('Add tag pools').click())
     await act(async () => button('Add the description as the first paragraph').click())
     await act(async () => button('Suggest again').click())

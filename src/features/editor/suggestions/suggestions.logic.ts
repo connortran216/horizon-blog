@@ -22,6 +22,7 @@ export const BUSY_TEXT = 'AI suggestions are busy, try again shortly.'
 export const RELOAD_NOTICE = 'Saved. Reload the page to see the latest version.'
 export const UNDO_FAILED_TEXT =
   "Couldn't remove it because the text has changed. Edit it in the editor."
+export const FORBIDDEN_TEXT = "You can't change this post."
 export const SAVE_FAILED_TEXT = "Couldn't save that change. Try again."
 
 /**

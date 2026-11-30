@@ -204,5 +204,16 @@ describe('AiSuggestionsPanelView', () => {
     expect(render({ ...results, phase: 'loading' })).toMatch(attr)
     expect(render({ ...results, acceptsWaiting: true })).toMatch(attr)
     expect(render(results)).not.toMatch(attr)
+    const again = /<button[^>]*aria-disabled="true"[^>]*>Suggest again/
+    expect(render(results, true)).toMatch(again)
+    expect(render(results)).not.toMatch(again)
+  })
+
+  it('keeps aria-disabled on a button that is loading its own save', () => {
+    const markup = render({ ...results, savingKey: 'tag:pools' })
+
+    expect(markup).toMatch(
+      /<button[^>]*aria-label="Add tag pools"[^>]*aria-disabled="true"|<button[^>]*aria-disabled="true"[^>]*aria-label="Add tag pools"/,
+    )
   })
 })

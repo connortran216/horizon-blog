@@ -282,7 +282,7 @@ export function PublishPanel({
         size="lg"
         isDisabled={!gate.canSubmit && !isSubmitting}
         isLoading={isSubmitting}
-        aria-disabled={isBlocked ? true : undefined}
+        {...(isBlocked ? { 'aria-disabled': true } : {})}
         loadingLabel={gate.submittingLabel}
         onClick={onSubmit}
       >

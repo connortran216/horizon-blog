@@ -658,13 +658,30 @@ describe('useSuggestions', () => {
   })
 
   it('leaves for the profile when the reload after a save answers 404 or 403', async () => {
-    editor.loadEditablePost.mockRejectedValue(new ApiError('Post not found', 404))
+    for (const failure of [new ApiError('Post not found', 404), new ApiError('Forbidden', 403)]) {
+      onPostMissing.mockClear()
+      editor.loadEditablePost.mockRejectedValue(failure)
+      await mount()
+      await ask()
+
+      await act(async () => latest.addTag('pools'))
+
+      expect(onPostMissing).toHaveBeenCalledTimes(1)
+      expect(guard.saving).toBe(false)
+      act(() => root.unmount())
+      root = createRoot(container)
+    }
+  })
+
+  it('keeps the page on a 403 from the save itself, with an in-place error', async () => {
+    editor.saveDraft.mockRejectedValue(new ApiError('Forbidden', 403))
     await mount()
     await ask()
 
     await act(async () => latest.addTag('pools'))
 
-    expect(onPostMissing).toHaveBeenCalledTimes(1)
+    expect(onPostMissing).not.toHaveBeenCalled()
+    expect(latest.saveError).toBe("You can't change this post.")
     expect(guard.saving).toBe(false)
   })
 

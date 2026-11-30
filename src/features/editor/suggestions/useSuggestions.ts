@@ -34,6 +34,7 @@ import {
   groupSuggestedTags,
   inertDescription,
   insertDescription,
+  FORBIDDEN_TEXT,
   SAVE_FAILED_TEXT,
   suggestionsErrorState,
   UNDO_FAILED_TEXT,
@@ -290,16 +291,16 @@ export const useSuggestions = ({
       ) {
         return
       }
-      saving.current = true
-      latest.current.guard.saving = true
-      latest.current.onSavingChange?.(true)
       const mine = epoch.current
       const forKey = latest.current.key
-      const current = latest.current.post
-      const service = getEditorPostService()
-      patch(forKey, { savingKey: itemKey, saveError: undefined, staleNotice: false })
-
       try {
+        saving.current = true
+        latest.current.guard.saving = true
+        latest.current.onSavingChange?.(true)
+        const current = latest.current.post
+        const service = getEditorPostService()
+        patch(forKey, { savingKey: itemKey, saveError: undefined, staleNotice: false })
+
         try {
           await service.saveDraft(String(current.id), {
             title: current.title,
@@ -328,7 +329,16 @@ export const useSuggestions = ({
             change.saveError = waitText
           }
           patch(forKey, change)
-          if (isPostGone(error)) latest.current.onPostMissing()
+          if (error instanceof ApiError && error.status === 403) {
+            patch(forKey, { saveError: FORBIDDEN_TEXT })
+          }
+          if (
+            error instanceof ApiError &&
+            error.status === 404 &&
+            error.message === 'Post not found'
+          ) {
+            latest.current.onPostMissing()
+          }
 
           return
         }
