@@ -140,12 +140,69 @@ describe('useFeedTab', () => {
     expect(location.search).toBe('')
   })
 
-  it('drops to Latest with replace', async () => {
-    await mount('/blog?feed=for-you&page=2')
-    await act(async () => latest.dropToLatest())
+  it('moves between tabs with replace when asked', async () => {
+    await mount('/blog?feed=for-you')
+    await act(async () => latest.select('following', 'replace'))
 
-    expect(location.search).toBe('')
+    expect(location.search).toBe('?feed=following')
     expect(navigationType).toBe('REPLACE')
+  })
+
+  it('keeps a personal tab and remembers where it was when the session ends (401)', async () => {
+    await mount('/blog?feed=for-you&page=2')
+    expect(latest.sessionEnded).toBeNull()
+
+    await act(async () => latest.endSession())
+
+    expect(latest.sessionEnded).toEqual({ from: '/blog?feed=for-you&page=2' })
+    expect(latest.feed).toBe('for-you')
+  })
+
+  it('does not strip feed when the auth context goes to guest right after a session ended', async () => {
+    await mount('/blog?feed=for-you')
+    await act(async () => latest.endSession())
+
+    auth.status = 'unauthenticated'
+    await mount('/blog?feed=for-you')
+
+    expect(location.search).toBe('?feed=for-you')
+    expect(latest.feed).toBe('for-you')
+    expect(latest.sessionEnded).toEqual({ from: '/blog?feed=for-you' })
+    expect(latest.showTabs).toBe(false)
+    expect(latest.personalReady).toBe(false)
+  })
+
+  it('latches on its own when the session goes from signed in to guest on a personal tab', async () => {
+    await mount('/blog?feed=for-you')
+
+    auth.status = 'unauthenticated'
+    await mount('/blog?feed=for-you')
+
+    expect(location.search).toBe('?feed=for-you')
+    expect(latest.sessionEnded).toEqual({ from: '/blog?feed=for-you' })
+  })
+
+  it('ends the latch on navigation and when the reader signs in again', async () => {
+    await mount('/blog?feed=for-you')
+    await act(async () => latest.endSession())
+    expect(latest.sessionEnded).not.toBeNull()
+
+    await act(async () => latest.select('following'))
+    expect(latest.sessionEnded).toBeNull()
+
+    await mount('/blog?feed=for-you')
+    await act(async () => latest.endSession())
+    auth.status = 'unauthenticated'
+    await mount('/blog?feed=for-you')
+    auth.status = 'authenticated'
+    await mount('/blog?feed=for-you')
+
+    expect(latest.sessionEnded).toBeNull()
+  })
+
+  it('names the viewer', async () => {
+    await mount('/blog')
+    expect(latest.viewerId).toBeNull()
   })
 
   it('clears only the page', async () => {

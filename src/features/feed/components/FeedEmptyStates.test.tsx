@@ -5,7 +5,12 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 
 import theme from '../../../theme/horizon'
-import { CHOOSE_TOPICS_COPY, ChooseTopicsNotice, FeedEmptyState } from './FeedEmptyStates'
+import {
+  CHOOSE_TOPICS_COPY,
+  ChooseTopicsNotice,
+  FeedEmptyState,
+  FeedSignInPrompt,
+} from './FeedEmptyStates'
 
 const render = (node: React.ReactNode) =>
   new JSDOM(
@@ -59,5 +64,16 @@ describe('FeedEmptyState', () => {
     expect(doc.body.textContent).toContain('No new blogs from writers you follow yet.')
     expect(doc.body.textContent).toContain("The writers you follow haven't published anything yet.")
     expect(doc.querySelector('a')?.getAttribute('href')).toBe('/blog')
+  })
+})
+
+describe('FeedSignInPrompt', () => {
+  it('renders the sign-in prompt with the return path', () => {
+    const doc = render(<FeedSignInPrompt from="/blog?feed=following&page=2" />)
+
+    expect(doc.body.textContent).toContain('Sign in again to see this list.')
+    const link = doc.querySelector('a')!
+    expect(link.textContent).toBe('Sign in')
+    expect(link.getAttribute('href')).toBe('/login')
   })
 })

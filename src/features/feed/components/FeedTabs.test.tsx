@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import theme from '../../../theme/horizon'
 import type { FeedTab } from '../feedQuery.logic'
-import FeedTabs from './FeedTabs'
+import FeedTabs, { FEED_PANEL_ID, FeedPanel, feedTabId } from './FeedTabs'
 
 const onSelect = vi.fn()
 
@@ -33,6 +33,9 @@ describe('FeedTabs', () => {
       root.render(
         <ChakraProvider theme={theme}>
           <FeedTabs feed={feed} onSelect={onSelect} />
+          <FeedPanel feed={feed} active>
+            <p>The list</p>
+          </FeedPanel>
         </ChakraProvider>,
       ),
     )
@@ -67,27 +70,52 @@ describe('FeedTabs', () => {
     )
   })
 
-  it('points no tab at a panel that is not there', async () => {
-    await render('latest')
+  it('points every tab at the one panel, labelled by the selected tab', async () => {
+    await render('for-you')
 
-    expect(tabs().every((tab) => !tab.hasAttribute('aria-controls'))).toBe(true)
+    expect(tabs().every((tab) => tab.getAttribute('aria-controls') === FEED_PANEL_ID)).toBe(true)
+    const panel = container.querySelector('[role="tabpanel"]')!
+    expect(panel.id).toBe(FEED_PANEL_ID)
+    expect(panel.getAttribute('aria-labelledby')).toBe(feedTabId(1))
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs()[1].id)
+    expect(panel.textContent).toBe('The list')
+    expect(container.querySelectorAll('[role="tabpanel"]')).toHaveLength(1)
+  })
+
+  it('follows the selected tab with its label', async () => {
+    await render('following')
+
+    expect(container.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(
+      tabs()[2].id,
+    )
   })
 
   it('reports the chosen tab on click', async () => {
     await render('latest')
     await act(async () => tabs()[2].click())
 
-    expect(onSelect).toHaveBeenCalledWith('following')
+    expect(onSelect).toHaveBeenCalledWith('following', 'push')
   })
 
-  it('moves between tabs with the arrow keys and selects on arrival', async () => {
+  it('moves between tabs with the arrow keys (replace) and selects on arrival', async () => {
     await render('latest')
     await act(async () => {
       tabs()[0].focus()
       tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     })
 
-    expect(onSelect).toHaveBeenCalledWith('for-you')
+    expect(onSelect).toHaveBeenCalledWith('for-you', 'replace')
+  })
+
+  it('pushes for Enter on a tab, as for a click', async () => {
+    await render('latest')
+    await act(async () => {
+      tabs()[1].focus()
+      tabs()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      tabs()[1].click()
+    })
+
+    expect(onSelect).toHaveBeenLastCalledWith('for-you', 'push')
   })
 
   it('keeps every tab at least 44 px tall', async () => {

@@ -91,9 +91,12 @@ let container: HTMLDivElement
 let root: Root
 let search = ''
 let navigationType = ''
+let routeState: unknown
 
 const Where = () => {
-  search = useLocation().search
+  const location = useLocation()
+  search = location.search
+  routeState = location.state
   navigationType = useNavigationType()
   return null
 }
@@ -322,14 +325,42 @@ describe('Home feed tabs', () => {
     expect(container.textContent).toContain('Blog 1')
   })
 
-  it('goes back to Latest when the session ends mid-view (401)', async () => {
+  it('shows a sign-in prompt with the return path when the session ends mid-view (401)', async () => {
     getFeed.mockRejectedValue(new ApiError('Unauthorized', 401))
     await open('/?feed=for-you')
 
-    expect(search).toBe('')
-    expect(navigationType).toBe('REPLACE')
-    expect(getPublishedArchivePosts).toHaveBeenCalledTimes(1)
-    expect(container.textContent).toContain('Blog 41')
+    expect(container.textContent).toContain('Sign in again to see this list.')
+    expect(search).toBe('?feed=for-you')
+    expect(getPublishedArchivePosts).not.toHaveBeenCalled()
+    await act(async () => link('Sign in')!.click())
+    expect(routeState).toEqual({ from: '/?feed=for-you' })
+  })
+
+  it('keeps the prompt when the auth context goes to guest with the 401', async () => {
+    getFeed.mockImplementation(async () => {
+      auth.status = 'unauthenticated'
+      throw new ApiError('Unauthorized', 401)
+    })
+    await open('/?feed=following')
+
+    expect(container.textContent).toContain('Sign in again to see this list.')
+    expect(search).toBe('?feed=following')
+    expect(tabs()).toHaveLength(0)
+  })
+
+  it('says to wait on a 429, as /blog does', async () => {
+    getFeed.mockRejectedValue(new ApiError('Too many', 429, 3000))
+    await open('/?feed=for-you')
+
+    expect(container.textContent).toContain('Wait a moment, then try again.')
+  })
+
+  it('draws one tabpanel around the Signature, labelled by the selected tab', async () => {
+    await open('/?feed=following')
+
+    const panel = container.querySelector('[role="tabpanel"]')!
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs()[2].id)
+    expect(panel.textContent).toContain('Blog 1')
   })
 
   it('keeps Latest failures on their own retry', async () => {

@@ -67,3 +67,22 @@ export const FeedEmptyState = ({ kind }: FeedEmptyStateProps) => (
     </ActionLink>
   </EmptyState>
 )
+
+/** The session ended while a personal list was open: say so and return to this place after sign-in. */
+export const FeedSignInPrompt = ({ from }: { from: string }) => (
+  <Stack gap={3} align="start">
+    <Text as="p" recipe="prose" role="status">
+      Sign in again to see this list.
+    </Text>
+    <ActionLink
+      standalone
+      to="/login"
+      state={{ from }}
+      underline="hover"
+      color="action.primary"
+      fontWeight="semibold"
+    >
+      Sign in
+    </ActionLink>
+  </Stack>
+)

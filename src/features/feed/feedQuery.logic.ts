@@ -17,8 +17,6 @@ export const isFeedKind = (value: unknown): value is FeedKind =>
 export interface FeedRead {
   /** The tab to show. A guest, an invalid value and no value are all `latest`. */
   feed: FeedTab
-  /** A personal tab was asked for while the session is still being restored: nothing is requested yet. */
-  waiting: boolean
   /** Query keys to drop with `replace` before any request is made. */
   strip: string[]
 }
@@ -50,7 +48,7 @@ export const readFeed = (
     if (filters.length > 0 && searchParams.has('page')) strip.push('page')
   }
 
-  return { feed, waiting: feed !== 'latest' && auth === 'loading', strip }
+  return { feed, strip }
 }
 
 /** A copy of the query with the given keys removed. */
@@ -112,3 +110,16 @@ export const feedEmptyState = ({
   if (hasFollows === true && total === 0) return 'following-empty'
   return 'none'
 }
+
+export const FEED_ERROR_COPY = 'This list could not load right now.'
+export const FEED_RATE_LIMITED_COPY =
+  'Too many requests in a short time. Wait a moment, then try again.'
+
+/** The one mapping from a failed feed request to the sentence the page shows, on Home and /blog. */
+export const feedErrorCopy = (kind: 'rate-limited' | 'error' | 'signed-out'): string =>
+  kind === 'rate-limited' ? FEED_RATE_LIMITED_COPY : FEED_ERROR_COPY
+
+/** The page range the backend accepts. */
+export const MAX_FEED_PAGE = 1_000_000
+export const clampFeedPage = (page: number): number =>
+  Number.isFinite(page) ? Math.min(MAX_FEED_PAGE, Math.max(1, Math.trunc(page))) : 1

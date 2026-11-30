@@ -64,9 +64,12 @@ let container: HTMLDivElement
 let root: Root
 let search = ''
 let navigationType = ''
+let routeState: unknown
 
 const Where = () => {
-  search = useLocation().search
+  const location = useLocation()
+  search = location.search
+  routeState = location.state
   navigationType = useNavigationType()
   return null
 }
@@ -227,14 +230,102 @@ describe('BlogPage feed flow', () => {
     expect(service.getPublishedArchivePosts).toHaveBeenCalledTimes(1)
   })
 
-  it('goes back to Latest when the session ends mid-view (401)', async () => {
-    getFeed.mockRejectedValue(new ApiError('Unauthorized', 401))
-    await open('/blog?feed=for-you')
+  const signInLink = () =>
+    Array.from(container.querySelectorAll('a')).find((link) => link.textContent === 'Sign in')
 
-    expect(search).toBe('')
+  it('shows a sign-in prompt with the return path when the session ends mid-view (401)', async () => {
+    getFeed.mockRejectedValue(new ApiError('Unauthorized', 401))
+    await open('/blog?feed=for-you&page=2')
+
+    expect(container.textContent).toContain('Sign in again to see this list.')
+    expect(signInLink()?.getAttribute('href')).toBe('/login')
+    expect(search).toBe('?feed=for-you&page=2')
+    expect(service.getPublishedArchivePosts).not.toHaveBeenCalled()
+
+    await act(async () => signInLink()!.click())
+    expect(routeState).toEqual({ from: '/blog?feed=for-you&page=2' })
+  })
+
+  it('keeps the prompt, not Latest, when the auth context goes to guest with the 401', async () => {
+    getFeed.mockImplementation(async () => {
+      auth.status = 'unauthenticated'
+      throw new ApiError('Unauthorized', 401)
+    })
+    await open('/blog?feed=following')
+
+    expect(container.textContent).toContain('Sign in again to see this list.')
+    expect(search).toBe('?feed=following')
+    expect(tabs()).toHaveLength(0)
+    expect(service.getPublishedArchivePosts).not.toHaveBeenCalled()
+    await act(async () => signInLink()!.click())
+    expect(routeState).toEqual({ from: '/blog?feed=following' })
+  })
+
+  it('draws one tabpanel around the list, labelled by the selected tab, for a signed-in reader', async () => {
+    await open('/blog?feed=following')
+
+    const panel = container.querySelector('[role="tabpanel"]')!
+    expect(panel.getAttribute('aria-labelledby')).toBe(tabs()[2].id)
+    expect(panel.textContent).toContain('Post 1')
+    expect(tabs()[2].getAttribute('aria-controls')).toBe(panel.id)
+  })
+
+  it('draws no panel for a guest', async () => {
+    auth.status = 'unauthenticated'
+    await open('/blog')
+
+    expect(container.querySelector('[role="tabpanel"]')).toBeNull()
+  })
+
+  it('replaces the history entry for the arrow keys and pushes for a click', async () => {
+    await open('/blog')
+    await act(async () => {
+      tabs()[0].focus()
+      tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    await settle()
+
+    expect(search).toBe('?feed=for-you')
     expect(navigationType).toBe('REPLACE')
-    expect(service.getPublishedArchivePosts).toHaveBeenCalledTimes(1)
-    expect(container.textContent).toContain('Post 41')
+
+    await act(async () => tabs()[2].click())
+    await settle()
+
+    expect(search).toBe('?feed=following')
+    expect(navigationType).toBe('PUSH')
+  })
+
+  it('does not ask for the popular tags again when it comes back to Latest', async () => {
+    await open('/blog')
+    await act(async () => tabs()[1].click())
+    await settle()
+    await act(async () => tabs()[0].click())
+    await settle()
+
+    expect(service.getPopularTags).toHaveBeenCalledTimes(1)
+    expect(service.getPublishedArchivePosts).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers page 1 when a stale link points past the end of a personal list', async () => {
+    getFeed.mockResolvedValue(feedAnswer({ page: 9, posts: [], total: 25 }))
+    await open('/blog?feed=for-you&page=9')
+
+    expect(getFeed.mock.calls[0][1].page).toBe(9)
+    expect(container.textContent).toContain('No blogs on this page yet.')
+    const button = Array.from(container.querySelectorAll('button')).find(
+      (item) => item.textContent === 'Go to page 1',
+    )!
+    await act(async () => button.click())
+    await settle()
+
+    expect(search).toBe('?feed=for-you')
+    expect(getFeed.mock.calls[getFeed.mock.calls.length - 1][1].page).toBe(1)
+  })
+
+  it('clamps a huge page before it asks', async () => {
+    await open('/blog?feed=for-you&page=99999999')
+
+    expect(getFeed.mock.calls[0][1].page).toBe(1_000_000)
   })
 
   it('shows a retry on failure and asks again when pressed, with tabs still there', async () => {

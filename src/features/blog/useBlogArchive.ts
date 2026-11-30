@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getBlogService } from '../../core'
 import type { LanguagePriority } from '../../core/utils/language-priority'
@@ -67,6 +67,8 @@ export const useBlogArchive = (
   const [tagsError, setTagsError] = useState<string | null>(null)
   const [requestVersion, setRequestVersion] = useState(0)
   const [tagsRequestVersion, setTagsRequestVersion] = useState(0)
+  /** The retry version whose tags arrived: coming back from a personal tab does not ask again. */
+  const tagsLoadedFor = useRef<number | null>(null)
 
   const page = useMemo(() => parsePage(searchParams.get('page')), [searchParams])
   const query = useMemo(() => searchParams.get('q') ?? '', [searchParams])
@@ -193,7 +195,7 @@ export const useBlogArchive = (
   ])
 
   useEffect(() => {
-    if (!enabled) return undefined
+    if (!enabled || tagsLoadedFor.current === tagsRequestVersion) return undefined
     let cancelled = false
 
     const loadPopularTags = async () => {
@@ -203,6 +205,7 @@ export const useBlogArchive = (
         const data = await getBlogService().getPopularTags()
         if (!cancelled) {
           setPopularTags(data)
+          tagsLoadedFor.current = tagsRequestVersion
         }
       } catch (error) {
         if (!cancelled) {

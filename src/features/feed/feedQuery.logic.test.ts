@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  clampFeedPage,
   feedDividerInput,
+  feedErrorCopy,
   feedEmptyState,
   readFeed,
   withoutKeys,
@@ -14,7 +16,6 @@ describe('readFeed', () => {
   it('reads for-you and following', () => {
     expect(readFeed(params('feed=for-you'), { auth: 'signed-in' })).toEqual({
       feed: 'for-you',
-      waiting: false,
       strip: [],
     })
     expect(readFeed(params('feed=following'), { auth: 'signed-in' }).feed).toBe('following')
@@ -23,7 +24,6 @@ describe('readFeed', () => {
   it('shows Latest with nothing to strip when there is no feed', () => {
     expect(readFeed(params('page=2'), { auth: 'signed-in' })).toEqual({
       feed: 'latest',
-      waiting: false,
       strip: [],
     })
   })
@@ -41,13 +41,13 @@ describe('readFeed', () => {
   it('strips feed for a guest', () => {
     const read = readFeed(params('feed=for-you'), { auth: 'guest' })
 
-    expect(read).toEqual({ feed: 'latest', waiting: false, strip: ['feed'] })
+    expect(read).toEqual({ feed: 'latest', strip: ['feed'] })
   })
 
-  it('keeps a valid feed while the session is loading, and waits', () => {
+  it('keeps a valid feed while the session is loading', () => {
     const read = readFeed(params('feed=following'), { auth: 'loading' })
 
-    expect(read).toEqual({ feed: 'following', waiting: true, strip: [] })
+    expect(read).toEqual({ feed: 'following', strip: [] })
   })
 
   it('strips blog filters and the page of a filtered list on a personal tab', () => {
@@ -68,12 +68,10 @@ describe('readFeed', () => {
 
     expect(readFeed(params(query), { auth: 'loading', blogFilters: true })).toEqual({
       feed: 'for-you',
-      waiting: true,
       strip: [],
     })
     expect(readFeed(params(query), { auth: 'guest', blogFilters: true })).toEqual({
       feed: 'latest',
-      waiting: false,
       strip: ['feed'],
     })
   })
@@ -191,5 +189,26 @@ describe('feedEmptyState', () => {
 
   it('says nothing for a following answer without the flag', () => {
     expect(feedEmptyState({ ...base, feed: 'following', total: 0 })).toBe('none')
+  })
+})
+
+describe('clampFeedPage', () => {
+  it.each([
+    [0, 1],
+    [-4, 1],
+    [3, 3],
+    [1_000_000, 1_000_000],
+    [1_000_001, 1_000_000],
+    [Number.NaN, 1],
+    [2.9, 2],
+  ])('clamps %s to %s', (page, expected) => {
+    expect(clampFeedPage(page)).toBe(expected)
+  })
+})
+
+describe('feedErrorCopy', () => {
+  it('says wait for a rate limit and one plain sentence otherwise', () => {
+    expect(feedErrorCopy('rate-limited')).toContain('Wait a moment, then try again.')
+    expect(feedErrorCopy('error')).toBe('This list could not load right now.')
   })
 })

@@ -124,16 +124,79 @@ describe('usePersonalFeed', () => {
     expect(pending[1].signal?.aborted).toBe(false)
   })
 
-  it('ignores a late answer', async () => {
+  it('ignores a late answer even when the request itself cannot be aborted', async () => {
+    // An AbortController that never aborts: only the request counter can discard the stale answer.
+    class NeverAborts {
+      signal = { aborted: false } as AbortSignal
+      abort() {}
+    }
+    vi.stubGlobal('AbortController', NeverAborts)
+    try {
+      await mount()
+      options = { ...options, feed: 'following' }
+      await mount()
+
+      await resolve(1, answer('following', 'Following post'))
+      await resolve(0, answer('for-you', 'Late For you post'))
+
+      expect(latest.data?.feed).toBe('following')
+      expect(latest.data?.posts[0].title).toBe('Following post')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows loading again when it comes back to a tab, not the old answer', async () => {
     await mount()
-    options = { ...options, feed: 'following' }
+    await resolve(0, answer('for-you', 'First visit'))
+    expect(latest.data?.posts[0].title).toBe('First visit')
+
+    options = { ...options, feed: null }
+    await mount()
+    expect(latest.data).toBeNull()
+
+    options = { ...options, feed: 'for-you' }
     await mount()
 
-    await resolve(1, answer('following', 'Following post'))
-    await resolve(0, answer('for-you', 'Late For you post'))
+    expect(latest.loading).toBe(true)
+    expect(latest.data).toBeNull()
+    expect(getFeed).toHaveBeenCalledTimes(2)
+  })
 
-    expect(latest.data?.feed).toBe('following')
-    expect(latest.data?.posts[0].title).toBe('Following post')
+  it('drops the answer while it may not ask, and never shows one reader the list of another', async () => {
+    options = { ...options, viewerId: 1 }
+    await mount()
+    await resolve(0, answer('for-you', "Viewer A's list"))
+
+    options = { ...options, enabled: false }
+    await mount()
+    expect(latest.data).toBeNull()
+
+    options = { ...options, enabled: true, viewerId: 2 }
+    await mount()
+
+    expect(latest.loading).toBe(true)
+    expect(latest.data).toBeNull()
+    expect(getFeed).toHaveBeenCalledTimes(2)
+  })
+
+  it('keys the answer by viewer even without a gap in between', async () => {
+    options = { ...options, viewerId: 1 }
+    await mount()
+    await resolve(0, answer('for-you', "Viewer A's list"))
+
+    options = { ...options, viewerId: 2 }
+    await mount()
+
+    expect(latest.data).toBeNull()
+    expect(latest.loading).toBe(true)
+  })
+
+  it('clamps the page to the range the backend accepts', async () => {
+    options = { ...options, page: 5_000_000 }
+    await mount()
+
+    expect(getFeed.mock.calls[0][1].page).toBe(1_000_000)
   })
 
   it('shows loading until the answer for the current key arrives', async () => {
@@ -170,14 +233,12 @@ describe('usePersonalFeed', () => {
     expect(latest.error).toEqual({ kind: 'error' })
   })
 
-  it('maps 401 to signed-out: the caller is told, no error is shown', async () => {
-    const onSignedOut = vi.fn()
-    options = { ...options, onSignedOut }
+  it('settles 401 as a signed-out failure for the page to show a sign-in prompt', async () => {
     await mount()
     await reject(0, new ApiError('Unauthorized', 401))
 
-    expect(onSignedOut).toHaveBeenCalledTimes(1)
-    expect(latest.error).toBeNull()
+    expect(latest.error).toEqual({ kind: 'signed-out' })
+    expect(latest.loading).toBe(false)
   })
 
   it('does not treat an abort as an error', async () => {
