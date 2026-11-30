@@ -414,6 +414,27 @@ describe('the language order control in the header', () => {
   })
 })
 
+describe('the language order control for signed-in readers', () => {
+  it('moves into the account menu and leaves the header bar', () => {
+    authState.user = { id: 1, username: 'reader' } as unknown as User
+    try {
+      const html = render(<Navbar />)
+
+      expect(html).not.toContain('aria-label="Language order: Both languages"')
+      expect(html).toContain('Language order')
+      expect(html).toContain('English first')
+      expect(html).not.toContain('Your choice is saved in this browser.')
+    } finally {
+      authState.user = null
+    }
+  })
+
+  it('stays in the header for guests', () => {
+    authState.user = null
+    expect(render(<Navbar />)).toContain('aria-label="Language order: Both languages"')
+  })
+})
+
 describe('the search control in the header', () => {
   it('hides the search button below sm and shows it from sm', () => {
     authState.user = null

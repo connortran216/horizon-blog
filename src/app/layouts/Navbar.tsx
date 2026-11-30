@@ -42,6 +42,7 @@ import { MorphIcon } from '../../design-system/motion'
 import { componentTokens, layout, space, transitionFor } from '../../theme/tokens'
 import NavbarSearch from '../../features/search/components/NavbarSearch'
 import SearchPanel from '../../features/search/components/SearchPanel'
+import { useAccountPreferences } from '../../context/AccountPreferencesContext'
 import { useAuth } from '../../context/AuthContext'
 import { getBlogService, toPublicPostPath } from '../../core'
 import BrandLogo from '../../components/ui/BrandLogo'
@@ -75,6 +76,7 @@ const Navbar = () => {
   useOutsideClick({ ref: headerRef, handler: onClose, enabled: isOpen })
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const { user, logout } = useAuth()
+  const { chooseTheme } = useAccountPreferences()
   const navigate = useNavigate()
   const location = useLocation()
   useEffect(() => {
@@ -343,8 +345,8 @@ const Navbar = () => {
           <Reveal trigger="mount" delay={0.1}>
             <Flex alignItems="center" gap={space[3]}>
               <NavbarSearch display={{ base: 'none', sm: 'inline-flex' }} />
-              <LanguagePriorityMenu />
-              <ThemeToggle />
+              {user ? null : <LanguagePriorityMenu />}
+              <ThemeToggle onModeChange={chooseTheme} />
 
               {/*
                 Everyone is offered "Write". Writers keep it in the bar at every
@@ -406,9 +408,11 @@ const Navbar = () => {
                 Write
               </NavItem>
             </Stack>
-            <Box mt={space[4]} px={space[3]}>
-              <LanguagePriorityRadios />
-            </Box>
+            {user ? null : (
+              <Box mt={space[4]} px={space[3]}>
+                <LanguagePriorityRadios />
+              </Box>
+            )}
           </Box>
         ) : null}
       </ContentContainer>

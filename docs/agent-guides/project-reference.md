@@ -35,6 +35,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `src/context/`: global React context, including auth.
 - `src/core/`: DI, services, repositories, domain types, and core utilities.
 - `src/features/`: feature-owned pages, hooks, components, types, and API adapters.
+- `src/features/onboarding/`: onboarding dialog and gate (`OnboardingGate`, `useOnboardingFlow`, step components), the `ReadingPreferencesDialog` the profile opens, and the pure account sync rules (`accountSync.logic.ts`). `src/context/AccountPreferencesContext.tsx` applies and writes the account's language order and theme.
 - `src/features/search/`: the navbar search (`GET /search`): API adapter, service, query rules, `useSiteSearch`, and the `NavbarSearch` popover, `SearchPanel` and `SearchResults` that `src/app/layouts/Navbar.tsx` mounts.
 - `src/pages/`: thin route entry points.
 - `src/theme/`: Chakra theme.

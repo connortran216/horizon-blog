@@ -89,5 +89,7 @@ It should feel like an editorial author page with management affordances, not a 
 - canceling a schedule returns the blog to Drafts and does not delete it
 - an owner card in a Series shows `Part X of Y` in the owner's order, drafts
   counted, linking to Series management
+- the owner header carries a quiet "Reading preferences" action beside "Edit profile"; it opens a dialog
+  (topics, language order, theme; one save) that E2-FE-06's empty state reuses
 - the Series section, its count and its request exist only with the
   `content:manage:own` grant; its loading and failure stay inside the section

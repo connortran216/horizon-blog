@@ -13,6 +13,7 @@ import { FiGlobe } from 'react-icons/fi'
 
 import { Button } from '../../design-system'
 import { componentTokens, space } from '../../theme/tokens'
+import { useAccountPreferences } from '../../context/AccountPreferencesContext'
 import { useLanguagePriority } from '../../context/LanguagePriorityContext'
 import {
   LANGUAGE_PRIORITY_OPTIONS,
@@ -22,7 +23,8 @@ import {
 } from '../../core/utils/language-priority'
 
 const LanguagePriorityMenu = () => {
-  const { priority, setPriority } = useLanguagePriority()
+  const { priority } = useLanguagePriority()
+  const { chooseLanguageOrder } = useAccountPreferences()
 
   return (
     <Menu>
@@ -47,7 +49,7 @@ const LanguagePriorityMenu = () => {
           type="radio"
           title="Language order"
           value={priority}
-          onChange={(value) => setPriority(parseLanguagePriority(value))}
+          onChange={(value) => chooseLanguageOrder(parseLanguagePriority(value))}
         >
           {LANGUAGE_PRIORITY_OPTIONS.map((option) => (
             <MenuItemOption

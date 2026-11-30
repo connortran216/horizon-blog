@@ -27,6 +27,7 @@ import {
   ProfileHeaderCard,
   ProfilePostsSection,
 } from '../features/profile/components'
+import { useReadingPreferencesDialog } from '../features/onboarding/components/ReadingPreferencesDialog'
 import { useProfileData } from '../features/profile/useProfileData'
 import { useProfilePosts } from '../features/profile/useProfilePosts'
 import ProfileSeriesSection from '../features/series/components/ProfileSeriesSection'
@@ -41,6 +42,7 @@ const Profile = () => {
     onOpen: onOpenProfileEditor,
     onClose: onCloseProfileEditor,
   } = useDisclosure()
+  const readingPreferences = useReadingPreferencesDialog()
   const {
     isOpen: isAvatarPreviewOpen,
     onOpen: onOpenAvatarPreview,
@@ -130,6 +132,7 @@ const Profile = () => {
             draftCount={draftPagination.total}
             seriesCount={seriesCount}
             onOpenProfileEditor={handleOpenProfileEditor}
+            onOpenReadingPreferences={readingPreferences.open}
             onOpenAvatarPreview={onOpenAvatarPreview}
             onSelectAvatarFile={(file) => {
               void uploadAvatarFile(file)
@@ -183,6 +186,8 @@ const Profile = () => {
         onProfileFormChange={setProfileFormField}
         onSaveProfile={handleSaveProfile}
       />
+
+      {readingPreferences.dialog}
 
       <AvatarPreviewModal
         isOpen={isAvatarPreviewOpen}

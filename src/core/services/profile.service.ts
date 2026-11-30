@@ -1,6 +1,11 @@
 import { ApiError } from './api.service'
 import { IProfileRepository } from '../types/profile-repository.types'
-import { IProfileService, ProfileUpdateInput } from '../types/profile-service.types'
+import {
+  IProfileService,
+  PreferencesUpdateInput,
+  ProfileUpdateInput,
+} from '../types/profile-service.types'
+import { isTopicSlug } from '../utils/public-topic-path.mjs'
 import { User } from '../types/common.types'
 import {
   ALLOWED_AVATAR_MIME_TYPES,
@@ -8,6 +13,10 @@ import {
   UpdateUserProfileRequest,
   UserProfile,
 } from '../types/profile.types'
+
+export const MAX_TOPICS_OF_INTEREST = 10
+const LANGUAGES = ['both', 'en', 'vi']
+const THEMES = ['light', 'dark']
 
 const EDITABLE_PROFILE_FIELDS: (keyof ProfileUpdateInput)[] = ['name', 'bio', 'website', 'location']
 
@@ -52,6 +61,50 @@ export class ProfileService implements IProfileService {
       }
 
       throw new Error(result.error || 'Failed to update current profile')
+    }
+
+    return result.data
+  }
+
+  async updatePreferences(input: PreferencesUpdateInput): Promise<UserProfile> {
+    const payload: UpdateUserProfileRequest = {}
+
+    if (input.preferredLanguage !== undefined) {
+      if (!LANGUAGES.includes(input.preferredLanguage)) {
+        throw new RangeError('Language order must be both, en or vi')
+      }
+      payload.preferred_language = input.preferredLanguage
+    }
+    if (input.theme !== undefined) {
+      if (!THEMES.includes(input.theme)) {
+        throw new RangeError('Theme must be light or dark')
+      }
+      payload.theme = input.theme
+    }
+    if (input.topicSlugs !== undefined) {
+      if (input.topicSlugs.length > MAX_TOPICS_OF_INTEREST) {
+        throw new RangeError(`Choose at most ${MAX_TOPICS_OF_INTEREST} topics`)
+      }
+      if (!input.topicSlugs.every(isTopicSlug)) {
+        throw new RangeError('A topic slug is not valid')
+      }
+      payload.topic_slugs = input.topicSlugs
+    }
+    if (input.completeOnboarding === true) {
+      payload.complete_onboarding = true
+    }
+
+    if (Object.keys(payload).length === 0) {
+      throw new RangeError('Nothing to save')
+    }
+
+    const result = await this.repository.updateCurrentProfile(payload)
+    if (!result.success || !result.data) {
+      if (result.statusCode !== undefined) {
+        throw new ApiError(result.error || 'Failed to save preferences', result.statusCode)
+      }
+
+      throw new Error(result.error || 'Failed to save preferences')
     }
 
     return result.data
@@ -104,6 +157,10 @@ export class ProfileService implements IProfileService {
       bio: profile.bio,
       website: profile.website,
       location: profile.location,
+      preferredLanguage: profile.preferredLanguage,
+      theme: profile.theme,
+      onboardedAt: profile.onboardedAt,
+      topicsOfInterest: profile.topicsOfInterest,
       authorization: profile.authorization,
     }
   }
