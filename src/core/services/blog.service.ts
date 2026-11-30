@@ -257,6 +257,10 @@ export class BlogService implements IBlogService {
     throw new ApiError('Author not found', 404)
   }
 
+  invalidatePublicAuthorProfile(authorId: string): void {
+    this.repository.invalidatePublicAuthorProfile(authorId)
+  }
+
   async getPublicAuthorProfile(authorId: string): Promise<PublicAuthor> {
     const result = await this.repository.getPublicAuthorProfile(authorId)
 
@@ -303,8 +307,11 @@ export class BlogService implements IBlogService {
     return result.data
   }
 
-  async getPublicTopics(): Promise<PublicTopic[]> {
-    return this.unwrapResult(await this.repository.getPublicTopics(), 'Failed to fetch topics')
+  async getPublicTopics(options?: { fresh?: boolean }): Promise<PublicTopic[]> {
+    return this.unwrapResult(
+      await this.repository.getPublicTopics(options),
+      'Failed to fetch topics',
+    )
   }
 
   /** One topic's detail, hidden topics included. A 404 keeps its status. */

@@ -1,3 +1,5 @@
+import type { AnalyticsFollowers } from './author-analytics.types'
+
 export interface ApproximateReadersFormat {
   value: string
   label: string
@@ -34,6 +36,17 @@ export const formatAnalyticsDuration = (seconds: number) => {
 
   return `${minutes}m ${remainingSeconds}s`
 }
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+
+/** Followers from the overview, only when both numbers are counts and the new ones fit the total. */
+export const mapFollowers = (
+  raw: { total?: unknown; new_in_range?: unknown } | null | undefined,
+): AnalyticsFollowers | undefined =>
+  raw && isCount(raw.total) && isCount(raw.new_in_range) && raw.new_in_range <= raw.total
+    ? { total: raw.total, newInRange: raw.new_in_range }
+    : undefined
 
 export const formatApproximateReaders = (
   count: number,

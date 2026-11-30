@@ -11,6 +11,8 @@
  * used to render the same "nothing matched that search" panel as an empty one.
  */
 
+import { Box } from '@chakra-ui/react'
+import { useEffect } from 'react'
 import {
   Button,
   ContentContainer,
@@ -25,7 +27,17 @@ import BlogArchiveHero from '../components/BlogArchiveHero'
 import BlogFilterToolbar from '../components/BlogFilterToolbar'
 import BlogResultsList from '../components/BlogResultsList'
 import { archiveFacetState, showsSeriesShelf } from '../blogArchiveQuery.logic'
+import { languageDividerPlacement } from '../languageDivider.logic'
 import { useBlogArchive } from '../useBlogArchive'
+import FeedTabs, { FeedPanel } from '../../feed/components/FeedTabs'
+import {
+  ChooseTopicsNotice,
+  FeedEmptyState,
+  FeedSignInPrompt,
+} from '../../feed/components/FeedEmptyStates'
+import { feedDividerInput, feedEmptyState, feedErrorCopy } from '../../feed/feedQuery.logic'
+import { usePersonalFeed } from '../../feed/usePersonalFeed'
+import { useFeedTab } from '../../feed/useFeedTab'
 import SeriesShelf from '../../series/components/SeriesShelf'
 import TopicRow from '../../topics/components/TopicRow'
 import { usePublicTopicsState } from '../../topics/usePublicTopics'
@@ -38,10 +50,19 @@ const PAGE_SIZE = 10
 const LATEST_EYEBROW = 'Latest blogs'
 const MOST_READ_EYEBROW = 'Most read'
 const SEARCH_EYEBROW = 'Search results'
+const FEED_EYEBROW = 'Your feed'
+const FEED_HEADINGS = { 'for-you': 'For you', following: 'From writers you follow' } as const
 const MOST_READ_FALLBACK_NOTICE =
   "Most read isn't available right now, so the newest blogs come first."
 
 const BlogPage = () => {
+  /*
+   * A personal tab (For you, Following) owns the page: Latest's requests and URL writers stand
+   * down, and the filters and the Series shelf, which the feeds do not take, are not drawn.
+   */
+  const tab = useFeedTab({ blogFilters: true })
+  const personalTab = tab.feed === 'latest' ? null : tab.feed
+
   const {
     searchInput,
     setSearchInput,
@@ -73,7 +94,43 @@ const BlogPage = () => {
     clearAllFilters,
     retry,
     retryTags,
-  } = useBlogArchive(PAGE_SIZE)
+  } = useBlogArchive(PAGE_SIZE, { enabled: tab.latestReady })
+
+  const personal = usePersonalFeed({
+    feed: personalTab,
+    page,
+    limit: PAGE_SIZE,
+    enabled: tab.personalReady,
+    onResetPage: tab.clearPage,
+    viewerId: tab.viewerId,
+  })
+  const feedSignedOut = personal.error?.kind === 'signed-out'
+  const { endSession } = tab
+  useEffect(() => {
+    if (feedSignedOut) endSession()
+  }, [feedSignedOut, endSession])
+  const feedAnswer = personal.data
+  const feedPosts = feedAnswer?.posts ?? []
+  const feedEmpty = personalTab
+    ? feedEmptyState({
+        feed: personalTab,
+        personalized: feedAnswer?.personalized,
+        hasFollows: feedAnswer?.hasFollows,
+        total: feedAnswer?.total ?? 0,
+      })
+    : 'none'
+  const feedDivider =
+    personalTab && feedAnswer
+      ? languageDividerPlacement(
+          feedDividerInput({
+            feed: personalTab,
+            personalized: feedAnswer.personalized,
+            echo: feedAnswer.languagePriority,
+            posts: feedAnswer.posts,
+            page: feedAnswer.page,
+          }),
+        )
+      : ({ kind: 'none' } as const)
 
   const { topics, settled: topicsSettled } = usePublicTopicsState()
 
@@ -104,76 +161,136 @@ const BlogPage = () => {
           {/* Links to topic pages, not a filter; renders nothing until topics arrive. */}
           <TopicRow topics={topics} />
 
-          <BlogFilterToolbar
-            popularTags={popularTags}
-            activeTags={activeTags}
-            searchInput={searchInput}
-            onSearchChange={setSearchInput}
-            loading={tagsLoading}
-            tagsError={tagsError}
-            onRetryTags={retryTags}
-            onToggleTag={toggleTag}
-            onClearQuery={clearQuery}
-            onRemoveTag={removeTag}
-            onClearAll={clearAllFilters}
-            topics={topics}
-            topicsSettled={topicsSettled}
-            topic={topic}
-            language={language}
-            sort={sort}
-            sortApplies={sortApplies}
-            onTopicChange={setTopic}
-            onLanguageChange={setLanguage}
-            onSortChange={setSort}
-            onRemoveFacet={removeFacet}
-            summary={
-              resultSummary ? (
-                <Text as="p" recipe="metadata" aria-live="polite">
-                  {resultSummary}
-                </Text>
-              ) : null
-            }
-          />
+          {tab.showTabs ? <FeedTabs feed={tab.feed} onSelect={tab.select} /> : null}
 
-          {showsSeriesShelf({
-            page,
-            q: query,
-            tags: activeTags,
-            topic,
-            language,
-            sort,
-            searchInput,
-          }) ? (
-            <SeriesShelf compact />
-          ) : null}
+          {tab.sessionEnded ? (
+            <FeedSignInPrompt from={tab.sessionEnded.from} />
+          ) : (
+            <FeedPanel feed={tab.feed} active={tab.showTabs}>
+              {personalTab ? (
+                <Box>
+                  <ChooseTopicsNotice
+                    visible={
+                      feedEmpty === 'choose-topics-notice' && !personal.loading && !personal.error
+                    }
+                    onSaved={personal.refetch}
+                  />
+                  {/* Same gap between the list and its pager as on Latest, where both are children of the page Stack. */}
+                  <Stack gap={12}>
+                    <BlogResultsList
+                      posts={feedPosts}
+                      total={feedAnswer?.total ?? 0}
+                      page={page}
+                      pageSize={PAGE_SIZE}
+                      loading={personal.loading}
+                      error={personal.error ? feedErrorCopy(personal.error.kind) : null}
+                      onRetry={personal.retry}
+                      onPageChange={setPage}
+                      heading={FEED_HEADINGS[personalTab]}
+                      eyebrow={FEED_EYEBROW}
+                      subject="this list"
+                      languageDivider={feedDivider}
+                      emptyState={
+                        feedEmpty === 'no-follows' || feedEmpty === 'following-empty' ? (
+                          <FeedEmptyState kind={feedEmpty} />
+                        ) : feedAnswer && feedAnswer.total > 0 ? (
+                          /* A page past the end (a stale link): the list exists, this page of it does not. */
+                          <EmptyState
+                            subject="blogs on this page"
+                            nextAction="Go back to the first page to see this list."
+                            align="start"
+                          >
+                            <Button tone="secondary" onClick={() => setPage(1)}>
+                              Go to page 1
+                            </Button>
+                          </EmptyState>
+                        ) : (
+                          <EmptyState
+                            subject="blogs"
+                            nextAction="New writing appears here as it is published."
+                            align="start"
+                          />
+                        )
+                      }
+                    />
+                  </Stack>
+                </Box>
+              ) : (
+                <>
+                  <BlogFilterToolbar
+                    popularTags={popularTags}
+                    activeTags={activeTags}
+                    searchInput={searchInput}
+                    onSearchChange={setSearchInput}
+                    loading={tagsLoading}
+                    tagsError={tagsError}
+                    onRetryTags={retryTags}
+                    onToggleTag={toggleTag}
+                    onClearQuery={clearQuery}
+                    onRemoveTag={removeTag}
+                    onClearAll={clearAllFilters}
+                    topics={topics}
+                    topicsSettled={topicsSettled}
+                    topic={topic}
+                    language={language}
+                    sort={sort}
+                    sortApplies={sortApplies}
+                    onTopicChange={setTopic}
+                    onLanguageChange={setLanguage}
+                    onSortChange={setSort}
+                    onRemoveFacet={removeFacet}
+                    summary={
+                      resultSummary ? (
+                        <Text as="p" recipe="metadata" aria-live="polite">
+                          {resultSummary}
+                        </Text>
+                      ) : null
+                    }
+                  />
 
-          <BlogResultsList
-            posts={posts}
-            total={total}
-            page={page}
-            pageSize={PAGE_SIZE}
-            loading={loading}
-            error={error}
-            onRetry={retry}
-            onPageChange={setPage}
-            heading={resultsHeading}
-            eyebrow={resultsEyebrow}
-            languageDivider={languageDivider}
-            statusNotice={mostReadFellBack ? MOST_READ_FALLBACK_NOTICE : ''}
-            emptyState={
-              <EmptyState
-                subject="blogs"
-                nextAction={noResultsNextAction(filterState, facetState)}
-                align="start"
-              >
-                {hasActiveFilters ? (
-                  <Button tone="secondary" onClick={clearAllFilters}>
-                    Clear all filters
-                  </Button>
-                ) : null}
-              </EmptyState>
-            }
-          />
+                  {showsSeriesShelf({
+                    page,
+                    q: query,
+                    tags: activeTags,
+                    topic,
+                    language,
+                    sort,
+                    searchInput,
+                  }) ? (
+                    <SeriesShelf compact />
+                  ) : null}
+
+                  <BlogResultsList
+                    posts={posts}
+                    total={total}
+                    page={page}
+                    pageSize={PAGE_SIZE}
+                    loading={loading}
+                    error={error}
+                    onRetry={retry}
+                    onPageChange={setPage}
+                    heading={resultsHeading}
+                    eyebrow={resultsEyebrow}
+                    languageDivider={languageDivider}
+                    statusNotice={mostReadFellBack ? MOST_READ_FALLBACK_NOTICE : ''}
+                    emptyState={
+                      <EmptyState
+                        subject="blogs"
+                        nextAction={noResultsNextAction(filterState, facetState)}
+                        align="start"
+                      >
+                        {hasActiveFilters ? (
+                          <Button tone="secondary" onClick={clearAllFilters}>
+                            Clear all filters
+                          </Button>
+                        ) : null}
+                      </EmptyState>
+                    }
+                  />
+                </>
+              )}
+            </FeedPanel>
+          )}
         </Stack>
       </Section>
     </ContentContainer>

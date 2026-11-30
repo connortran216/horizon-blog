@@ -1,7 +1,10 @@
 import { ChakraProvider, ColorModeScript } from '@chakra-ui/react'
 import { BrowserRouter as Router } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
+import { AccountPreferencesProvider } from './context/AccountPreferencesContext'
 import { LanguagePriorityProvider } from './context/LanguagePriorityContext'
+import OnboardingGate from './features/onboarding/OnboardingGate'
+import { NotificationCountProvider } from './features/notifications/NotificationCountContext'
 import Routes from './Routes'
 import AppLayout from './app/layouts/AppLayout'
 import ClientSeoSync from './components/seo/ClientSeoSync'
@@ -21,12 +24,17 @@ function App() {
         <BrandFaviconSync />
         <AuthProvider>
           <LanguagePriorityProvider>
-            <Router>
-              <ClientSeoSync />
-              <AppLayout>
-                <Routes />
-              </AppLayout>
-            </Router>
+            <AccountPreferencesProvider>
+              <NotificationCountProvider>
+                <Router>
+                  <ClientSeoSync />
+                  <OnboardingGate />
+                  <AppLayout>
+                    <Routes />
+                  </AppLayout>
+                </Router>
+              </NotificationCountProvider>
+            </AccountPreferencesProvider>
           </LanguagePriorityProvider>
         </AuthProvider>
       </ChakraProvider>

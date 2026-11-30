@@ -44,6 +44,7 @@ src/features/feed/feed.types.ts (new); src/features/feed/feed.api.ts (new); src/
 ## Risks
 - **Personalised For you has no single language split** (interest part first, E2-BE-05 D2); no divider there. If the owner wants the divider back, E2-BE-05 would need to order language first (its OQ2) or return the boundary.
 - **Omitted `language_priority` means the account preference** (E2-BE-05 D5); always sending it (including `both`) keeps the list equal to the header. A deliberate exception to E1's "never send both".
+- **Skeleton while auth loads with `?feed=` in the URL** (accepted): a signed-in reader's reload on a personal tab shows the list skeleton until the session is restored; nothing is requested before then.
 - **Feeds ignore filters** (E2-BE-05 D6); hiding the toolbar on personal tabs avoids a toolbar that does nothing.
 - **"Newest" = `created_at`** (E2-BE-05 OQ1): an old draft published today can sit low in Following. Nothing to change in the FE.
 - **Double request on mount for signed-in readers with `feed` in the URL:** avoided by waiting for auth and by disabling `useBlogArchive`/Home's latest load on personal tabs.

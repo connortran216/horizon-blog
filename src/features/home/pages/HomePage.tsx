@@ -12,6 +12,11 @@
  * already says what they are. The most-read run is the one place a blog may
  * repeat: it is the backend's ranking, shown as given, and it loads and hides
  * itself so nothing here ever waits for it.
+ *
+ * A signed-in reader also gets the Latest / For you / Following tabs (`?feed=`) above the
+ * Signature. On a personal tab the Signature and the grid are filled from that feed instead of the
+ * latest list (same composition, same divider placement, page 1 of 10) and the Latest request
+ * stands down; guests see the page exactly as described above.
  */
 
 import { Box } from '@chakra-ui/react'
@@ -54,6 +59,15 @@ import MostReadSection from '../components/MostReadSection'
 import StoryCard from '../components/StoryCard'
 import { LanguageDivider, LanguageNotice } from '../../blog/components/LanguageDivider'
 import { languageDividerPlacement } from '../../blog/languageDivider.logic'
+import FeedTabs, { FeedPanel } from '../../feed/components/FeedTabs'
+import {
+  ChooseTopicsNotice,
+  FeedEmptyState,
+  FeedSignInPrompt,
+} from '../../feed/components/FeedEmptyStates'
+import { feedDividerInput, feedEmptyState, feedErrorCopy } from '../../feed/feedQuery.logic'
+import { usePersonalFeed } from '../../feed/usePersonalFeed'
+import { useFeedTab } from '../../feed/useFeedTab'
 import SeriesShelf from '../../series/components/SeriesShelf'
 import TopicRow from '../../topics/components/TopicRow'
 import { usePublicTopics } from '../../topics/usePublicTopics'
@@ -74,6 +88,11 @@ const HERO_DENSITY = 56
 const LATEST_ANCHOR_ID = 'home-writing'
 const LATEST_EYEBROW = 'Recent blogs'
 const LATEST_HEADING = 'Keep reading beyond the latest post'
+const FEED_EYEBROW = 'Your feed'
+const FEED_HEADINGS = {
+  'for-you': 'More for you',
+  following: 'More from writers you follow',
+} as const
 
 const HomePage = () => {
   const location = useLocation()
@@ -87,6 +106,21 @@ const HomePage = () => {
   const [grouped, setGrouped] = useState(false)
   const topics = usePublicTopics()
   const { user } = useAuth()
+  /* A personal tab fills the Signature and the grid from its feed; Latest's request stands down. */
+  const tab = useFeedTab()
+  const personalTab = tab.feed === 'latest' ? null : tab.feed
+  const personal = usePersonalFeed({
+    feed: personalTab,
+    page: 1,
+    limit: POST_LIMIT,
+    enabled: tab.personalReady,
+    viewerId: tab.viewerId,
+  })
+  const feedSignedOut = personal.error?.kind === 'signed-out'
+  const { endSession } = tab
+  useEffect(() => {
+    if (feedSignedOut) endSession()
+  }, [feedSignedOut, endSession])
   const canWrite = can(user?.authorization, 'content:manage:own')
   const policy = useMotionPolicy()
   /*
@@ -96,6 +130,7 @@ const HomePage = () => {
   const afterHeadline = sentenceWrittenAt(HERO_ANCHOR_COUNT, synapseTiming(policy)) * 0.7
 
   useEffect(() => {
+    if (!tab.latestReady) return undefined
     let cancelled = false
 
     const loadBlogPosts = async () => {
@@ -134,9 +169,30 @@ const HomePage = () => {
     return () => {
       cancelled = true
     }
-  }, [location.pathname, priority, reloadVersion])
+  }, [location.pathname, priority, reloadVersion, tab.latestReady])
 
-  const signaturePost = blogPosts[0]
+  const feedAnswer = personal.data
+  const feedEmpty = personalTab
+    ? feedEmptyState({
+        feed: personalTab,
+        personalized: feedAnswer?.personalized,
+        hasFollows: feedAnswer?.hasFollows,
+        total: feedAnswer?.total ?? 0,
+      })
+    : 'none'
+  const shownPosts = personalTab ? (feedAnswer?.posts ?? []) : blogPosts
+  const listLoading = personalTab ? personal.loading : isLoading
+  const listError = personalTab
+    ? personal.error
+      ? feedErrorCopy(personal.error.kind)
+      : null
+    : loadError
+  const retryList = personalTab ? personal.retry : () => setReloadVersion((value) => value + 1)
+  const seeAllHref = personalTab ? `/blog?${new URLSearchParams({ feed: personalTab })}` : '/blog'
+  const listEyebrow = personalTab ? FEED_EYEBROW : LATEST_EYEBROW
+  const listHeading = personalTab ? FEED_HEADINGS[personalTab] : LATEST_HEADING
+
+  const signaturePost = shownPosts[0]
   /*
    * Filtered by id rather than trusting position alone: the cover transition
    * (`horizon-blog-y2e.4.2`) gives the Signature cover and every card cover a
@@ -146,21 +202,31 @@ const HomePage = () => {
    * today; this makes that guarantee resilient to a future change in how
    * `blogPosts` is built rather than just to today's shape of it.
    */
-  const latestPosts = blogPosts.slice(1).filter((post) => post.id !== signaturePost?.id)
+  const latestPosts = shownPosts.slice(1).filter((post) => post.id !== signaturePost?.id)
   /*
    * The Signature is index 0 and "Keep reading" holds the rest, so the divider sits at the top
    * of that grid (index 1) or between two grids (index 2+). The notice goes above the Signature.
    */
   const languageDivider = useMemo(
     () =>
-      languageDividerPlacement({
-        posts: blogPosts,
-        echo: appliedPriority,
-        grouped,
-        languageFiltered: false,
-        page: 1,
-      }),
-    [appliedPriority, blogPosts, grouped],
+      languageDividerPlacement(
+        personalTab && feedAnswer
+          ? feedDividerInput({
+              feed: personalTab,
+              personalized: feedAnswer.personalized,
+              echo: feedAnswer.languagePriority,
+              posts: feedAnswer.posts,
+              page: 1,
+            })
+          : {
+              posts: personalTab ? [] : blogPosts,
+              echo: appliedPriority,
+              grouped,
+              languageFiltered: false,
+              page: 1,
+            },
+      ),
+    [appliedPriority, blogPosts, feedAnswer, grouped, personalTab],
   )
   const dividerIndex = languageDivider.kind === 'divider' ? languageDivider.index : -1
   const dividerLanguage = languageDivider.kind === 'divider' ? languageDivider.language : 'en'
@@ -168,7 +234,7 @@ const HomePage = () => {
     dividerIndex >= 2
       ? [latestPosts.slice(0, dividerIndex - 1), latestPosts.slice(dividerIndex - 1)]
       : [latestPosts]
-  const latestLabels = hierarchyContext(LATEST_EYEBROW, LATEST_HEADING)
+  const latestLabels = hierarchyContext(listEyebrow, listHeading)
   const writeHref = canWrite ? '/blog-editor' : user ? `/profile/${user.username}` : '/register'
   const writeLabel = canWrite
     ? 'Write your next blog'
@@ -279,65 +345,90 @@ const HomePage = () => {
           wrapped around it would still have reserved its own padding.
         */}
           <Stack gap={12}>
-            <Box>
-              {/* A live region that stays mounted, so the notice is announced when its text arrives. */}
-              <LanguageNotice
-                language={
-                  !isLoading && !loadError && signaturePost && languageDivider.kind === 'notice'
-                    ? languageDivider.language
-                    : undefined
-                }
-              />
-              {isLoading ? (
-                <Stack gap={8}>
-                  <Skeleton
-                    shape={{ shape: 'media', aspectRatio: '16 / 10' }}
-                    label="the latest writing"
+            {tab.showTabs ? <FeedTabs feed={tab.feed} onSelect={tab.select} /> : null}
+
+            {tab.sessionEnded ? (
+              <FeedSignInPrompt from={tab.sessionEnded.from} />
+            ) : (
+              <FeedPanel feed={tab.feed} active={tab.showTabs}>
+                <Box>
+                  {personalTab ? (
+                    <ChooseTopicsNotice
+                      visible={
+                        feedEmpty === 'choose-topics-notice' && !personal.loading && !personal.error
+                      }
+                      onSaved={personal.refetch}
+                    />
+                  ) : null}
+                  {/* A live region that stays mounted, so the notice is announced when its text arrives. */}
+                  <LanguageNotice
+                    language={
+                      !listLoading &&
+                      !listError &&
+                      signaturePost &&
+                      languageDivider.kind === 'notice'
+                        ? languageDivider.language
+                        : undefined
+                    }
                   />
-                  <Grid columns={3} gap={8}>
-                    {[0, 1, 2].map((index) => (
+                  {listLoading ? (
+                    <Stack gap={8}>
                       <Skeleton
-                        key={`home-skeleton-${index}`}
-                        shape={{ shape: 'media', aspectRatio: '16 / 9' }}
+                        shape={{ shape: 'media', aspectRatio: '16 / 10' }}
+                        label="the latest writing"
                       />
-                    ))}
-                  </Grid>
-                </Stack>
-              ) : loadError ? (
-                <ErrorState failedAction="load the latest writing" detail={loadError} align="start">
-                  <RetryAction
-                    failedAction="load the latest writing"
-                    onRetry={() => setReloadVersion((value) => value + 1)}
-                  />
-                </ErrorState>
-              ) : signaturePost ? (
-                /* The pattern draws its own "Signature" eyebrow; a second one here
+                      <Grid columns={3} gap={8}>
+                        {[0, 1, 2].map((index) => (
+                          <Skeleton
+                            key={`home-skeleton-${index}`}
+                            shape={{ shape: 'media', aspectRatio: '16 / 9' }}
+                          />
+                        ))}
+                      </Grid>
+                    </Stack>
+                  ) : listError ? (
+                    <ErrorState
+                      failedAction={personalTab ? 'load this list' : 'load the latest writing'}
+                      detail={listError}
+                      align="start"
+                    >
+                      <RetryAction
+                        failedAction={personalTab ? 'load this list' : 'load the latest writing'}
+                        onRetry={retryList}
+                      />
+                    </ErrorState>
+                  ) : signaturePost ? (
+                    /* The pattern draws its own "Signature" eyebrow; a second one here
                would be the duplicated hierarchy label this release removes. */
-                <Stack gap={6}>
-                  <HeroArchivePreview post={signaturePost} />
-                </Stack>
-              ) : (
-                <EmptyState
-                  subject="published blogs"
-                  nextAction={
-                    canWrite
-                      ? 'Publish the first blog and set the tone from the very beginning.'
-                      : 'New writing appears here as it is published.'
-                  }
-                  align="start"
-                >
-                  <ActionLink
-                    standalone
-                    to={canWrite ? '/blog-editor' : user ? '/blog' : '/register'}
-                    underline="hover"
-                    color="action.primary"
-                    fontWeight="semibold"
-                  >
-                    {canWrite ? 'Start writing' : user ? 'Explore the blog' : 'Join Horizon'}
-                  </ActionLink>
-                </EmptyState>
-              )}
-            </Box>
+                    <Stack gap={6}>
+                      <HeroArchivePreview post={signaturePost} />
+                    </Stack>
+                  ) : feedEmpty === 'no-follows' || feedEmpty === 'following-empty' ? (
+                    <FeedEmptyState kind={feedEmpty} />
+                  ) : (
+                    <EmptyState
+                      subject="published blogs"
+                      nextAction={
+                        canWrite
+                          ? 'Publish the first blog and set the tone from the very beginning.'
+                          : 'New writing appears here as it is published.'
+                      }
+                      align="start"
+                    >
+                      <ActionLink
+                        standalone
+                        to={canWrite ? '/blog-editor' : user ? '/blog' : '/register'}
+                        underline="hover"
+                        color="action.primary"
+                        fontWeight="semibold"
+                      >
+                        {canWrite ? 'Start writing' : user ? 'Explore the blog' : 'Join Horizon'}
+                      </ActionLink>
+                    </EmptyState>
+                  )}
+                </Box>
+              </FeedPanel>
+            )}
 
             {/* Renders nothing until topics with blogs arrive; nothing here waits for it. */}
             <TopicRow topics={topics} heading="Browse by topic" />
@@ -345,7 +436,7 @@ const HomePage = () => {
             {/* Loads itself and renders nothing when there is no most-read list. */}
             <MostReadSection />
 
-            {!isLoading && !loadError && latestPosts.length > 0 ? (
+            {!listLoading && !listError && latestPosts.length > 0 ? (
               <Stack as="section" gap={6} aria-labelledby="home-latest-heading">
                 <Reveal duration="reveal">
                   <Stack
@@ -357,14 +448,14 @@ const HomePage = () => {
                     flexWrap="wrap"
                   >
                     <Stack gap={2} minW={0}>
-                      <Eyebrow as="p">{LATEST_EYEBROW}</Eyebrow>
+                      <Eyebrow as="p">{listEyebrow}</Eyebrow>
                       <Heading id="home-latest-heading" as="h2" recipe="sectionTitle">
-                        {LATEST_HEADING}
+                        {listHeading}
                       </Heading>
                     </Stack>
                     <ActionLink
                       standalone
-                      to="/blog"
+                      to={seeAllHref}
                       underline="hover"
                       color="action.primary"
                       fontWeight="semibold"

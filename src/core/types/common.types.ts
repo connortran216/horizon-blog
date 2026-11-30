@@ -3,6 +3,7 @@
  */
 
 import { AuthorizationContext } from '../authorization/authorization'
+import type { LanguagePriority } from '../utils/language-priority'
 
 // Base entity interface for all domain objects
 export interface BaseEntity {
@@ -20,6 +21,11 @@ export interface User {
   bio?: string
   website?: string
   location?: string
+  preferredLanguage?: LanguagePriority
+  theme?: 'light' | 'dark' | null
+  /** undefined = not known (auth-service user or older backend); null = not onboarded yet. */
+  onboardedAt?: string | null
+  topicsOfInterest?: { slug: string; name: string }[]
   authorization?: AuthorizationContext
 }
 

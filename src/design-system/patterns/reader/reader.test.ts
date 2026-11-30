@@ -275,6 +275,11 @@ describe('where the reader’s parts go', () => {
     expect(isAfterProse('metadata')).toBe(false)
   })
 
+  it('places follow in the opening metadata', () => {
+    expect(readerSlotFor('follow')).toBe('metadata')
+    expect(isAfterProse(readerSlotFor('follow'))).toBe(false)
+  })
+
   it('keeps navigation with the prose it navigates', () => {
     expect(readerSlotFor('toc')).toBe('prose')
     expect(readerSlotFor('progress')).toBe('prose')
@@ -288,9 +293,24 @@ describe('where the reader’s parts go', () => {
       'prose',
       'seriesContext',
       'feedback',
+      'authorBlock',
       'discussion',
       'related',
     ])
+  })
+
+  it('orders the authorBlock region after feedback and before discussion', () => {
+    expect(readerRegionIndex('authorBlock')).toBe(readerRegionIndex('feedback') + 1)
+    expect(readerRegionIndex('authorBlock')).toBeLessThan(readerRegionIndex('discussion'))
+    expect(readerSlotFor('authorBlock')).toBe('authorBlock')
+  })
+
+  it('keeps authorBlock after the prose', () => {
+    expect(isAfterProse('authorBlock')).toBe(true)
+  })
+
+  it('still maps the author byline to metadata', () => {
+    expect(readerSlotFor('author')).toBe('metadata')
   })
 })
 

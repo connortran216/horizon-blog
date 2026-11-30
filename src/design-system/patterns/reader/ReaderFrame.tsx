@@ -57,6 +57,8 @@ export interface ReaderFrameProps extends Omit<ContentContainerProps, 'as' | 'ch
   seriesContext?: ReactNode
   /** Reactions and sharing. After the prose, never before it. */
   feedback?: ReactNode
+  /** Who wrote this, at the end: after the feedback, before the conversation. */
+  authorBlock?: ReactNode
   discussion?: ReactNode
   related?: ReactNode
 
@@ -122,6 +124,7 @@ export const ReaderFrame = forwardRef<HTMLDivElement, ReaderFrameProps>(function
     children,
     seriesContext,
     feedback,
+    authorBlock,
     discussion,
     related,
     headings = [],
@@ -272,6 +275,7 @@ export const ReaderFrame = forwardRef<HTMLDivElement, ReaderFrameProps>(function
 
           {seriesContext}
           {feedback}
+          {authorBlock}
           {discussion}
           {related}
         </Box>

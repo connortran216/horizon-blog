@@ -77,6 +77,7 @@ export interface IBlogRepository {
   ): Promise<RepositoryResult<BlogPostSummary[]>>
   getCurrentUserPostById(id: string): Promise<RepositoryResult<PublicPostRecord>>
   getPublicAuthorProfile(authorId: string): Promise<RepositoryResult<PublicAuthor>>
+  invalidatePublicAuthorProfile(authorId: string): void
   getPublicAuthorPosts(
     authorId: string,
     page?: number,
@@ -91,7 +92,7 @@ export interface IBlogRepository {
   searchPostRecords(options: BlogArchiveOptions): Promise<RepositoryResult<PublicPostsPage>>
   getPopularTags(limit?: number): Promise<RepositoryResult<PublicPostTag[]>>
   getPublicTopic(slug: string): Promise<RepositoryResult<PublicTopicDetail>>
-  getPublicTopics(): Promise<RepositoryResult<PublicTopic[]>>
+  getPublicTopics(options?: { fresh?: boolean }): Promise<RepositoryResult<PublicTopic[]>>
   getRelatedPosts(
     postId: string,
     limit?: number,

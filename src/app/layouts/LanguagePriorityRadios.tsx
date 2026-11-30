@@ -10,6 +10,7 @@
 import { RadioGroup } from '@chakra-ui/react'
 
 import { Field, Radio, Stack } from '../../design-system'
+import { useAccountPreferences } from '../../context/AccountPreferencesContext'
 import { useLanguagePriority } from '../../context/LanguagePriorityContext'
 import {
   LANGUAGE_PRIORITY_OPTIONS,
@@ -18,14 +19,15 @@ import {
 } from '../../core/utils/language-priority'
 
 const LanguagePriorityRadios = () => {
-  const { priority, setPriority } = useLanguagePriority()
+  const { priority } = useLanguagePriority()
+  const { chooseLanguageOrder } = useAccountPreferences()
 
   return (
     <Field control="group" label="Language order" hint="Your choice is saved in this browser.">
       <RadioGroup
         name="language-order"
         value={priority}
-        onChange={(value) => setPriority(parseLanguagePriority(value))}
+        onChange={(value) => chooseLanguageOrder(parseLanguagePriority(value))}
       >
         <Stack gap={1}>
           {LANGUAGE_PRIORITY_OPTIONS.map((option) => (

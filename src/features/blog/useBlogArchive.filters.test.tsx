@@ -22,8 +22,10 @@ let archive: Archive
 /** Every commit's language filter and divider, to see the one commit between a URL change and its request. */
 let commits: Array<{ language: string | undefined; divider: Archive['languageDivider'] }> = []
 
+let archiveEnabled = true
+
 const Probe = () => {
-  archive = useBlogArchive(10)
+  archive = useBlogArchive(10, { enabled: archiveEnabled })
   commits.push({ language: archive.language, divider: archive.languageDivider })
   const { pathname, search } = useLocation()
   return <output>{`${pathname}${search}`}</output>
@@ -35,6 +37,7 @@ describe('useBlogArchive filters', () => {
 
   beforeEach(() => {
     commits = []
+    archiveEnabled = true
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     window.localStorage.clear()
     service.getPublishedArchivePosts.mockReset().mockResolvedValue({
@@ -244,5 +247,39 @@ describe('useBlogArchive filters', () => {
       })
     })
     expect(archive.languageDivider).toEqual({ kind: 'notice', language: 'en' })
+  })
+
+  it('sends no request and writes no URL while disabled', async () => {
+    archiveEnabled = false
+    await open('/blog?language=fr&sort=popular&q=go&page=3')
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 450))
+    })
+
+    expect(service.getPublishedArchivePosts).not.toHaveBeenCalled()
+    expect(service.getPopularTags).not.toHaveBeenCalled()
+    expect(location()).toBe('/blog?language=fr&sort=popular&q=go&page=3')
+
+    // Back on Latest the same hook strips the invalid filters and asks once.
+    archiveEnabled = true
+    await open('/blog?language=fr&sort=popular&q=go&page=3')
+
+    expect(service.getPublishedArchivePosts).toHaveBeenCalledTimes(1)
+    expect(service.getPopularTags).toHaveBeenCalledTimes(1)
+    expect(location()).toBe('/blog?q=go&page=3')
+  })
+
+  it('does not reset the page when the language order changes while disabled', async () => {
+    archiveEnabled = false
+    await open('/blog?feed=for-you&page=3')
+    await act(async () => {
+      window.localStorage.setItem('horizon_blog_language_priority', 'vi')
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'horizon_blog_language_priority', newValue: 'vi' }),
+      )
+    })
+    await settle()
+
+    expect(location()).toBe('/blog?feed=for-you&page=3')
   })
 })

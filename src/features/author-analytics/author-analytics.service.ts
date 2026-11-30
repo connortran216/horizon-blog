@@ -1,4 +1,5 @@
 import { ApiError } from '../../core/services/api.service'
+import { mapFollowers } from './author-analytics.format'
 import { RepositoryResult } from '../../core/types/blog-repository.types'
 import {
   AuthorAnalyticsApiLinkMetric,
@@ -37,6 +38,8 @@ export class AuthorAnalyticsService {
       'Failed to load analytics overview.',
     )
 
+    const followers = mapFollowers(response.data.followers)
+
     return {
       range: response.data.range,
       summary: this.mapSummary(response.data.summary),
@@ -45,6 +48,7 @@ export class AuthorAnalyticsService {
       insights: response.data.insights,
       dataFreshThrough: response.data.data_fresh_through,
       uniqueReadersApproximate: response.data.unique_readers_approximate,
+      ...(followers ? { followers } : {}),
     }
   }
 

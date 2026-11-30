@@ -89,7 +89,7 @@ describe('route permission matrix', () => {
     expect(renderAt(path, permissions)).not.toContain(DENIAL)
   })
 
-  it('sends a signed-out visitor from /admin/topics to the login page', async () => {
+  const guestLandsOn = async (path: string) => {
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     // jsdom has no matchMedia; the lazy login page's loading signal reads it.
     vi.stubGlobal(
@@ -113,7 +113,7 @@ describe('route permission matrix', () => {
 
     await act(async () =>
       root.render(
-        <MemoryRouter initialEntries={['/admin/topics']}>
+        <MemoryRouter initialEntries={[path]}>
           <ChakraProvider theme={theme}>
             <Routes />
             <Where />
@@ -122,12 +122,30 @@ describe('route permission matrix', () => {
       ),
     )
 
-    expect(container.querySelector('[data-testid="where"]')?.textContent).toBe('/login')
-    expect(container.textContent).not.toContain(DENIAL)
-
+    const landed = {
+      where: container.querySelector('[data-testid="where"]')?.textContent,
+      text: container.textContent ?? '',
+    }
     act(() => root.unmount())
     container.remove()
     vi.unstubAllGlobals()
+
+    return landed
+  }
+
+  it('sends a signed-out visitor from /admin/topics to the login page', async () => {
+    const landed = await guestLandsOn('/admin/topics')
+
+    expect(landed.where).toBe('/login')
+    expect(landed.text).not.toContain(DENIAL)
+  })
+
+  it('guards /notifications behind sign-in', async () => {
+    const landed = await guestLandsOn('/notifications')
+
+    expect(landed.where).toBe('/login')
+    // Sign-in is the whole requirement: a member with no other permission gets in.
+    expect(renderAt('/notifications', MEMBER)).not.toContain(DENIAL)
   })
 
   it.each(['/profile/reader', '/profile/reader/blog/7'])(

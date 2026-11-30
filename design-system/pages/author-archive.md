@@ -34,9 +34,8 @@ Legacy links (`/authors/:id`, `/authors/{name-slug}`) and a wrong name part redi
 - author name
 - optional subtitle
 - optional bio
-- article count row
-- follower row
-- following row
+- article count and follower count (real `follower_count`; omitted when the backend sends none)
+- Follow button (signed-in readers; a sign-in link for guests; none on your own page)
 - archive list rows
 - pagination
 
@@ -66,4 +65,5 @@ Legacy links (`/authors/:id`, `/authors/{name-slug}`) and a wrong name part redi
 - never show drafts or owner-management actions
 - omit empty bio instead of adding filler copy
 - the archive should read like a calm index, not a dashboard or marketing page
-- follower and following values are mocked until the backend exposes public social stats
+- the follower count is the backend's; there is no following count and no follower list
+- the count shown after a follow or unfollow is the server's answer, not a cached profile value
