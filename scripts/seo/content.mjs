@@ -1,6 +1,12 @@
 import { Marked } from 'marked';
 import { escapeHtml } from './metadata.mjs';
 import { slugify } from './urls.mjs';
+import {
+  EMBED_LANGUAGES,
+  parseLinkCard,
+  parseYouTubeUrl,
+  youTubeWatchUrl,
+} from '../../src/core/utils/embed-blocks.mjs';
 
 export const stripMarkdown = (markdown) =>
   String(markdown || '')
@@ -89,6 +95,23 @@ export const renderMarkdown = (markdown) => {
       return `<img src="${escapeHtml(href)}" alt="${escapeHtml(alt)}"${renderTitle(token.title)} loading="lazy" />`;
     },
     code(token) {
+      // Embeds are links in server-rendered HTML: no iframe and no third-party image. An invalid
+      // block falls through to the escaped code below.
+      const fence = String(token.lang || '').trim();
+      if (fence === EMBED_LANGUAGES.video) {
+        const video = parseYouTubeUrl(token.text);
+        if (video) {
+          return `<p><a href="${escapeHtml(youTubeWatchUrl(video))}" rel="noopener noreferrer">Watch the video on YouTube</a></p>\n`;
+        }
+      }
+      if (fence === EMBED_LANGUAGES.card) {
+        const card = parseLinkCard(token.text);
+        if (card) {
+          const label = card.title || new URL(card.url).hostname;
+          const description = card.description ? ` - ${escapeHtml(card.description)}` : '';
+          return `<p><a href="${escapeHtml(card.url)}" rel="noopener noreferrer">${escapeHtml(label)}</a>${description}</p>\n`;
+        }
+      }
       const language = String(token.lang || '')
         .trim()
         .match(/^[a-zA-Z0-9_+-]+/)?.[0];
