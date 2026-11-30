@@ -26,6 +26,7 @@ import { Button, Stack, canReplyTo } from '../../../design-system'
 import { componentTokens, space } from '../../../theme/tokens'
 import { Comment } from '../comments.types'
 import { toReaderComment } from '../comment.presentation'
+import { removalCopy, removalKind } from '../commentRemoval.logic'
 
 interface CommentActionsProps {
   comment: Comment
@@ -39,6 +40,7 @@ const CommentActions = ({ comment, isLoading, onReply, onEdit, onRemove }: Comme
   const dialog = useDisclosure()
   const cancelRef = useRef<HTMLButtonElement>(null)
   const reader = toReaderComment(comment)
+  const copy = removalCopy(removalKind(comment), comment.author?.name)
 
   const handleRemove = async () => {
     try {
@@ -63,7 +65,13 @@ const CommentActions = ({ comment, isLoading, onReply, onEdit, onRemove }: Comme
           </Button>
         ) : null}
         {comment.canRemove ? (
-          <Button tone="danger" size="sm" onClick={dialog.onOpen} isDisabled={isLoading}>
+          <Button
+            tone="danger"
+            size="sm"
+            onClick={dialog.onOpen}
+            isDisabled={isLoading}
+            aria-label={copy.buttonName}
+          >
             Remove
           </Button>
         ) : null}
@@ -82,10 +90,8 @@ const CommentActions = ({ comment, isLoading, onReply, onEdit, onRemove }: Comme
             borderRadius={componentTokens.overlay.radius}
             color="text.primary"
           >
-            <AlertDialogHeader>Remove this comment?</AlertDialogHeader>
-            <AlertDialogBody>
-              Its text will no longer be visible. Replies remain in context when needed.
-            </AlertDialogBody>
+            <AlertDialogHeader>{copy.header}</AlertDialogHeader>
+            <AlertDialogBody>{copy.body}</AlertDialogBody>
             <AlertDialogFooter gap={space[2]}>
               <Button ref={cancelRef} tone="secondary" onClick={dialog.onClose}>
                 Cancel
@@ -96,7 +102,7 @@ const CommentActions = ({ comment, isLoading, onReply, onEdit, onRemove }: Comme
                 isLoading={isLoading}
                 loadingLabel="Removing the comment"
               >
-                Remove
+                {copy.confirmLabel}
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

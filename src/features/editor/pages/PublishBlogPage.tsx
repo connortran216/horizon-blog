@@ -43,7 +43,6 @@ import {
   Stack,
   Text,
 } from '../../../design-system'
-import { toPublicPostPath } from '../../../core'
 import { PublicPostRecord } from '../../../core/types/blog.types'
 import { mapApiPostToSummary } from '../../../core/utils/blog-mapping.utils'
 import { useAuth } from '../../../context/AuthContext'
@@ -177,7 +176,7 @@ const PublishBlogPage = () => {
           content_json: blog.content_json || '{}',
           tag_names: blog.tags?.map((tag) => tag.name),
         })
-        navigate(toPublicPostPath(published.id))
+        navigate(`/blog-editor/published?id=${published.id}`)
         return
       }
       await getEditorPostService().schedule(postId, scheduledAt.toISOString())

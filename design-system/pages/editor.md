@@ -69,6 +69,18 @@ The writing surface is more important than the tooling around it.
 - when an active schedule exists, Publish now warns that the old schedule will be canceled
 - schedule confirmations include the browser's current timezone
 
+## After Publishing
+
+- Publish now lands on `/blog-editor/published?id=`, a reloadable, private screen: "Your blog is live",
+  the absolute link as wrapping text, `ShareAction`, a "Preview when shared" card built from the same
+  fields the gateway uses for `og:` tags (cover, site host, title, 180-character excerpt), and the next
+  actions: View your blog, See how it does (only with `analytics:read:own`), Write another blog, Back to
+  your profile
+- the preview says it is approximate: each network draws its own card
+- the heading takes focus on arrival; one `Reveal` under the motion policy, no confetti
+- a draft id goes back to the publish page; a failed load or a bad id goes to the profile
+- scheduling still returns to the profile with the existing toast
+
 ## Content Notes
 
 - editor labels should say `blog`, not `post`

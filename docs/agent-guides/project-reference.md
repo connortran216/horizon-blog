@@ -66,6 +66,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `/feed.xml` -> RSS (gateway only). `/feed.xml?lang=en|vi` lists one language; any other `lang` value is a gateway 404, with no backend request. Language feeds are cached per language by the gateway client and are linked from every page head with `hreflang`.
 - `/blog-editor` -> Blog editor, protected.
 - `/blog-editor/publish` -> Publish or schedule a blog and optionally assign it to one owned series, protected.
+- `/blog-editor/published?id=` -> After-publish screen (link, Share, shared-card preview, next actions), protected by `content:manage:own`; a draft redirects to the publish page. Private through the `/blog-editor/` prefix in the SEO gateway. `src/features/editor/published/` holds its logic, hook, `SharedCardPreview` and page.
 - `/series/manage` -> Create, edit, order, and delete owned series, protected.
 - `/analytics` -> Author analytics overview, protected.
 - `/analytics/blog/:id` -> Author blog analytics detail, protected.

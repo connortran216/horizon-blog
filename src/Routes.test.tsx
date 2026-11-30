@@ -70,6 +70,7 @@ describe('route permission matrix', () => {
   it.each([
     ['/blog-editor', MEMBER],
     ['/blog-editor/publish', MEMBER],
+    ['/blog-editor/published', MEMBER],
     ['/analytics', MEMBER],
     ['/analytics/blog/7', MEMBER],
     ['/admin/access', AUTHOR],
@@ -81,6 +82,7 @@ describe('route permission matrix', () => {
 
   it.each([
     ['/blog-editor', AUTHOR],
+    ['/blog-editor/published', AUTHOR],
     ['/analytics', AUTHOR],
     ['/analytics/blog/7', AUTHOR],
     ['/admin/access', ADMIN],

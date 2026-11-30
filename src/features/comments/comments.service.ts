@@ -123,7 +123,7 @@ export class CommentsService {
   ): ApiCommentSettingsResponse
   private unwrap<T>(result: RepositoryResult<T>, fallback: string): T {
     if (result.success && result.data !== undefined) return result.data
-    throw new ApiError(result.error || fallback, result.statusCode ?? 500)
+    throw new ApiError(result.error || fallback, result.statusCode ?? 500, result.retryAfterMs)
   }
 
   private mapComment(comment: ApiComment): Comment {

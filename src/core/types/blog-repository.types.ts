@@ -29,6 +29,8 @@ export interface RepositoryResult<T> {
   data?: T
   error?: string
   statusCode?: number
+  /** The server's `Retry-After` delay in milliseconds on a failure that sent one (429). */
+  retryAfterMs?: number
   metadata?: {
     page?: number
     limit?: number

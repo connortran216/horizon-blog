@@ -106,6 +106,12 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Display groups are one per type + post + UTC day: the page merges groups the server left apart (another page, replies to different comments of one post). Opening a merged item marks each of its unread groups. A merged row shows the larger of the groups' actor counts (not a sum, which could count one person twice, since overlap is only known for the loaded actors). A post type whose post is gone is never merged and is plain text. Mark all as read is always bounded: `up_to_id` is the highest group id of the first page response (skipped kinds included), and the button is off when there is none. Post links use `toPublicPostPath` (comment types add `#comments`), the new-follower link uses `toPublicAuthorPath` for the first actor; an id a helper refuses leaves the item without that link.
 - Header layout: signed-in readers have the bell (a link to `/notifications`) from `sm` (681 px), after Write and before the account menu; guests see no bell and keep the language order button. Below `sm` the menu button is named "Open menu, {n} unread notifications" with a dot and the mobile menu lists "Notifications ({n})" first. Badge: nothing for 0, the number to 99, "99+" for 100. A polite live region announces only a rise.
 
+## Comment Removal
+
+- The post author sees Remove on every visible comment (`can_remove`, `discussion.can_manage_comments`); the backend keeps `can_edit` for a comment's own author, so a removable comment the viewer cannot edit is moderation and gets its own confirmation copy (`removalKind`).
+- `DELETE /posts/{id}/comments/{comment_id}` answers 200 `{ id, is_removed, retain_tombstone }`. A comment with visible replies stays as a tombstone and is still counted, so the count drops only when `retain_tombstone` is false. 409 means already removed (shown as removed), 404 reloads the first page, 403 and 429 keep the dialog open with their own message (429 uses `Retry-After`).
+- Publish now lands on `/blog-editor/published?id=` rather than the public post; scheduling still returns to the profile.
+
 ## AI Agent Connections
 
 - Connections belong to the signed-in user: `GET /users/me/mcp-connections` (at most 100, newest use first) and `DELETE /users/me/mcp-connections/{client_id}` (204; 404 means already disconnected and is treated as done, with a refetch). Any role may connect; an MCP token cannot manage connections (403 "Manage AI connections from the Horizon website").

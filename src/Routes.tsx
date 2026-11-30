@@ -21,6 +21,7 @@ const Tag = lazy(() => import('./pages/Tag'))
 const Topic = lazy(() => import('./pages/Topic'))
 const BlogEditor = lazy(() => import('./pages/BlogEditor'))
 const PublishBlog = lazy(() => import('./pages/PublishBlog'))
+const Published = lazy(() => import('./pages/Published'))
 const Profile = lazy(() => import('./pages/Profile'))
 const BlogDetail = lazy(() => import('./pages/BlogDetail'))
 const ProfileBlogDetail = lazy(() => import('./pages/ProfileBlogDetail'))
@@ -81,6 +82,14 @@ const Routes = () => {
           element={
             <ProtectedRoute requiredPermission="content:manage:own">
               <PublishBlog />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/blog-editor/published"
+          element={
+            <ProtectedRoute requiredPermission="content:manage:own">
+              <Published />
             </ProtectedRoute>
           }
         />
