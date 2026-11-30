@@ -20,17 +20,13 @@ const group = (patch: Partial<ApiNotificationGroup> = {}): ApiNotificationGroup 
 })
 
 const setup = (list: unknown = { data: [group()], pagination: { has_more: false } }) => {
-  const http: NotificationsHttpClient & {
-    get: ReturnType<typeof vi.fn>
-    post: ReturnType<typeof vi.fn>
-  } = {
-    get: vi.fn(async (endpoint: string) =>
-      endpoint === '/notifications/unread-count' ? { data: { unread_count: 7 } } : list,
-    ),
-    post: vi.fn(async () => ({ data: { marked: 1 } })),
-  }
+  const get = vi.fn(async (endpoint: string) =>
+    endpoint === '/notifications/unread-count' ? { data: { unread_count: 7 } } : list,
+  )
+  const post = vi.fn(async () => ({ data: { marked: 1 } }))
+  const http = { get, post } as unknown as NotificationsHttpClient
 
-  return { http, service: new NotificationsService(new NotificationsApi(http)) }
+  return { http: { get, post }, service: new NotificationsService(new NotificationsApi(http)) }
 }
 
 describe('notifications service', () => {
