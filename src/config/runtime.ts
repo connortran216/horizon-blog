@@ -6,16 +6,17 @@
 
 export const getRuntimeConfig = () => {
   const envBeHost = import.meta.env.BE_HOST?.trim()
-  if (envBeHost) {
-    return {
-      beHost: envBeHost,
-    }
-  }
+  const envMcpUrl = import.meta.env.MCP_URL?.trim()
 
   const hostname = typeof window === 'undefined' ? '' : window.location.hostname
   const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === ''
 
   return {
-    beHost: isLocalhost ? 'http://localhost:8080' : 'https://blog-api.connortran.io.vn',
+    beHost:
+      envBeHost || (isLocalhost ? 'http://localhost:8080' : 'https://blog-api.connortran.io.vn'),
+    /** The Writer MCP address shown to writers on the AI agent connections page. */
+    mcpUrl:
+      envMcpUrl ||
+      (isLocalhost ? 'http://127.0.0.1:8090/mcp' : 'https://blog-mcp.connortran.io.vn/mcp'),
   }
 }

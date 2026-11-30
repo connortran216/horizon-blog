@@ -148,6 +148,14 @@ describe('route permission matrix', () => {
     expect(renderAt('/notifications', MEMBER)).not.toContain(DENIAL)
   })
 
+  it('guards /profile/:username/ai-agents behind sign-in', async () => {
+    const landed = await guestLandsOn('/profile/reader/ai-agents')
+
+    expect(landed.where).toBe('/login')
+    // Sign-in is the whole requirement: connecting an agent is open to every role.
+    expect(renderAt('/profile/reader/ai-agents', MEMBER)).not.toContain(DENIAL)
+  })
+
   it.each(['/profile/reader', '/profile/reader/blog/7'])(
     'keeps %s available to a member, whose profile is their own',
     (path) => {

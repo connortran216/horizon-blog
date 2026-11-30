@@ -93,3 +93,12 @@ It should feel like an editorial author page with management affordances, not a 
   (topics, language order, theme; one save) that E2-FE-06's empty state reuses
 - the Series section, its count and its request exist only with the
   `content:manage:own` grant; its loading and failure stay inside the section
+- the owner header also carries an "AI agent connections" link (E3-FE-04) to
+  `/profile/:username/ai-agents`, which composes with the design system only:
+  `ContentContainer`, `Section`, `CodeBlock` for the MCP address and the four
+  setup snippets, `Surface` rows with an inline `DestructiveAction` for
+  Disconnect, `EmptyState`, `ErrorState` with `RetryAction`, and `Reveal` /
+  `LayoutTransition` under the motion policy
+- app names are chosen by whoever registered the app, so they are text only and
+  always sit beside "via {host}"; the setup section stays on screen in every
+  list state; Disconnect is never optimistic, the list is refetched
