@@ -75,7 +75,7 @@ const parseSafeUrl = (value, { httpsOnly = false } = {}) => {
 
   const text = value.trim();
 
-  if (!text || text.length > MAX_URL_LENGTH || /[\u0000- \u007f]/.test(text)) {
+  if (!text || text.length > MAX_URL_LENGTH || hasUnsafeCharacter(text)) {
     return null;
   }
 
