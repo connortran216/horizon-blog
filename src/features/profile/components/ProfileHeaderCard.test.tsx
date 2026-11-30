@@ -103,6 +103,19 @@ describe('the author workspace header', () => {
     expect(markup).not.toContain('AI agent connections')
   })
 
+  it('offers Import a post to a writer, beside Write a blog, and not to a member', () => {
+    expect(markup).toContain('href="/blog-editor/import"')
+    expect(markup).toContain('Import a post')
+    expect(markup.indexOf('Write a blog')).toBeLessThan(markup.indexOf('Import a post'))
+
+    const member = render({
+      profile: { ...profile, authorization: { role: 'member', permissions: [] } },
+    })
+
+    expect(member).not.toContain('/blog-editor/import')
+    expect(member).not.toContain('Import a post')
+  })
+
   it('offers the write control only to a profile the server says may write', () => {
     expect(markup).toContain('Write a blog')
 

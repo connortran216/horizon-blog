@@ -69,6 +69,7 @@ const renderAt = (path: string, permissions: Permission[] | null) => {
 describe('route permission matrix', () => {
   it.each([
     ['/blog-editor', MEMBER],
+    ['/blog-editor/import', MEMBER],
     ['/blog-editor/publish', MEMBER],
     ['/blog-editor/published', MEMBER],
     ['/analytics', MEMBER],
@@ -82,6 +83,7 @@ describe('route permission matrix', () => {
 
   it.each([
     ['/blog-editor', AUTHOR],
+    ['/blog-editor/import', AUTHOR],
     ['/blog-editor/published', AUTHOR],
     ['/analytics', AUTHOR],
     ['/analytics/blog/7', AUTHOR],
@@ -140,6 +142,15 @@ describe('route permission matrix', () => {
 
     expect(landed.where).toBe('/login')
     expect(landed.text).not.toContain(DENIAL)
+  })
+
+  it('guards /blog-editor/import behind content:manage:own', async () => {
+    // A route that does not exist would leave the guest where they are; this one sends them to sign in.
+    const landed = await guestLandsOn('/blog-editor/import')
+
+    expect(landed.where).toBe('/login')
+    expect(renderAt('/blog-editor/import', MEMBER)).toContain(DENIAL)
+    expect(renderAt('/blog-editor/import', AUTHOR)).not.toContain(DENIAL)
   })
 
   it('guards /notifications behind sign-in', async () => {

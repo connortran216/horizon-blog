@@ -21,7 +21,7 @@
  * slot; it is not told the permission and cannot infer one.
  */
 
-import { FiArrowRight, FiCpu, FiEdit3, FiMaximize2, FiSliders } from 'react-icons/fi'
+import { FiArrowRight, FiCpu, FiDownload, FiEdit3, FiMaximize2, FiSliders } from 'react-icons/fi'
 
 import {
   ActionLink,
@@ -191,14 +191,24 @@ const ProfileHeaderCard = ({
       }
       actions={
         canWrite ? (
-          <ActionLink
-            to="/blog-editor"
-            weight="primary"
-            iconStart={<FiEdit3 aria-hidden="true" />}
-            iconEnd={<FiArrowRight aria-hidden="true" />}
-          >
-            Write a blog
-          </ActionLink>
+          <Stack direction="row" gap={4} flexWrap="wrap" collapseAt={undefined} align="center">
+            <ActionLink
+              to="/blog-editor"
+              weight="primary"
+              iconStart={<FiEdit3 aria-hidden="true" />}
+              iconEnd={<FiArrowRight aria-hidden="true" />}
+            >
+              Write a blog
+            </ActionLink>
+            <ActionLink
+              to="/blog-editor/import"
+              standalone
+              iconStart={<FiDownload aria-hidden="true" />}
+              data-profile-action="import"
+            >
+              Import a post
+            </ActionLink>
+          </Stack>
         ) : null
       }
     />
