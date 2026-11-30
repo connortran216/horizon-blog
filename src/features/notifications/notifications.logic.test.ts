@@ -5,6 +5,7 @@ import type { NotificationItem } from './notifications.types'
 
 const item = (patch: Partial<NotificationItem> & { id: number }): NotificationItem => ({
   memberIds: [patch.id],
+  unreadIds: patch.read ? [] : [patch.id],
   type: 'post_comment',
   read: false,
   createdAt: '2026-12-03T08:15:00Z',
@@ -72,6 +73,15 @@ describe('dedupeDisplayGroups', () => {
     const merged = dedupeDisplayGroups([item({ id: 9 }), item({ id: 4 })])[0]
 
     expect(unreadMemberIds(merged)).toEqual([9, 4])
-    expect(unreadMemberIds({ ...merged, read: true })).toEqual([])
+    expect(unreadMemberIds(dedupeDisplayGroups([item({ id: 9, read: true })])[0])).toEqual([])
+  })
+
+  it('keeps only the unread groups of a mixed merge, so an open marks and counts just those', () => {
+    const merged = dedupeDisplayGroups([item({ id: 9, read: true }), item({ id: 4 })])[0]
+
+    expect(merged.memberIds).toEqual([9, 4])
+    expect(merged.unreadIds).toEqual([4])
+    expect(merged.read).toBe(false)
+    expect(unreadMemberIds(merged)).toEqual([4])
   })
 })

@@ -69,7 +69,7 @@ export function NotificationItem({ item, onOpen, focused = false, now }: Notific
         <Flex align="flex-start" gap={space[3]} py={space[3]}>
           <Flex flexShrink={0} aria-hidden="true">
             {item.actors.slice(0, MAX_AVATARS).map((actor, index) => (
-              <Box key={actor.id} ml={index === 0 ? 0 : '-2'}>
+              <Box key={actor.id} ml={index === 0 ? 0 : `calc(-1 * ${space[2]})`}>
                 <Avatar size="sm" name={actor.name} src={actor.avatarUrl} />
               </Box>
             ))}

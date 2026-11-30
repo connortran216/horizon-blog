@@ -56,6 +56,8 @@ export interface NotificationItem {
   id: number
   /** Every group id shown by this item (more than one when display groups were merged). */
   memberIds: number[]
+  /** The member ids still unread: what an open must mark and the count must drop by. */
+  unreadIds: number[]
   type: NotificationType
   read: boolean
   createdAt: string

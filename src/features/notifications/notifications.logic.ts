@@ -27,11 +27,14 @@ const mergeInto = (base: NotificationItem, other: NotificationItem): Notificatio
   const overlap = other.actors.length - added.length
   const actors = [...base.actors, ...added]
 
+  const unreadIds = [...new Set([...base.unreadIds, ...other.unreadIds])].sort((a, b) => b - a)
+
   return {
     ...base,
     id: Math.max(base.id, other.id),
     memberIds: [...new Set([...base.memberIds, ...other.memberIds])].sort((a, b) => b - a),
-    read: base.read && other.read,
+    unreadIds,
+    read: unreadIds.length === 0,
     actors,
     actorCount: Math.max(actors.length, base.actorCount + other.actorCount - overlap),
   }
@@ -57,5 +60,4 @@ export const dedupeDisplayGroups = (items: readonly NotificationItem[]): Notific
 }
 
 /** Unread member ids of an item, the ones an open must send. */
-export const unreadMemberIds = (item: NotificationItem): number[] =>
-  item.read ? [] : item.memberIds
+export const unreadMemberIds = (item: NotificationItem): number[] => item.unreadIds

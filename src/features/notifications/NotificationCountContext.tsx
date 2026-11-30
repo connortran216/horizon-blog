@@ -66,15 +66,25 @@ export function NotificationCountProvider({
 }) {
   const { status, user } = useAuth()
   const viewerId = status === AuthStatus.AUTHENTICATED && user ? user.id : null
-  const [count, setCount] = useState(0)
-  const [announcement, setAnnouncement] = useState('')
+  /*
+   * The count belongs to the viewer who was asked. A different viewer (or a signed-out one) reads 0
+   * from the first render, before the effect below has restarted, so one account's number is never
+   * drawn for another.
+   */
+  const [state, setState] = useState<{
+    viewerId: number | null
+    count: number
+    announcement: string
+  }>({ viewerId: null, count: 0, announcement: '' })
+  const mine = state.viewerId === viewerId
+  const count = mine ? state.count : 0
+  const announcement = mine ? state.announcement : ''
   /** What the badge shows now (polls and local marks), so a rise is judged against it. */
   const shown = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     shown.current = undefined
-    setCount(0)
-    setAnnouncement('')
+    setState({ viewerId, count: 0, announcement: '' })
     if (viewerId === null) return undefined
 
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -105,9 +115,9 @@ export function NotificationCountProvider({
         if (isAbort(controller.signal)) return
         failures = 0
         wait = nextDelay({ outcome: 'ok', failures })
-        setAnnouncement(riseAnnouncement(shown.current, next))
+        const spoken = riseAnnouncement(shown.current, next)
         shown.current = next
-        setCount(next)
+        setState({ viewerId, count: next, announcement: spoken })
       } catch (error) {
         if (isAbort(controller.signal)) return
         const failure = classifyFailure(error)
@@ -152,15 +162,18 @@ export function NotificationCountProvider({
     }
   }, [viewerId, service, now])
 
-  const markedOne = useCallback((unreadGroups = 1) => {
-    const next = afterMarkOne(shown.current ?? 0, unreadGroups)
-    shown.current = next
-    setCount(next)
-  }, [])
+  const markedOne = useCallback(
+    (unreadGroups = 1) => {
+      const next = afterMarkOne(shown.current ?? 0, unreadGroups)
+      shown.current = next
+      setState({ viewerId, count: next, announcement: '' })
+    },
+    [viewerId],
+  )
   const markedAll = useCallback(() => {
     shown.current = 0
-    setCount(0)
-  }, [])
+    setState({ viewerId, count: 0, announcement: '' })
+  }, [viewerId])
   const value = useMemo(
     () => ({ count, announcement, markedOne, markedAll }),
     [count, announcement, markedOne, markedAll],

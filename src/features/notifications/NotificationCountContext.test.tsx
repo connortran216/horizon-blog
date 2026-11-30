@@ -155,6 +155,45 @@ describe('NotificationCountProvider', () => {
     expect(latest.count).toBe(0)
   })
 
+  it('aborts the request in flight on unmount and sends nothing after', async () => {
+    let signal: AbortSignal | undefined
+    getUnreadCount.mockImplementation((options: { signal: AbortSignal }) => {
+      signal = options.signal
+      return new Promise(() => undefined)
+    })
+    await render()
+    act(() => root.unmount())
+    await tick(5 * MINUTE)
+
+    expect(signal?.aborted).toBe(true)
+    expect(getUnreadCount).toHaveBeenCalledTimes(1)
+    root = createRoot(container)
+  })
+
+  it('draws 0 from the first render for another viewer, never the previous count', async () => {
+    const seen: number[] = []
+    const Recorder = () => {
+      const value = useNotificationCount()
+      seen.push(value.count)
+      return null
+    }
+    const recorded = () => (
+      <NotificationCountProvider service={{ getUnreadCount }}>
+        <Recorder />
+      </NotificationCountProvider>
+    )
+    await act(async () => root.render(recorded()))
+    expect(seen[seen.length - 1]).toBe(3)
+
+    getUnreadCount.mockReturnValue(new Promise(() => undefined))
+    const before = seen.length
+    auth.user = { id: 2 }
+    await act(async () => root.render(recorded()))
+
+    expect(seen.length).toBeGreaterThan(before)
+    expect(seen.slice(before).every((value) => value === 0)).toBe(true)
+  })
+
   it('does not carry the count to another viewer', async () => {
     await render()
     expect(latest.count).toBe(3)

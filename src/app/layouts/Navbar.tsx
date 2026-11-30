@@ -288,8 +288,9 @@ const Navbar = () => {
                         aria-hidden="true"
                         data-unread-dot
                         position="absolute"
-                        top="-4px"
-                        insetInlineEnd="-4px"
+                        top={0}
+                        insetInlineEnd={0}
+                        transform="translate(50%, -50%)"
                         w={space[2]}
                         h={space[2]}
                         borderRadius="full"

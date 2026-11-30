@@ -6,6 +6,7 @@ import type { NotificationItem } from './notifications.types'
 const item = (patch: Partial<NotificationItem> = {}): NotificationItem => ({
   id: 1,
   memberIds: [1],
+  unreadIds: [1],
   type: 'post_comment',
   read: false,
   createdAt: '2026-12-03T08:15:00Z',

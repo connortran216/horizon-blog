@@ -40,6 +40,8 @@ export const useNotificationsPage = ({
   const [announcement, setAnnouncement] = useState('')
   const [waiting, setWaiting] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  /** The viewer the state above belongs to; a different viewer reads nothing of it. */
+  const [owner, setOwner] = useState(viewerId)
 
   const itemsRef = useRef<NotificationItem[]>([])
   itemsRef.current = items
@@ -50,6 +52,7 @@ export const useNotificationsPage = ({
     const mine = ++epoch.current
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
+    setOwner(viewerId)
     setItems([])
     setHasMore(false)
     setNextBefore(undefined)
@@ -105,9 +108,11 @@ export const useNotificationsPage = ({
         if (mine !== epoch.current) return
         const known = new Set(itemsRef.current.flatMap((item) => item.memberIds))
         const fresh = page.items.filter((item) => !known.has(item.id))
+        const shown = new Set(itemsRef.current.map((item) => item.id))
         const merged = dedupeDisplayGroups([...itemsRef.current, ...fresh])
         setItems(merged)
-        setFocusId(fresh[0]?.id)
+        // A new page can merge wholly into rows already shown; then there is no new row to focus.
+        setFocusId(merged.find((item) => !shown.has(item.id))?.id)
         setHasMore(page.hasMore)
         setNextBefore(page.nextBefore)
         setLoadingMore(false)
@@ -125,7 +130,9 @@ export const useNotificationsPage = ({
       const ids = unreadMemberIds(item)
       if (ids.length === 0) return
       setItems((current) =>
-        current.map((entry) => (entry.id === item.id ? { ...entry, read: true } : entry)),
+        current.map((entry) =>
+          entry.id === item.id ? { ...entry, read: true, unreadIds: [] } : entry,
+        ),
       )
       markedOne(ids.length)
       for (const id of ids) {
@@ -151,7 +158,7 @@ export const useNotificationsPage = ({
       .then(() => {
         if (mine !== epoch.current) return
         const unread = itemsRef.current.filter((item) => !item.read).length
-        setItems((current) => current.map((item) => ({ ...item, read: true })))
+        setItems((current) => current.map((item) => ({ ...item, read: true, unreadIds: [] })))
         markedAll()
         setAnnouncement(markedText(unread))
         setMarkingAll(false)
@@ -164,22 +171,26 @@ export const useNotificationsPage = ({
       })
   }, [markingAll, markedAll, service])
 
+  // Until the effect has reset for a different viewer, nothing of the previous one is returned.
+  const stale = owner !== viewerId
+  const none = (value: boolean) => (stale ? false : value)
+
   return {
-    items,
-    loading,
-    failure,
-    waiting,
+    items: stale ? [] : items,
+    loading: stale ? viewerId !== null : loading,
+    failure: stale ? null : failure,
+    waiting: none(waiting),
     retry,
-    hasMore,
-    loadingMore,
-    moreFailure,
+    hasMore: none(hasMore),
+    loadingMore: none(loadingMore),
+    moreFailure: stale ? null : moreFailure,
     showOlder,
-    focusId,
+    focusId: stale ? undefined : focusId,
     open,
     markAll,
-    markingAll,
-    markAllFailed,
-    announcement,
-    canMarkAll: items.some((item) => !item.read) || count > 0,
+    markingAll: none(markingAll),
+    markAllFailed: none(markAllFailed),
+    announcement: stale ? '' : announcement,
+    canMarkAll: !stale && (items.some((item) => !item.read) || count > 0),
   }
 }

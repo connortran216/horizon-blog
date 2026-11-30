@@ -46,6 +46,16 @@ describe('notifications service', () => {
     expect(items[0].post?.href).toMatch(/^\/blog\/.+/)
     expect(items[0].actors.map((actor) => actor.name)).toEqual(['Minh Nguyen', 'Lan Tran'])
     expect(items[0].actors[0].avatarUrl).toBe('https://cdn.example/m.png')
+    expect(items[0].memberIds).toEqual([981])
+    expect(items[0].unreadIds).toEqual([981])
+  })
+
+  it('has no unread ids for a read group', async () => {
+    const { service } = setup({ data: [group({ read: true })] })
+    const [item] = (await service.list({ limit: 20 })).items
+
+    expect(item.read).toBe(true)
+    expect(item.unreadIds).toEqual([])
   })
 
   it("links a new follower to the first actor's page", async () => {

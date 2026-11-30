@@ -60,6 +60,7 @@ export const mapNotificationGroup = (group: ApiNotificationGroup): NotificationI
   return {
     id: group.id,
     memberIds: [group.id],
+    unreadIds: group.read === true ? [] : [group.id],
     type,
     read: group.read === true,
     createdAt: group.created_at,

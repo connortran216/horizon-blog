@@ -10,6 +10,7 @@ import { NotificationsView, type NotificationsViewProps } from './NotificationsP
 const item = (id: number, patch: Partial<NotificationItem> = {}): NotificationItem => ({
   id,
   memberIds: [id],
+  unreadIds: patch.read ? [] : [id],
   type: 'post_comment',
   read: false,
   createdAt: '2026-12-03T08:15:00Z',

@@ -23,6 +23,7 @@ vi.mock('./NotificationCountContext', () => ({
 const item = (id: number, patch: Partial<NotificationItem> = {}): NotificationItem => ({
   id,
   memberIds: [id],
+  unreadIds: patch.read ? [] : [id],
   type: 'post_published',
   read: false,
   createdAt: '2026-12-03T08:15:00Z',
@@ -139,6 +140,26 @@ describe('useNotificationsPage', () => {
     expect(count.markedOne).toHaveBeenCalledWith(2)
   })
 
+  it('marks and counts only the unread groups of a mixed merged item', async () => {
+    service.list.mockResolvedValue(page([item(9, { read: true }), item(4, { post: item(9).post })]))
+    await mount()
+    expect(latest.items).toHaveLength(1)
+    act(() => latest.open(latest.items[0]))
+
+    expect(service.markRead.mock.calls.map(([id]) => id)).toEqual([4])
+    expect(count.markedOne).toHaveBeenCalledWith(1)
+  })
+
+  it('focuses no row when the older page merges into rows already shown', async () => {
+    await mount()
+    service.list.mockResolvedValueOnce(page([item(3, { post: item(9).post })]))
+    await act(async () => latest.showOlder())
+
+    expect(latest.items.map((entry) => entry.id)).toEqual([9, 8])
+    expect(latest.items[0].memberIds).toEqual([9, 3])
+    expect(latest.focusId).toBeUndefined()
+  })
+
   it('ignores a 404 on mark read', async () => {
     service.markRead.mockRejectedValue(new ApiError('gone', 404))
     await mount()
@@ -201,6 +222,34 @@ describe('useNotificationsPage', () => {
 
     expect(latest.failure).toEqual({ kind: 'error' })
     expect(latest.loading).toBe(false)
+  })
+
+  it('draws nothing of the previous viewer from the first render after a switch', async () => {
+    const renders: Array<{ id: number; ids: number[]; loading: boolean }> = []
+    const Recorder = () => {
+      const view = useNotificationsPage({ service })
+      renders.push({
+        id: auth.user?.id ?? 0,
+        ids: view.items.map((entry) => entry.id),
+        loading: view.loading,
+      })
+      return null
+    }
+    await act(async () => root.render(<Recorder />))
+    expect(renders[renders.length - 1]).toMatchObject({ id: 1, ids: [9, 8], loading: false })
+
+    service.list.mockReturnValue(new Promise(() => undefined))
+    const before = renders.length
+    auth.user = { id: 2 }
+    await act(async () => root.render(<Recorder />))
+
+    const after = renders.slice(before)
+    expect(after.length).toBeGreaterThan(0)
+    for (const entry of after) {
+      expect(entry.id).toBe(2)
+      expect(entry.ids).toEqual([])
+      expect(entry.loading).toBe(true)
+    }
   })
 
   it('aborts the first request on unmount and loads nothing for a guest', async () => {

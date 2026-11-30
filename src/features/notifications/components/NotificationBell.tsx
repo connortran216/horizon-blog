@@ -3,7 +3,7 @@ import { FiBell } from 'react-icons/fi'
 import { Link as RouterLink } from 'react-router-dom'
 
 import { IconButton } from '../../../design-system'
-import { componentTokens } from '../../../theme/tokens'
+import { componentTokens, radii, space } from '../../../theme/tokens'
 import { useNotificationCount } from '../NotificationCountContext'
 import { badgeText, bellLabel } from '../notificationCount.logic'
 
@@ -43,17 +43,15 @@ export function NotificationBellView({
               <Box
                 as="span"
                 position="absolute"
-                top="-8px"
-                insetInlineStart="8px"
-                minW="18px"
-                h="18px"
-                px="4px"
-                borderRadius="full"
+                top={0}
+                insetInlineStart="50%"
+                transform="translateY(-50%)"
+                minW={space[6]}
+                px={space[1]}
+                borderRadius={radii.tag}
                 bg={componentTokens.control.solidBg}
                 color={componentTokens.control.solidFg}
-                fontSize="11px"
-                lineHeight="18px"
-                fontWeight="bold"
+                textStyle="meta"
                 textAlign="center"
                 data-notification-badge
               >
