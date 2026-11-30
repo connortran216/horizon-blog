@@ -35,7 +35,7 @@ import { useTopicChoices } from '../useTopicChoices'
 import ThemeStep from './ThemeStep'
 import TopicsAndLanguageStep from './TopicsAndLanguageStep'
 
-const PreferencesForm = ({ onClose }: { onClose: () => void }) => {
+const PreferencesForm = ({ onClose, onSaved }: { onClose: () => void; onSaved?: () => void }) => {
   const { user, refreshUserProfile } = useAuth()
   const { priority, setPriority } = useLanguagePriority()
   const { colorMode, setColorMode } = useColorMode()
@@ -86,6 +86,7 @@ const PreferencesForm = ({ onClose }: { onClose: () => void }) => {
       setColorMode(theme)
       void refreshUserProfile()
       toast({ title: 'Preferences saved', status: 'success', duration: 3000, isClosable: true })
+      onSaved?.()
       onClose()
     } catch (failure: unknown) {
       if (failure instanceof ApiError && failure.status === 401) {
@@ -157,10 +158,16 @@ const PreferencesForm = ({ onClose }: { onClose: () => void }) => {
 interface ReadingPreferencesDialogProps {
   isOpen: boolean
   onClose: () => void
+  /** Called once the preferences were saved, before the dialog closes. */
+  onSaved?: () => void
 }
 
 /** The form mounts only while the dialog is open, so it always starts from the account's values. */
-export const ReadingPreferencesDialog = ({ isOpen, onClose }: ReadingPreferencesDialogProps) => (
+export const ReadingPreferencesDialog = ({
+  isOpen,
+  onClose,
+  onSaved,
+}: ReadingPreferencesDialogProps) => (
   <Modal
     isOpen={isOpen}
     onClose={onClose}
@@ -169,17 +176,17 @@ export const ReadingPreferencesDialog = ({ isOpen, onClose }: ReadingPreferences
   >
     <ModalOverlay />
     <ModalContent>
-      <PreferencesForm onClose={onClose} />
+      <PreferencesForm onClose={onClose} onSaved={onSaved} />
     </ModalContent>
   </Modal>
 )
 
 /** Open state and the mounted dialog, for a page that only needs a button to open it. */
-export const useReadingPreferencesDialog = () => {
+export const useReadingPreferencesDialog = ({ onSaved }: { onSaved?: () => void } = {}) => {
   const { isOpen, onOpen, onClose } = useDisclosure()
   return {
     open: onOpen,
-    dialog: <ReadingPreferencesDialog isOpen={isOpen} onClose={onClose} />,
+    dialog: <ReadingPreferencesDialog isOpen={isOpen} onClose={onClose} onSaved={onSaved} />,
   }
 }
 
