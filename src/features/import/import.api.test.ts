@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AccessTokenStore } from '../../core/services/access-token.store'
-import { ApiError, ApiService, ApiTimeoutError } from '../../core/services/api.service'
+import { ApiService, ApiTimeoutError } from '../../core/services/api.service'
 import { AuthInterceptor } from '../../core/services/auth.interceptor'
-import { IMPORT_URL_TIMEOUT_MS } from './import.logic'
+import { IMPORT_URL_TIMEOUT_MS, ImportResponseError } from './import.logic'
 import { importFromMarkdown, importFromUrl } from './import.api'
 
 const good = {
@@ -103,17 +103,33 @@ describe('importFromUrl', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
   })
 
+  it('accepts a 201 whose post has only an id, title and status', async () => {
+    for (const body of [
+      { data: { post: { id: 41, title: 'T', status: 'draft' }, images: [] } },
+      { data: { post: { id: 41, title: 'T', status: 'draft' } } },
+    ]) {
+      const { http } = apiWith(created(body))
+
+      await expect(importFromUrl('https://dev.to/a', {}, http)).resolves.toMatchObject({
+        post: { id: 41 },
+        images: [],
+      })
+    }
+  })
+
   it('treats a body without a post id or an image list as a failed import', async () => {
     for (const body of [
       {},
       { data: { post: {}, images: [] } },
-      { data: { post: { id: 4 } } },
+      { data: { post: { id: 4 }, images: 'many' } },
       { data: { post: { id: 4 }, images: [{ source_url: 1, status: 'imported' }] } },
       { data: { post: { id: 4 }, images: [{ source_url: 'x', status: 'weird' }] } },
     ]) {
       const { http } = apiWith(created(body))
 
-      await expect(importFromUrl('https://dev.to/a', {}, http)).rejects.toBeInstanceOf(ApiError)
+      await expect(importFromUrl('https://dev.to/a', {}, http)).rejects.toBeInstanceOf(
+        ImportResponseError,
+      )
     }
   })
 })

@@ -240,6 +240,20 @@ describe('SEO HTTP gateway', () => {
     expect(html).toContain('First published at <a href="https://dev.to/me/original-post"');
   });
 
+  it('keeps the Horizon canonical when the original address is on the site itself', async () => {
+    for (const originalUrl of [
+      `${baseUrl}/blog/legacy-slug`,
+      `${baseUrl.replace('http://', 'HTTP://')}/Blog/legacy-slug`,
+    ]) {
+      backend.getPublishedPost.mockResolvedValueOnce({ ...post, originalUrl });
+
+      const html = await (await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders })).text();
+
+      expect(html, originalUrl).toContain(`rel="canonical" href="${baseUrl}${articlePath}"`);
+      expect(html.match(/rel="canonical"/g)).toHaveLength(1);
+    }
+  });
+
   it('keeps the Horizon canonical for an article without an original address', async () => {
     const response = await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders });
     const html = await response.text();

@@ -133,12 +133,20 @@ const DISPLAYED_ADDRESS_MAX = 300
 const clampAddress = (value: string): string =>
   value.length > DISPLAYED_ADDRESS_MAX ? `${value.slice(0, DISPLAYED_ADDRESS_MAX)}...` : value
 
+/** Line breaks and bidirectional controls would let a file name or host rearrange its own line. */
+// eslint-disable-next-line no-control-regex
+const UNSAFE_LABEL = /[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g
+const SOURCE_LABEL_MAX = 300
+
+const cleanLabel = (value: string): string =>
+  value.replace(UNSAFE_LABEL, '').slice(0, SOURCE_LABEL_MAX)
+
 export const toImportReport = (result: ApiImportResult, sourceLabel: string): ImportReport => {
   const skipped = result.images.filter((image) => image.status === 'skipped')
 
   return {
     postId: result.post.id,
-    sourceLabel,
+    sourceLabel: cleanLabel(sourceLabel) || 'your file',
     skipped: skipped.slice(0, IMPORT_REPORT_MAX_SKIPPED).map((image) => ({
       sourceUrl: clampAddress(image.source_url),
       reason: knownReason(image.reason),
@@ -157,6 +165,12 @@ export const isImportReport = (value: unknown): value is ImportReport => {
   const report = value as Record<string, unknown>
   if (!Number.isSafeInteger(report.postId) || (report.postId as number) <= 0) return false
   if (typeof report.sourceLabel !== 'string' || report.sourceLabel.length === 0) return false
+  if (
+    report.sourceLabel.length > SOURCE_LABEL_MAX ||
+    cleanLabel(report.sourceLabel) !== report.sourceLabel
+  ) {
+    return false
+  }
   if (!isCount(report.importedCount) || !isCount(report.skippedCount)) return false
   if (!Array.isArray(report.skipped) || report.skipped.length > IMPORT_REPORT_MAX_SKIPPED) {
     return false
@@ -211,6 +225,17 @@ export const importWaitMs = (error: ApiError): number => {
   return Math.min(Math.max(asked, WAIT_MIN_MS), WAIT_MAX_MS)
 }
 
+/**
+ * A 201 this client cannot read. The draft may exist, so it is told apart from a plain failure:
+ * the page says to check the drafts and never suggests trying again at once.
+ */
+export class ImportResponseError extends Error {
+  constructor() {
+    super('The import answered with something unexpected')
+    this.name = 'ImportResponseError'
+  }
+}
+
 export type ImportFailureKind =
   | 'field'
   | 'rejected'
@@ -219,6 +244,7 @@ export type ImportFailureKind =
   | 'forbidden'
   | 'unauthorized'
   | 'timeout'
+  | 'unconfirmed'
   | 'failed'
 
 export interface ImportFailure {
@@ -245,6 +271,8 @@ const FIELD_FALLBACK: Record<number, string> = {
  */
 export const importFailure = (error: unknown, route: 'link' | 'file' = 'link'): ImportFailure => {
   if (error instanceof ApiTimeoutError) return { kind: 'timeout', message: TIMEOUT_TEXT }
+  // The answer cannot be read, so the draft may exist: check the drafts, never retry at once.
+  if (error instanceof ImportResponseError) return { kind: 'unconfirmed', message: TIMEOUT_TEXT }
   if (error instanceof ApiError) {
     switch (error.status) {
       case 400:
@@ -275,6 +303,10 @@ export const importFailure = (error: unknown, route: 'link' | 'file' = 'link'): 
         return { kind: 'forbidden', message: FORBIDDEN_TEXT }
       case 0:
         return { kind: 'timeout', message: TIMEOUT_TEXT }
+      // A proxy that gave up says nothing about the server: the import may have finished.
+      case 502:
+      case 504:
+        return { kind: 'unconfirmed', message: TIMEOUT_TEXT }
       default:
         return { kind: 'failed', message: GENERIC_FAILURE_TEXT }
     }

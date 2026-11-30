@@ -1,6 +1,6 @@
-import { ApiError, apiService } from '../../core/services/api.service'
+import { apiService } from '../../core/services/api.service'
 import type { ApiRequestOptions } from '../../core/types/auth.types'
-import { IMPORT_URL_TIMEOUT_MS } from './import.logic'
+import { IMPORT_URL_TIMEOUT_MS, ImportResponseError } from './import.logic'
 import type { ApiImportImage, ApiImportResult } from './import.types'
 
 interface ImportHttpClient {
@@ -11,9 +11,7 @@ export interface ImportRequestOptions {
   signal?: AbortSignal
 }
 
-const MALFORMED_MESSAGE = 'The import answered with something unexpected'
-
-const malformed = () => new ApiError(MALFORMED_MESSAGE, 502)
+const malformed = () => new ImportResponseError()
 
 const readImage = (value: unknown): ApiImportImage => {
   const image = (value ?? {}) as Record<string, unknown>
@@ -33,9 +31,12 @@ const readResult = (response: unknown): ApiImportResult => {
   const data = (response as { data?: Record<string, unknown> } | undefined)?.data
   const post = data?.post as ApiImportResult['post'] | undefined
   if (!post || !Number.isSafeInteger(post.id) || post.id <= 0) throw malformed()
-  if (!Array.isArray(data?.images)) throw malformed()
+  // After a create whose follow-up read failed the server may send a minimal post (id, title,
+  // status) and no usable image list: the id is all the editor needs to open the saved draft.
+  const images = data?.images
+  if (images !== undefined && images !== null && !Array.isArray(images)) throw malformed()
 
-  return { post, images: data.images.map(readImage) }
+  return { post, images: (images ?? []).map(readImage) }
 }
 
 /**

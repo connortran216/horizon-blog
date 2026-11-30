@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, ApiTimeoutError } from '../../core/services/api.service'
 import { AuthStatus } from '../../core/types/auth.types'
 import type { ApiImportResult } from './import.types'
+import { ImportResponseError } from './import.logic'
 import { useImportPost } from './useImportPost'
 
 const auth: { user: { id: number } | null; status: AuthStatus } = {
@@ -368,6 +369,39 @@ describe('useImportPost', () => {
     await submit()
     expect(latest.failure?.kind).toBe('timeout')
     expect(latest.inWait).toBe(false)
+  })
+
+  it('shows the check-your-drafts text and sends no second request for 502, 504, a cut network and a malformed 201', async () => {
+    const check = 'The import took too long to answer. Check your drafts before trying again.'
+    const failures = [
+      new ApiError('Bad gateway', 502),
+      new ApiError('Gateway timeout', 504),
+      new TypeError('Failed to fetch'),
+      new ImportResponseError(),
+    ]
+    await mount()
+    for (const [index, error] of failures.entries()) {
+      await act(async () => latest.setUrl(`https://dev.to/me/${index}`))
+      await fillLink(`https://dev.to/me/${index}`)
+      api.importFromUrl.mockRejectedValueOnce(error)
+      await submit()
+
+      expect(latest.failure?.message, String(error)).toBe(check)
+      expect(latest.inWait).toBe(false)
+      expect(api.importFromUrl).toHaveBeenCalledTimes(index + 1)
+      await advance(120_000)
+      expect(api.importFromUrl).toHaveBeenCalledTimes(index + 1)
+    }
+  })
+
+  it('opens the editor on a draft from a minimal 201', async () => {
+    api.importFromUrl.mockResolvedValue({ post: { id: 41 }, images: [] })
+    await mount()
+    await fillLink()
+    await submit()
+
+    expect(location.search).toBe('?id=41')
+    expect(location.state).toMatchObject({ importReport: { postId: 41, importedCount: 0 } })
   })
 
   it('leaves 401 to the session flow and shows permission on 403', async () => {

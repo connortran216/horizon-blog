@@ -13,6 +13,7 @@ import {
   URL_TOO_LONG_TEXT,
   URL_USER_INFO_TEXT,
   importFailure,
+  ImportResponseError,
   importWaitMs,
   importWaitStage,
   isImportReport,
@@ -254,6 +255,24 @@ describe('importFailure', () => {
     expect(importWaitMs(new ApiError('x', 429, 99_999_999))).toBe(15 * 60 * 1000)
     expect(importWaitMs(new ApiError('x', 429))).toBe(60_000)
     expect(importWaitMs(new ApiError('x', 503))).toBe(5000)
+  })
+
+  it('says to check the drafts when the answer cannot be trusted, never to retry', () => {
+    for (const error of [
+      new ApiError('Bad gateway', 502),
+      new ApiError('Gateway timeout', 504),
+      new ApiError('x', 0),
+      new ApiTimeoutError(35_000),
+      new TypeError('Failed to fetch'),
+      new ImportResponseError(),
+    ]) {
+      const failure = importFailure(error)
+
+      expect(failure.message, String(error)).toBe(TIMEOUT_TEXT)
+      expect(failure.waitMs).toBeUndefined()
+    }
+    expect(importFailure(new ImportResponseError()).kind).toBe('unconfirmed')
+    expect(importFailure(new ApiError('x', 502)).kind).toBe('unconfirmed')
   })
 
   it('maps the rest by status', () => {
