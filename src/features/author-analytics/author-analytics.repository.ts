@@ -51,6 +51,8 @@ export interface AuthorAnalyticsApiOverviewData {
   insights: AnalyticsInsight[]
   data_fresh_through: string
   unique_readers_approximate: boolean
+  /** Current followers and those who followed in the range; absent on an older backend. */
+  followers?: { total: number; new_in_range: number }
 }
 
 export interface AuthorAnalyticsApiOverviewResponse {

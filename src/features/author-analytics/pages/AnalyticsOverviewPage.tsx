@@ -88,7 +88,10 @@ const AnalyticsOverviewPage = ({ service }: { service?: AuthorAnalyticsService }
               <AnalyticsDateRangeFilter compact range={range} onRangeChange={updateRange} />
             </Flex>
             {!overview.isLoading && !overview.error && overview.data && (
-              <AnalyticsReportSummary summary={overview.data.summary} />
+              <AnalyticsReportSummary
+                summary={overview.data.summary}
+                followers={overview.data.followers}
+              />
             )}
             <Text recipe="metadata">
               {overview.dataFreshThrough

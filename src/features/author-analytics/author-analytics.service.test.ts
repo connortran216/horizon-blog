@@ -94,6 +94,54 @@ describe('author analytics service', () => {
     })
   })
 
+  describe('followers', () => {
+    const overviewWith = async (followers: unknown) => {
+      const repository = new FakeAuthorAnalyticsRepository()
+      repository.overviewResult = {
+        success: true,
+        data: {
+          data: { ...analyticsOverviewApiFixture.data, followers },
+        } as AuthorAnalyticsApiOverviewResponse,
+      }
+
+      return new AuthorAnalyticsService(repository).getOverview(range)
+    }
+
+    it('maps followers from the overview', async () => {
+      const overview = await new AuthorAnalyticsService(
+        new FakeAuthorAnalyticsRepository(),
+      ).getOverview(range)
+
+      expect(overview.followers).toEqual({ total: 34, newInRange: 5 })
+    })
+
+    it('drops followers when absent', async () => {
+      const overview = await overviewWith(undefined)
+
+      expect(overview).not.toHaveProperty('followers')
+    })
+
+    it('keeps zero followers', async () => {
+      expect((await overviewWith({ total: 0, new_in_range: 0 })).followers).toEqual({
+        total: 0,
+        newInRange: 0,
+      })
+    })
+
+    it('drops negative, fractional or inconsistent follower values', async () => {
+      for (const followers of [
+        { total: -1, new_in_range: 0 },
+        { total: 3.5, new_in_range: 1 },
+        { total: 4, new_in_range: 5 },
+        { total: 4 },
+        { total: '4', new_in_range: 1 },
+        null,
+      ]) {
+        expect((await overviewWith(followers)).followers).toBeUndefined()
+      }
+    })
+  })
+
   it('maps paginated post metrics and keeps backend ratios numeric', async () => {
     const repository = new FakeAuthorAnalyticsRepository()
     const service = new AuthorAnalyticsService(repository)
