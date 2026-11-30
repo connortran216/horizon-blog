@@ -112,6 +112,7 @@ export interface IBlogService {
   getPopularTags(limit?: number): Promise<PublicPostTag[]>
   resolveAuthorIdBySlug(slug: string): Promise<string>
   getPublicAuthorProfile(authorId: string): Promise<PublicAuthor>
+  invalidatePublicAuthorProfile(authorId: string): void
   getPublicAuthorPosts(
     authorId: string,
     page?: number,

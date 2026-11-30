@@ -30,15 +30,18 @@ They are the highest-sensitivity surfaces in the product.
 - back/context action
 - title
 - optional subtitle
-- author/date/reading time
+- author/date/reading time, then the Follow button (the one action allowed in the opening metadata: it is about the author, not feedback on the article; reactions and share stay after the prose)
 - body
 - optional series context with previous/next public blogs
 - closing feedback with a compact interaction icon row
+- author block (after feedback, before conversation): "Written by", portrait, author name as h2, bio, follower count, Follow, up to two other posts, and a "Write on Horizon" line; it degrades to the owner's name and portrait when the profile request fails and never shows an error over the article Identity is an `Avatar` (decorative) beside the linked h2 name rather than `AuthorIdentity`: its name link would repeat the heading and its flex markup cannot sit inside an h2 without changing its contract. When the profile fails the block keeps the owner's name and portrait and hides bio, count and posts.
 - follow-up navigation if needed
 
 ## Core Components
 
-- `BlogReaderFrame`
+- `BlogReaderFrame` (optional `authorAction` slot for Follow)
+- feature-owned `FollowButton` sharing one follow state per author
+- feature-owned `PostAuthorBlock` in the frame's `authorBlock` slot
 - `MarkdownReader`
 - feature-owned `ReaderInteractionBar` for public reader hearts and sharing
 - optional shared back navigation

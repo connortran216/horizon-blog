@@ -9,6 +9,7 @@ import {
   CodeBlock,
   CommentThread,
   DiagramFrame,
+  Eyebrow,
   Heading,
   PostMetadata,
   Prose,
@@ -94,6 +95,11 @@ function VietnameseArticle() {
   )
 }
 
+/*
+ * `readerSlotFor('follow')` is `metadata`: the author's Follow button sits beside the byline in the
+ * opening metadata. It is a feature-owned control (`FollowButton`, needing the session and the
+ * follow store), so this frame shows the metadata slot without it.
+ */
 function ReaderFrameEntry({ state }: { readonly state: string }) {
   const gallery = useGallery()
   const contentRef = useRef<HTMLDivElement>(null)
@@ -136,6 +142,15 @@ function ReaderFrameEntry({ state }: { readonly state: string }) {
           commentCount={sampleComments.length}
           share={{ url: sampleShare.url, title: sampleShare.title }}
         />
+      }
+      authorBlock={
+        <Box as="section" aria-labelledby="sample-author-block">
+          <Eyebrow as="p">Written by</Eyebrow>
+          <Heading id="sample-author-block" as="h2" recipe="cardTitle">
+            {gallery.post.metadata.author?.name ?? 'Sample author'}
+          </Heading>
+          <Text recipe="body">The end-of-post author block fills this slot.</Text>
+        </Box>
       }
     >
       {isVietnamese ? <VietnameseArticle /> : <SampleArticle />}

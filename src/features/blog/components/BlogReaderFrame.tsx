@@ -148,11 +148,15 @@ interface BlogReaderFrameProps {
   /** The headings the table of contents lists. Empty hides it entirely. */
   headings?: readonly ReaderHeading[]
   titleSection?: ReactNode
+  /** An action about the author (Follow), after "View archive" in the opening metadata. */
+  authorAction?: ReactNode
   /** A note about this reading view, beside the opening metadata. */
   helperSection?: ReactNode
   /** Where this blog sits in its Series. After the prose, per `DESIGN.md`. */
   seriesSection?: ReactNode
   interactionSection?: ReactNode
+  /** The author block, after the reactions and before the comments. */
+  authorSection?: ReactNode
   discussionSection?: ReactNode
   relatedSection?: ReactNode
   onReadingProgressChange?: (progressPercent: number) => void
@@ -175,9 +179,11 @@ const BlogReaderFrame = ({
   showReadingProgress = false,
   headings = NO_HEADINGS,
   titleSection,
+  authorAction,
   helperSection,
   seriesSection,
   interactionSection,
+  authorSection,
   discussionSection,
   relatedSection,
   onReadingProgressChange,
@@ -381,6 +387,12 @@ const BlogReaderFrame = ({
                     </ActionLink>
                   </>
                 ) : null}
+
+                {authorAction ? (
+                  <Box flexBasis={{ base: '100%', sm: 'auto' }} minW={0}>
+                    {authorAction}
+                  </Box>
+                ) : null}
               </Metadata>
 
               {tags.length > 0 ? (
@@ -447,6 +459,7 @@ const BlogReaderFrame = ({
           }
           seriesContext={seriesSection}
           feedback={interactionSection}
+          authorBlock={authorSection}
           discussion={discussionSection}
           related={relatedSection}
         >

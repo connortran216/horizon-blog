@@ -27,6 +27,10 @@ vi.mock('../../../core', async (importOriginal) => {
   return { ...actual, getBlogService: () => service }
 })
 
+vi.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({ user: null, status: 'unauthenticated' }),
+}))
+
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
 
 const PATH = '/authors/connor-tran-aa1K2Lroie'
@@ -145,6 +149,21 @@ describe('AuthorArchivePage on summaries', () => {
     expect(container.textContent).toContain('Second API excerpt.')
     expect(container.querySelector('a[href^="/blog/"]')).not.toBeNull()
     expect(container.querySelector('nav[aria-label="Author archive pagination"]')).toBeNull()
+  })
+
+  it('renders the follower count for a guest', async () => {
+    service.getPublicAuthorProfile.mockResolvedValue({
+      id: 1,
+      name: 'Connor Tran',
+      follower_count: 1204,
+    })
+    service.getPublicAuthorPosts.mockResolvedValue({ posts: [], page: 1, limit: 6, total: 0 })
+
+    await open()
+    await settle()
+
+    expect(container.textContent).toContain('Followers')
+    expect(container.textContent).toContain('1,204')
   })
 
   it('moves to page 2 and requests page=2', async () => {

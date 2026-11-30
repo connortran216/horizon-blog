@@ -16,6 +16,7 @@ Owner-only monitoring report, based on the compact numbered report approved for 
 - Daily views use a numeric axis that scales to the observed data. Missing dates remain gaps, not invented zero measurements.
 - Retention plots session counts, with readable values and an accessible data disclosure. The early observation requires real opened and 25% stages. Say "did not reach", without inferring that someone left or why.
 - Traffic bars encode the bounded share of attributed views. Source completion and active-time metrics are omitted until their data semantics can be verified.
+- Followers (overview summary only): "{n} followers" is the current total and "{n} followed in this range" counts current followers who started following inside the inclusive UTC range. The wording is never "gained": unfollows are not stored. The two items are left out when the backend sends none or sends invalid values, and are not shown when analytics is disabled (the overview's 503 state).
 - Readers remain explicitly approximate. Actions are events, not unique people or funnel stages.
 - Preserve backend insight messages, sample sizes and evidence in the supplementary disclosure.
 

@@ -257,6 +257,10 @@ export class BlogService implements IBlogService {
     throw new ApiError('Author not found', 404)
   }
 
+  invalidatePublicAuthorProfile(authorId: string): void {
+    this.repository.invalidatePublicAuthorProfile(authorId)
+  }
+
   async getPublicAuthorProfile(authorId: string): Promise<PublicAuthor> {
     const result = await this.repository.getPublicAuthorProfile(authorId)
 
