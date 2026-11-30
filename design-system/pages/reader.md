@@ -18,6 +18,7 @@ They are the highest-sensitivity surfaces in the product.
 - heart or share the blog without leaving the reader
 - return to browsing or profile context
 - follow an ordered Series without exposing draft or scheduled blogs
+- see where an imported blog first appeared ("First published at {host}")
 
 ## Layout
 
@@ -68,6 +69,7 @@ They are the highest-sensitivity surfaces in the product.
 - prose contrast must stay strong in both color modes
 - code blocks, tables, and blockquotes must remain readable on mobile
 - links must be identifiable without hover
+- an imported blog adds one line after the tags in the opening metadata: "First published at {host}" linking to the original with `rel="nofollow noopener noreferrer"` and `target="_blank"`; the host has no `www.`, an IDN stays in punycode, and nothing renders unless `original_url` is an absolute http(s) address without user info of at most 2048 characters
 - the article declares its own language with `lang` (`en` or `vi`) so a screen reader switches voice for the post while the navigation stays English; a post with no language declares none
 
 ## Content Notes

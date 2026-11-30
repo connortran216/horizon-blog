@@ -120,6 +120,14 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Disconnecting revokes that app's access for this user: it stops working right away, drafts and posts it wrote stay, and connecting again needs a new approval. The list is never edited locally; it is refetched.
 - `client_name` and `redirect_host` are chosen by the app's registrant: render them as text only, with "via {host}" beside the name.
 
+## Import and Original Source
+
+- An import creates a draft of the caller; nothing is published. `POST /posts/import/url` takes JSON `{url}`; `POST /posts/import/markdown` takes multipart `file` and, only when given, `original_url`. Both answer 201 `{data: {post, images: [{source_url, status: imported|skipped, reason, media_id}]}}`. One per-user bucket (burst 5, one more every 6 minutes) serves both routes.
+- The page branches on status and headers, never on message text: 400/413/415 show the server's sentence under the field, 422 (a uniform "could not import", it never says why) shows it as the page error, 429 and 503 wait out `Retry-After` (button and Enter alike), 401 is left to the session flow, 403 is a permission state, status 0 says the import took too long and to check drafts. An import is never retried, and the link import runs with a 35 s deadline (the server may work for 25 s).
+- The "I wrote this article" checkbox is front-end only. Stop waiting aborts the request locally; the draft may still exist.
+- Everything the server returns about an import is untrusted: the editor loads the new draft through the normal post load (router state carries only `authorizedEdit` and a validated report, never the post), the report lists source addresses as text only, and `src/features/import` must not use `innerHTML` or `dangerouslySetInnerHTML` (a guard test).
+- `original_url` is writer-supplied. It is shown only through `originalSourceFrom` (`src/core/utils/original-source.mjs`): an absolute http(s) address, no user info, at most 2048 characters, the host without `www.`. The reader links it with `rel="nofollow noopener noreferrer"`; the SEO gateway applies the same rule, points `<link rel="canonical">` at it and keeps `og:url` and the JSON-LD on Horizon, and writes the same "First published at" line into the fallback HTML. An invalid value means no line and the Horizon canonical. Imported posts stay in the sitemap.
+
 ## Navbar Search
 
 - Rules live in `src/features/search/search.logic.ts` and `useSiteSearch.ts`: trim, request from 2 characters, cap at 100, 300 ms debounce, one request in flight (the previous one is aborted and an older answer is never applied), no request for blank text or the literal `undefined` or `null` (the backend answers 400), no automatic retry after a 429 or a failure. An aborted request is not an error and is never logged.
