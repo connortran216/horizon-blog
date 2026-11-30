@@ -8,6 +8,8 @@ import {
   UserProfile,
 } from '../types/profile.types'
 import { isAuthorizationContext } from '../authorization/authorization'
+import { parseLanguagePriority } from '../utils/language-priority'
+import { isTopicSlug } from '../utils/public-topic-path.mjs'
 
 const normalizeOptionalText = (value?: string | null): string | undefined => {
   if (typeof value !== 'string') return undefined
@@ -41,6 +43,22 @@ export class ApiProfileRepository implements IProfileRepository {
       website: normalizeOptionalText(apiProfile.website),
       location: normalizeOptionalText(apiProfile.location),
       avatarUrl: normalizeAvatarUrl(apiProfile.avatar_url),
+      preferredLanguage: parseLanguagePriority(apiProfile.preferred_language),
+      theme: apiProfile.theme === 'light' || apiProfile.theme === 'dark' ? apiProfile.theme : null,
+      onboardedAt:
+        typeof apiProfile.onboarded_at === 'string'
+          ? apiProfile.onboarded_at
+          : apiProfile.onboarded_at === null
+            ? null
+            : undefined,
+      topicsOfInterest: (Array.isArray(apiProfile.topics_of_interest)
+        ? apiProfile.topics_of_interest
+        : []
+      ).flatMap((topic) =>
+        topic && isTopicSlug(topic.slug)
+          ? [{ slug: topic.slug, name: typeof topic.name === 'string' ? topic.name : topic.slug }]
+          : [],
+      ),
       authorization: isAuthorizationContext(apiProfile.authorization)
         ? apiProfile.authorization
         : undefined,

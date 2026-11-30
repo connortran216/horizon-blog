@@ -41,6 +41,10 @@ export const buildFallbackProfile = (
     website: '',
     location: '',
     avatarUrl: undefined,
+    preferredLanguage: authUser?.preferredLanguage ?? 'both',
+    theme: authUser?.theme ?? null,
+    onboardedAt: authUser?.onboardedAt,
+    topicsOfInterest: authUser?.topicsOfInterest ?? [],
   }
 }
 

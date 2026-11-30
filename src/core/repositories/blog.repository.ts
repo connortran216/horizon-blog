@@ -1092,10 +1092,10 @@ export class ApiBlogRepository implements IBlogRepository {
    * a small rate limit, so one request serves every reader of this repository. The
    * caller logs a failure; the row it feeds simply stays absent.
    */
-  async getPublicTopics(): Promise<RepositoryResult<PublicTopic[]>> {
+  async getPublicTopics(options?: { fresh?: boolean }): Promise<RepositoryResult<PublicTopic[]>> {
     try {
       const cacheKey = this.generateCacheKey('public-topics')
-      const cached = this.getFromCache(cacheKey) as PublicTopic[] | null
+      const cached = options?.fresh ? null : (this.getFromCache(cacheKey) as PublicTopic[] | null)
 
       if (cached) {
         return { success: true, data: cached }
