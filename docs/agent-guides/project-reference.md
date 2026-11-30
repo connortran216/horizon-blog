@@ -37,6 +37,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `src/features/`: feature-owned pages, hooks, components, types, and API adapters.
 - `src/features/onboarding/`: onboarding dialog and gate (`OnboardingGate`, `useOnboardingFlow`, step components), the `ReadingPreferencesDialog` the profile opens, and the pure account sync rules (`accountSync.logic.ts`). `src/context/AccountPreferencesContext.tsx` applies and writes the account's language order and theme.
 - `src/features/notifications/`: in-app notifications (`GET /notifications`, `/notifications/unread-count`, `POST /notifications/:id/read`, `/notifications/read-all`): API adapter, service (maps groups, builds links with the shared helpers), `notificationCount.logic.ts` and `NotificationCountContext.tsx` (the per-tab poller mounted in `App.tsx`), `useNotificationsPage.ts`, and the `NotificationBell`, `NotificationList`, `NotificationItem` and `NotificationsPage` that `Navbar.tsx` and `Routes.tsx` mount.
+- `src/features/feed/`: the personal lists (`GET /feed/for-you`, `GET /feed/following`): API adapter, service, URL and divider rules (`feedQuery.logic.ts`), `usePersonalFeed`, `useFeedTab`, and the `FeedTabs` and `FeedEmptyStates` that Home and `/blog` mount.
 - `src/features/search/`: the navbar search (`GET /search`): API adapter, service, query rules, `useSiteSearch`, and the `NavbarSearch` popover, `SearchPanel` and `SearchResults` that `src/app/layouts/Navbar.tsx` mounts.
 - `src/pages/`: thin route entry points.
 - `src/theme/`: Chakra theme.
@@ -44,8 +45,8 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 
 ## Routes
 
-- `/` -> Home.
-- `/blog` -> Blog archive. Filters live in the query string: `q`, `tags`, `page`, `topic` (a slug), `language` (`en` | `vi`) and `sort` (`latest` default | `most_read`); defaults are never written, any change clears `page`, and a `language`, `sort` or non-slug `topic` the backend would refuse is removed from the URL and never sent (`src/features/blog/blogArchiveQuery.logic.ts`). With `q` or tags the archive asks `/search/posts` (`topic`, `language`, no `sort`); otherwise `/posts/summaries`. The gateway keeps every filtered `/blog` URL `noindex-follow` with canonical `/blog`.
+- `/` -> Home. A signed-in reader's `?feed=for-you|following` switches the Signature and grid to that feed (Latest has no param).
+- `/blog` -> Blog archive. Filters live in the query string: `q`, `tags`, `page`, `topic` (a slug), `language` (`en` | `vi`) and `sort` (`latest` default | `most_read`); defaults are never written, any change clears `page`, and a `language`, `sort` or non-slug `topic` the backend would refuse is removed from the URL and never sent (`src/features/blog/blogArchiveQuery.logic.ts`). With `q` or tags the archive asks `/search/posts` (`topic`, `language`, no `sort`); otherwise `/posts/summaries`. The gateway keeps every filtered `/blog` URL `noindex-follow` with canonical `/blog`. A signed-in reader's `feed=for-you|following` shows that personal list instead (filters removed and hidden); the gateway treats it like any other query.
 - `/blog/:id` -> Blog detail.
 - `/series` -> Public Series discovery index.
 - `/series/:slug` -> Public ordered Series containing published blogs.

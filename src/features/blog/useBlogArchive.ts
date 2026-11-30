@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getBlogService } from '../../core'
 import type { LanguagePriority } from '../../core/utils/language-priority'
@@ -29,7 +29,15 @@ const parseTags = (value: string | null) =>
     .map((tag) => tag.trim())
     .filter(Boolean) ?? []
 
-export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
+/**
+ * `enabled: false` (a personal feed tab owns the page) sends no request and writes nothing to the
+ * URL: the search debounce, the invalid-filter strip and the language-order page reset all stand
+ * down, so the feed tab is the only code writing the query string.
+ */
+export const useBlogArchive = (
+  pageSize: number = DEFAULT_PAGE_SIZE,
+  { enabled = true }: { enabled?: boolean } = {},
+) => {
   const [searchParams, setSearchParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '')
   const [posts, setPosts] = useState<BlogArchiveSummary[]>([])
@@ -59,6 +67,8 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const [tagsError, setTagsError] = useState<string | null>(null)
   const [requestVersion, setRequestVersion] = useState(0)
   const [tagsRequestVersion, setTagsRequestVersion] = useState(0)
+  /** The retry version whose tags arrived: coming back from a personal tab does not ask again. */
+  const tagsLoadedFor = useRef<number | null>(null)
 
   const page = useMemo(() => parsePage(searchParams.get('page')), [searchParams])
   const query = useMemo(() => searchParams.get('q') ?? '', [searchParams])
@@ -76,6 +86,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   }, [query])
 
   useEffect(() => {
+    if (!enabled) return undefined
     const currentQuery = searchParams.get('q') ?? ''
     const trimmedInput = searchInput.trim()
 
@@ -95,27 +106,28 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     }, SEARCH_DEBOUNCE_MS)
 
     return () => window.clearTimeout(timeoutId)
-  }, [searchInput, searchParams, setSearchParams])
+  }, [enabled, searchInput, searchParams, setSearchParams])
 
   /*
    * A `language`, `sort` or `topic` the backend would refuse is dropped from the URL before any
    * request: the load below waits for the clean URL, so it asks once, without it.
    */
   useEffect(() => {
-    if (!hasInvalidFilters) return
+    if (!enabled || !hasInvalidFilters) return
     const next = new URLSearchParams(searchParams)
     for (const key of invalidKeysText.split(',')) next.delete(key)
     setSearchParams(next, { replace: true })
-  }, [hasInvalidFilters, invalidKeysText, searchParams, setSearchParams])
+  }, [enabled, hasInvalidFilters, invalidKeysText, searchParams, setSearchParams])
 
   const resettingPage = useLanguageOrderPageReset(priority, page, () => {
+    if (!enabled) return
     const next = new URLSearchParams(searchParams)
     next.delete('page')
     setSearchParams(next, { replace: true })
   })
 
   useEffect(() => {
-    if (resettingPage || hasInvalidFilters) return undefined
+    if (!enabled || resettingPage || hasInvalidFilters) return undefined
 
     let cancelled = false
 
@@ -168,6 +180,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     }
   }, [
     activeTags,
+    enabled,
     hasInvalidFilters,
     language,
     page,
@@ -182,6 +195,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   ])
 
   useEffect(() => {
+    if (!enabled || tagsLoadedFor.current === tagsRequestVersion) return undefined
     let cancelled = false
 
     const loadPopularTags = async () => {
@@ -191,6 +205,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         const data = await getBlogService().getPopularTags()
         if (!cancelled) {
           setPopularTags(data)
+          tagsLoadedFor.current = tagsRequestVersion
         }
       } catch (error) {
         if (!cancelled) {
@@ -210,7 +225,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => {
       cancelled = true
     }
-  }, [tagsRequestVersion])
+  }, [enabled, tagsRequestVersion])
 
   const setPage = (nextPage: number) => {
     const normalizedPage = Math.max(1, nextPage)

@@ -15,6 +15,7 @@ const updatePreferences = vi.fn()
 const getPublicTopics = vi.fn()
 const refreshUserProfile = vi.fn()
 const onClose = vi.fn()
+const onSaved = vi.fn()
 
 const authUser: User = {
   id: 1,
@@ -63,6 +64,7 @@ beforeEach(async () => {
   getPublicTopics.mockReset().mockResolvedValue([topic('ai'), topic('web')])
   refreshUserProfile.mockReset().mockResolvedValue(null)
   onClose.mockReset()
+  onSaved.mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   container = document.createElement('div')
   document.body.append(container)
@@ -73,7 +75,7 @@ beforeEach(async () => {
       root.render(
         <ChakraProvider theme={theme}>
           <LanguagePriorityProvider>
-            <ReadingPreferencesDialog isOpen={isOpen} onClose={onClose} />
+            <ReadingPreferencesDialog isOpen={isOpen} onClose={onClose} onSaved={onSaved} />
           </LanguagePriorityProvider>
         </ChakraProvider>,
       ),
@@ -113,6 +115,7 @@ describe('ReadingPreferencesDialog', () => {
 
     expect(updatePreferences).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
   })
 
   it('saves topics, language and theme in one request', async () => {
@@ -132,6 +135,7 @@ describe('ReadingPreferencesDialog', () => {
     })
     expect(window.localStorage.getItem(LANGUAGE_PRIORITY_STORAGE_KEY)).toBe('en')
     expect(onClose).toHaveBeenCalled()
+    expect(onSaved).toHaveBeenCalledTimes(1)
     expect(document.body.textContent).toContain('Preferences saved')
   })
 
@@ -144,6 +148,7 @@ describe('ReadingPreferencesDialog', () => {
       "We couldn't save this step. Check your connection and try again.",
     )
     expect(onClose).not.toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
     expect(window.localStorage.getItem(LANGUAGE_PRIORITY_STORAGE_KEY)).toBe('vi')
   })
 
