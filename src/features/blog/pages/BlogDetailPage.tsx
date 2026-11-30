@@ -17,7 +17,7 @@ import { Box } from '@chakra-ui/react'
 import { useNavigate } from 'react-router-dom'
 import BlogReaderFrame from '../components/BlogReaderFrame'
 import { useBlogPostDetail } from '../useBlogPostDetail'
-import { getPostAuthorArchivePath } from '../blog.utils'
+import { getPostAuthorArchivePath, getPostAuthorId, getPostAuthorName } from '../blog.utils'
 import { useResolvedMarkdownMedia } from '../../media/useResolvedMarkdown'
 import ReaderInteractionBar from '../../reader-interactions/components/ReaderInteractionBar'
 import { useReaderInteractions } from '../../reader-interactions/useReaderInteractions'
@@ -31,6 +31,7 @@ import { useAuth } from '../../../context/AuthContext'
 import { useLanguagePriority } from '../../../context/LanguagePriorityContext'
 import { languagePriorityArg } from '../../../core/utils/language-priority'
 import CommentSection from '../../comments/components/CommentSection'
+import { FollowButton } from '../../follow/components/FollowButton'
 import SeriesContextCard from '../../series/components/SeriesContextCard'
 import { useSeriesContext } from '../../series/useSeriesContext'
 import { postCoverTransitionName } from '../../../design-system'
@@ -153,6 +154,15 @@ const BlogDetailPage = () => {
       onBack={() => navigate('/blog')}
       backLabel="Back to Blog"
       authorArchivePath={authorArchivePath}
+      authorAction={
+        post ? (
+          <FollowButton
+            authorId={getPostAuthorId(post)}
+            authorName={getPostAuthorName(post)}
+            size="sm"
+          />
+        ) : undefined
+      }
       showReadingProgress={true}
       headings={headings}
       onReadingProgressChange={readerSession.handleReadingProgressChange}

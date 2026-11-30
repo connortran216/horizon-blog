@@ -94,6 +94,11 @@ function VietnameseArticle() {
   )
 }
 
+/*
+ * `readerSlotFor('follow')` is `metadata`: the author's Follow button sits beside the byline in the
+ * opening metadata. It is a feature-owned control (`FollowButton`, needing the session and the
+ * follow store), so this frame shows the metadata slot without it.
+ */
 function ReaderFrameEntry({ state }: { readonly state: string }) {
   const gallery = useGallery()
   const contentRef = useRef<HTMLDivElement>(null)

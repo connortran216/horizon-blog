@@ -143,6 +143,8 @@ export interface PublicAuthor {
   name: string
   bio?: string
   avatar_url?: string | null
+  /** Followers of this writer; absent when the backend predates follows. */
+  follower_count?: number
 }
 
 export interface PublicPostsPage {

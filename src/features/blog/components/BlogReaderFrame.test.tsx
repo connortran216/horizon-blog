@@ -134,6 +134,39 @@ describe('BlogReaderFrame', () => {
     expect(markup).not.toContain('On this page')
   })
 
+  it('renders the author action after View archive', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={post}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="Back"
+        authorArchivePath="/authors/horizon-author"
+        authorAction={<button type="button">Follow action</button>}
+      />,
+    )
+
+    expect(markup.indexOf('View archive')).toBeGreaterThan(-1)
+    expect(markup.indexOf('Follow action')).toBeGreaterThan(markup.indexOf('View archive'))
+    expect(markup.indexOf('Follow action')).toBeLessThan(markup.indexOf('Loading the article'))
+  })
+
+  it('renders no author action when none is given', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={post}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="Back"
+        authorArchivePath="/authors/horizon-author"
+      />,
+    )
+
+    expect(markup).not.toContain('Follow action')
+  })
+
   it('shows public blog tags in the reader header', () => {
     const markup = render(
       <BlogReaderFrame

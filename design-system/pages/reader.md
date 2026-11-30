@@ -30,7 +30,7 @@ They are the highest-sensitivity surfaces in the product.
 - back/context action
 - title
 - optional subtitle
-- author/date/reading time
+- author/date/reading time, then the Follow button (the one action allowed in the opening metadata: it is about the author, not feedback on the article; reactions and share stay after the prose)
 - body
 - optional series context with previous/next public blogs
 - closing feedback with a compact interaction icon row
@@ -38,7 +38,8 @@ They are the highest-sensitivity surfaces in the product.
 
 ## Core Components
 
-- `BlogReaderFrame`
+- `BlogReaderFrame` (optional `authorAction` slot for Follow)
+- feature-owned `FollowButton` sharing one follow state per author
 - `MarkdownReader`
 - feature-owned `ReaderInteractionBar` for public reader hearts and sharing
 - optional shared back navigation

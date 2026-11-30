@@ -380,6 +380,7 @@ export type ReaderElement =
   | 'toc'
   | 'progress'
   | 'author'
+  | 'follow'
   | 'readingTime'
 
 /**
@@ -406,6 +407,10 @@ export function readerSlotFor(element: ReaderElement): ReaderRegion {
     case 'toc':
     case 'progress':
       return 'prose'
+    case 'follow':
+      // About the author, not feedback on the article: the one action the opening metadata
+      // allows, next to the byline. Reactions and share stay after the prose.
+      return 'metadata'
     default:
       return 'metadata'
   }

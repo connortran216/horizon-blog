@@ -212,6 +212,7 @@ export class ApiBlogRepository implements IBlogRepository {
       ...profile,
       bio: profile.bio || undefined,
       avatar_url: profile.avatar_url || undefined,
+      follower_count: isFollowerCount(profile.follower_count) ? profile.follower_count : undefined,
     }
   }
 
@@ -893,6 +894,14 @@ export class ApiBlogRepository implements IBlogRepository {
   }
 
   /**
+   * Drop the cached public profile of one author so the next read refetches it (a follow or
+   * unfollow changes its follower count).
+   */
+  invalidatePublicAuthorProfile(authorId: string): void {
+    this.removeFromCache(this.generateCacheKey('public-author-profile', { authorId }))
+  }
+
+  /**
    * Get public author profile data for the author page header.
    */
   async getPublicAuthorProfile(authorId: string): Promise<RepositoryResult<PublicAuthor>> {
@@ -1165,6 +1174,9 @@ export class ApiBlogRepository implements IBlogRepository {
 
 // Export singleton instance
 export const blogRepository = new ApiBlogRepository()
+
+const isFollowerCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0
