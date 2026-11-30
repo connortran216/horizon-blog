@@ -53,6 +53,9 @@ const NotificationCountContext = createContext<NotificationCountValue>(NONE)
 export const useNotificationCount = (): NotificationCountValue =>
   useContext(NotificationCountContext)
 
+/** A poll dropped because of a local mark is retried after this (the bucket refills 1 per 10 s). */
+const AFTER_EDIT_RETRY_MS = 10_000
+
 const isAbort = (signal: AbortSignal): boolean => signal.aborted
 
 export function NotificationCountProvider({
@@ -81,19 +84,27 @@ export function NotificationCountProvider({
   const announcement = mine ? state.announcement : ''
   /** What the badge shows now (polls and local marks), so a rise is judged against it. */
   const shown = useRef<number | undefined>(undefined)
+  /** Bumped by every local mark, so a poll that was in flight across one drops its stale answer. */
+  const edits = useRef(0)
+  /** A poll has answered for this viewer; a rise is only announced against a polled number. */
+  const polled = useRef(false)
 
   useEffect(() => {
     shown.current = undefined
+    polled.current = false
     setState({ viewerId, count: 0, announcement: '' })
     if (viewerId === null) return undefined
 
     let timer: ReturnType<typeof setTimeout> | undefined
     let current: AbortController | undefined
     let lastAnswerAt: number | undefined
+    let lastRequestAt: number | undefined
     let failures = 0
     let wait = nextDelay({ outcome: 'ok', failures: 0 })
     let stopped = false
 
+    const latest = (a?: number, b?: number) =>
+      a === undefined ? b : b === undefined ? a : Math.max(a, b)
     const visible = () => document.visibilityState === 'visible'
     const schedule = (ms: number) => {
       if (timer !== undefined) clearTimeout(timer)
@@ -110,24 +121,32 @@ export function NotificationCountProvider({
       if (stopped || !visible() || current !== undefined) return
       const controller = new AbortController()
       current = controller
+      lastRequestAt = now()
+      const editsBefore = edits.current
       try {
         const next = await service.getUnreadCount({ signal: controller.signal })
         if (isAbort(controller.signal)) return
+        if (edits.current !== editsBefore) {
+          // A mark ran while this was in flight: its number is older than what the badge shows.
+          if (current === controller) current = undefined
+          if (!stopped && visible()) schedule(AFTER_EDIT_RETRY_MS)
+
+          return
+        }
         failures = 0
         wait = nextDelay({ outcome: 'ok', failures })
-        const spoken = riseAnnouncement(shown.current, next)
+        const spoken = polled.current ? riseAnnouncement(shown.current, next) : ''
+        polled.current = true
         shown.current = next
         setState({ viewerId, count: next, announcement: spoken })
       } catch (error) {
         if (isAbort(controller.signal)) return
+        // A 401 that did not end the session (the session flow does that, which stops this
+        // effect) is a failure like any other: back off and keep the badge.
         const failure = classifyFailure(error)
-        if (failure.outcome === 'signed-out') {
-          stopped = true
-          return
-        }
         failures += 1
         wait = nextDelay({
-          outcome: failure.outcome,
+          outcome: failure.outcome === 'signed-out' ? 'error' : failure.outcome,
           retryAfterMs: failure.retryAfterMs,
           failures,
         })
@@ -141,7 +160,8 @@ export function NotificationCountProvider({
     const onVisibility = () => {
       if (stopped) return
       if (visible()) {
-        if (current === undefined) schedule(delayOnVisible(lastAnswerAt, now(), wait))
+        if (current === undefined)
+          schedule(delayOnVisible(latest(lastAnswerAt, lastRequestAt), now(), wait))
 
         return
       }
@@ -165,12 +185,14 @@ export function NotificationCountProvider({
   const markedOne = useCallback(
     (unreadGroups = 1) => {
       const next = afterMarkOne(shown.current ?? 0, unreadGroups)
+      edits.current += 1
       shown.current = next
       setState({ viewerId, count: next, announcement: '' })
     },
     [viewerId],
   )
   const markedAll = useCallback(() => {
+    edits.current += 1
     shown.current = 0
     setState({ viewerId, count: 0, announcement: '' })
   }, [viewerId])

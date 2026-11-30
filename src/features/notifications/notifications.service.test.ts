@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { toPublicAuthorPath, toPublicPostPath } from '../../core'
 import { NotificationsApi, type NotificationsHttpClient } from './notifications.api'
 import { NotificationsService, clampUnreadCount } from './notifications.service'
 import type { ApiNotificationGroup } from './notifications.types'
@@ -43,7 +44,7 @@ describe('notifications service', () => {
       commentAnchor: '#comments',
       post: { id: 77, title: 'Postgres locks in practice' },
     })
-    expect(items[0].post?.href).toMatch(/^\/blog\/.+/)
+    expect(items[0].post?.href).toBe(toPublicPostPath(77))
     expect(items[0].actors.map((actor) => actor.name)).toEqual(['Minh Nguyen', 'Lan Tran'])
     expect(items[0].actors[0].avatarUrl).toBe('https://cdn.example/m.png')
     expect(items[0].memberIds).toEqual([981])
@@ -66,7 +67,7 @@ describe('notifications service', () => {
 
     expect(item.post).toBeNull()
     expect(item.commentAnchor).toBeUndefined()
-    expect(item.actors[0].href).toMatch(/^\/authors\/minh-nguyen-.+/)
+    expect(item.actors[0].href).toBe(toPublicAuthorPath(12, 'Minh Nguyen'))
   })
 
   it('keeps an item with a null post without a link', async () => {
@@ -115,6 +116,19 @@ describe('notifications service', () => {
     const { service } = setup({ data: [group()], pagination: { has_more: true, next_before: 950 } })
 
     expect(await service.list({ limit: 20 })).toMatchObject({ hasMore: true, nextBefore: 950 })
+  })
+
+  it('reports the highest raw id, skipped kinds included', async () => {
+    const { service } = setup({ data: [group({ id: 40, type: 'mystery' }), group({ id: 5 })] })
+
+    expect((await service.list({ limit: 20 })).maxId).toBe(40)
+    expect((await setup({ data: [] }).service.list({ limit: 20 })).maxId).toBe(0)
+  })
+
+  it('returns the number the server marked', async () => {
+    const { service } = setup()
+
+    expect(await service.markAllRead(981)).toBe(1)
   })
 
   it('sends up_to_id for mark all', async () => {

@@ -1,4 +1,5 @@
 import { VisuallyHidden } from '@chakra-ui/react'
+import { useRef } from 'react'
 import { FiCheck } from 'react-icons/fi'
 
 import {
@@ -34,11 +35,14 @@ export interface NotificationsViewProps {
   onRetry: () => void
   hasMore: boolean
   loadingMore: boolean
+  /** A 429 wait on Show older is running. */
+  moreWaiting?: boolean
   moreFailure: NotificationsFailure | null
   onShowOlder: () => void
   focusId?: number
   onOpen: (item: NotificationItem) => void
-  onMarkAll: () => void
+  /** May resolve `true` when everything was marked; focus then moves to the heading. */
+  onMarkAll: () => void | Promise<boolean | void>
   markingAll: boolean
   markAllFailed: boolean
   canMarkAll: boolean
@@ -56,6 +60,7 @@ export function NotificationsView({
   onRetry,
   hasMore,
   loadingMore,
+  moreWaiting = false,
   moreFailure,
   onShowOlder,
   focusId,
@@ -67,13 +72,20 @@ export function NotificationsView({
   announcement,
   now,
 }: NotificationsViewProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  // The button turns off once everything is read, which would drop focus to the page.
+  const handleMarkAll = async () => {
+    const done = await onMarkAll()
+    if (done === true) headingRef.current?.focus()
+  }
+
   return (
     <ContentContainer>
       <Section density="compact">
         <Stack gap={6}>
           <Stack as="header" gap={3}>
             <Eyebrow as="p">Your account</Eyebrow>
-            <Heading as="h1" recipe="pageTitle">
+            <Heading as="h1" recipe="pageTitle" ref={headingRef} tabIndex={-1}>
               Notifications
             </Heading>
             <Text recipe="body">
@@ -84,7 +96,7 @@ export function NotificationsView({
               <Button
                 tone="secondary"
                 iconStart={<FiCheck aria-hidden="true" />}
-                onClick={onMarkAll}
+                onClick={() => void handleMarkAll()}
                 isDisabled={!canMarkAll || loading || failure !== null}
                 isLoading={markingAll}
                 loadingLabel="Marking notifications as read"
@@ -134,7 +146,11 @@ export function NotificationsView({
               {loadingMore ? <InlineLoading task="older notifications" /> : null}
               {hasMore ? (
                 <div>
-                  <Button tone="secondary" onClick={onShowOlder} isDisabled={loadingMore}>
+                  <Button
+                    tone="secondary"
+                    onClick={onShowOlder}
+                    isDisabled={loadingMore || moreWaiting}
+                  >
                     {moreFailure ? 'Try again' : 'Show older'}
                   </Button>
                 </div>
@@ -159,6 +175,7 @@ export default function NotificationsPage() {
       onRetry={page.retry}
       hasMore={page.hasMore}
       loadingMore={page.loadingMore}
+      moreWaiting={page.moreWaiting}
       moreFailure={page.moreFailure}
       onShowOlder={page.showOlder}
       focusId={page.focusId}

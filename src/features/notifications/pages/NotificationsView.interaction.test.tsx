@@ -87,6 +87,52 @@ describe('NotificationsView wiring', () => {
     expect(onOpen.mock.calls[0][0]).toMatchObject({ id: 9 })
   })
 
+  it('counts a middle-click on the link as opening it', () => {
+    render()
+    const link = container.querySelector<HTMLAnchorElement>('a[href="/blog/p9#comments"]')!
+    act(() => {
+      link.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 }))
+    })
+    expect(onOpen).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      link.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 2 }))
+    })
+    expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('names an unread link with "Unread" and a read one without it', () => {
+    render({ items: [item(9), item(8, { read: true, unreadIds: [] })] })
+    const links = Array.from(container.querySelectorAll<HTMLAnchorElement>('li a'))
+
+    expect(links[0].textContent).toMatch(/^Unread, Minh commented on Post 9/)
+    expect(links[1].textContent).not.toContain('Unread')
+  })
+
+  it('puts "Unread" in the plain-text row of a gone post too', () => {
+    render({ items: [item(8, { type: 'post_published', post: null })] })
+
+    expect(container.querySelector('li')?.textContent).toContain('Unread, Minh published')
+    expect(container.querySelector('li a')).toBeNull()
+  })
+
+  it('moves focus to the heading once Mark all succeeded, and not when it failed', async () => {
+    onMarkAll.mockResolvedValueOnce(true)
+    render()
+    await act(async () => button('Mark all as read').click())
+    expect(document.activeElement?.tagName).toBe('H1')
+    ;(document.activeElement as HTMLElement).blur()
+    onMarkAll.mockResolvedValueOnce(false)
+    await act(async () => button('Mark all as read').click())
+    expect(document.activeElement?.tagName).not.toBe('H1')
+  })
+
+  it('keeps Show older off during a rate-limit wait', () => {
+    render({ moreWaiting: true })
+
+    expect(button('Show older').disabled).toBe(true)
+  })
+
   it('fires Mark all as read and Show older', () => {
     render()
     act(() => button('Mark all as read').click())

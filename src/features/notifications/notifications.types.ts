@@ -72,4 +72,6 @@ export interface NotificationPage {
   items: NotificationItem[]
   hasMore: boolean
   nextBefore?: number
+  /** The highest group id in the raw response, unknown types included; 0 when there is none. */
+  maxId: number
 }

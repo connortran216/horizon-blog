@@ -96,8 +96,14 @@ export class NotificationsService {
     const pagination = response?.pagination
     const nextBefore = isId(pagination?.next_before) ? pagination!.next_before : undefined
 
+    const maxId = (response?.data ?? []).reduce(
+      (max, group) => (isId(group?.id) ? Math.max(max, group.id) : max),
+      0,
+    )
+
     return {
       items,
+      maxId,
       hasMore: pagination?.has_more === true && nextBefore !== undefined,
       nextBefore,
     }
@@ -113,8 +119,12 @@ export class NotificationsService {
     await this.api.markRead(id)
   }
 
-  async markAllRead(upToId?: number): Promise<void> {
-    await this.api.markAllRead(upToId)
+  /** The number the server says it marked, when it says one. */
+  async markAllRead(upToId?: number): Promise<number | undefined> {
+    const response = await this.api.markAllRead(upToId)
+    const marked = response?.data?.marked
+
+    return typeof marked === 'number' && marked >= 0 ? marked : undefined
   }
 }
 

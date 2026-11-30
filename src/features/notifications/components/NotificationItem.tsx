@@ -40,6 +40,7 @@ export function NotificationItem({ item, onOpen, focused = false, now }: Notific
 
   const words = (
     <>
+      {item.read ? null : <VisuallyHidden>Unread, </VisuallyHidden>}
       <Text as="span" recipe="body" fontWeight={item.read ? 'normal' : 'semibold'}>
         {sentence.actors} {sentence.verb}
         {sentence.target ? ' ' : ''}
@@ -80,6 +81,10 @@ export function NotificationItem({ item, onOpen, focused = false, now }: Notific
                 to={target}
                 underline="hover"
                 onClick={() => onOpen(item)}
+                onAuxClick={(event) => {
+                  // A middle-click opens a new tab and counts as opening it.
+                  if (event.button === 1) onOpen(item)
+                }}
                 display="inline"
               >
                 {words}
@@ -104,7 +109,6 @@ export function NotificationItem({ item, onOpen, focused = false, now }: Notific
                 borderRadius="full"
                 bg="action.primary"
               />
-              <VisuallyHidden>Unread</VisuallyHidden>
             </>
           )}
         </Flex>

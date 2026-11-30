@@ -32,8 +32,9 @@ const item = (id: number, patch: Partial<NotificationItem> = {}): NotificationIt
   post: { id: id + 500, title: `Post ${id}`, href: `/blog/p${id}` },
   ...patch,
 })
-const page = (items: NotificationItem[], more?: number): NotificationPage => ({
+const page = (items: NotificationItem[], more?: number, maxId?: number): NotificationPage => ({
   items,
+  maxId: maxId ?? items.reduce((max, entry) => Math.max(max, entry.id), 0),
   hasMore: more !== undefined,
   nextBefore: more,
 })
@@ -172,7 +173,7 @@ describe('useNotificationsPage', () => {
 
   it('marks all up to the newest loaded id', async () => {
     await mount()
-    await act(async () => latest.markAll())
+    await act(async () => void (await latest.markAll()))
 
     expect(service.markAllRead).toHaveBeenCalledWith(9)
     expect(latest.items.every((entry) => entry.read)).toBe(true)
@@ -180,10 +181,100 @@ describe('useNotificationsPage', () => {
     expect(latest.announcement).toBe('Marked 1 as read')
   })
 
+  it('never sends an unbounded read-all: an empty page has nothing to bound it', async () => {
+    service.list.mockResolvedValue(page([]))
+    count.count = 1
+    await mount()
+    expect(latest.canMarkAll).toBe(false)
+    await act(async () => void (await latest.markAll()))
+
+    expect(service.markAllRead).not.toHaveBeenCalled()
+  })
+
+  it('bounds read-all by the highest id of the raw page, skipped kinds included', async () => {
+    service.list.mockResolvedValue(page([item(8)], undefined, 50))
+    await mount()
+    await act(async () => void (await latest.markAll()))
+
+    expect(service.markAllRead).toHaveBeenCalledWith(50)
+  })
+
+  it('announces the number the server marked, and again for the same text', async () => {
+    service.markAllRead.mockResolvedValue(3)
+    await mount()
+    await act(async () => void (await latest.markAll()))
+    expect(latest.announcement).toBe('Marked 3 as read')
+
+    let release!: (value: number) => void
+    service.markAllRead.mockReturnValueOnce(new Promise<number>((resolve) => (release = resolve)))
+    let done!: Promise<boolean>
+    await act(async () => {
+      done = latest.markAll()
+    })
+    // Emptied while the request runs, so the same words are a new announcement afterwards.
+    expect(latest.announcement).toBe('')
+    await act(async () => {
+      release(3)
+      await done
+    })
+    expect(latest.announcement).toBe('Marked 3 as read')
+  })
+
+  it('resolves true on success and false on failure', async () => {
+    await mount()
+    let ok = false
+    await act(async () => {
+      ok = await latest.markAll()
+    })
+    expect(ok).toBe(true)
+    service.markAllRead.mockRejectedValue(new Error('boom'))
+    await act(async () => {
+      ok = await latest.markAll()
+    })
+    expect(ok).toBe(false)
+  })
+
+  it('passes an abort signal to Show older and keeps it off during a 429 wait', async () => {
+    vi.useFakeTimers()
+    await mount()
+    service.list.mockRejectedValueOnce(new ApiError('slow', 429, 5000))
+    await act(async () => latest.showOlder())
+
+    expect(service.list.mock.calls[service.list.mock.calls.length - 1][0].signal).toBeInstanceOf(
+      AbortSignal,
+    )
+    expect(latest.moreWaiting).toBe(true)
+    const calls = service.list.mock.calls.length
+    await act(async () => latest.showOlder())
+    expect(service.list.mock.calls.length).toBe(calls)
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5000)))
+    expect(latest.moreWaiting).toBe(false)
+  })
+
+  it('aborts Show older when the viewer changes and resets its busy state', async () => {
+    await mount()
+    let signal: AbortSignal | undefined
+    service.list.mockImplementationOnce((options: { signal: AbortSignal }) => {
+      signal = options.signal
+      return new Promise(() => undefined)
+    })
+    await act(async () => latest.showOlder())
+    expect(latest.loadingMore).toBe(true)
+
+    service.list.mockResolvedValue(page([item(3)]))
+    auth.user = { id: 2 }
+    await mount()
+
+    expect(signal?.aborted).toBe(true)
+    expect(latest.loadingMore).toBe(false)
+    expect(latest.focusId).toBeUndefined()
+  })
+
   it('keeps items unread when mark all fails', async () => {
     service.markAllRead.mockRejectedValue(new Error('boom'))
     await mount()
-    await act(async () => latest.markAll())
+    await act(async () => void (await latest.markAll()))
 
     expect(latest.items[0].read).toBe(false)
     expect(latest.markAllFailed).toBe(true)

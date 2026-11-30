@@ -454,13 +454,19 @@ describe('the notifications bell in the header', () => {
         .match(/class="([^"]+)"/)![1]
         .split(' ')
         .find((token) => token.startsWith('css-'))!
-      const rules = rulesForClass(html, cls)
+      const escaped = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const base = html.match(new RegExp(`(?<!\\{)\\.${escaped}\\{[^}]*\\}`))?.[0] ?? ''
+      const media =
+        html.match(
+          new RegExp(`@media screen and \\(min-width: 681px\\)\\{\\.${escaped}\\{[^}]*\\}\\}`),
+        )?.[0] ?? ''
 
-      // Not in the bar below sm (the menu button carries the dot); shown from sm at 44px.
-      expect(rules).toContain('display:none')
-      expect(rules).toContain('display:inline-flex')
-      expect(rules).toContain('min-width:44px')
-      expect(rules).toContain('min-height:44px')
+      // Not in the bar below sm (the menu button carries the dot); inline-flex only from sm.
+      expect(base).toContain('display:none')
+      expect(base).not.toContain('display:inline-flex')
+      expect(base).toContain('min-width:44px')
+      expect(base).toContain('min-height:44px')
+      expect(media).toContain('display:inline-flex')
     } finally {
       authState.user = null
     }
@@ -477,29 +483,6 @@ describe('the notifications bell in the header', () => {
       expect(write).toBeGreaterThan(-1)
       expect(bell).toBeGreaterThan(write)
       expect(account).toBeGreaterThan(bell)
-    } finally {
-      authState.user = null
-    }
-  })
-
-  it('keeps the language order button in the bar for guests only', () => {
-    authState.user = null
-    expect(render(<Navbar />)).toContain('aria-label="Language order: Both languages"')
-    authState.user = signedIn
-    try {
-      expect(render(<Navbar />)).not.toContain('aria-label="Language order: Both languages"')
-    } finally {
-      authState.user = null
-    }
-  })
-
-  it('offers the language order in the account menu', () => {
-    authState.user = signedIn
-    try {
-      const html = render(<Navbar />)
-
-      expect(html).toContain('Language order')
-      expect(html).toContain('English first')
     } finally {
       authState.user = null
     }

@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { ChakraProvider } from '@chakra-ui/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
@@ -37,8 +39,13 @@ describe('NotificationBell', () => {
   it('hides the badge text from assistive technology', () => {
     const html = render(<NotificationBellView count={7} />)
 
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    const badge = doc.querySelector('[data-notification-badge]')!
+
+    expect(badge.textContent).toBe('7')
     // The badge sits inside the icon wrapper that IconButton marks aria-hidden.
-    expect(html).toMatch(/aria-hidden="true"[^>]*>.*data-notification-badge[^>]*>7</)
+    expect(badge.closest('[aria-hidden="true"]')).not.toBeNull()
+    expect(doc.querySelector('a')?.getAttribute('aria-label')).toBe('Notifications, 7 unread')
   })
 
   it('mounts the live region empty', () => {
@@ -53,22 +60,5 @@ describe('NotificationBell', () => {
     )
 
     expect(html).toContain('You have 4 unread notifications.</span>')
-  })
-
-  it('is 44 px', () => {
-    const html = render(<NotificationBellView count={0} />)
-
-    // The size comes from the control recipe, which the emotion block carries; the unstripped
-    // markup is the one that shows it.
-    const raw = renderToStaticMarkup(
-      <ChakraProvider theme={theme}>
-        <MemoryRouter>
-          <NotificationBellView count={0} />
-        </MemoryRouter>
-      </ChakraProvider>,
-    )
-    expect(html).toContain('<a ')
-    expect(raw).toContain('min-width:44px')
-    expect(raw).toContain('min-height:44px')
   })
 })

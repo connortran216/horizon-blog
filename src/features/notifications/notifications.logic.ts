@@ -24,7 +24,6 @@ const groupKey = (item: NotificationItem): string | null => {
 const mergeInto = (base: NotificationItem, other: NotificationItem): NotificationItem => {
   const known = new Set(base.actors.map((actor) => actor.id))
   const added: NotificationActor[] = other.actors.filter((actor) => !known.has(actor.id))
-  const overlap = other.actors.length - added.length
   const actors = [...base.actors, ...added]
 
   const unreadIds = [...new Set([...base.unreadIds, ...other.unreadIds])].sort((a, b) => b - a)
@@ -36,7 +35,9 @@ const mergeInto = (base: NotificationItem, other: NotificationItem): Notificatio
     unreadIds,
     read: unreadIds.length === 0,
     actors,
-    actorCount: Math.max(actors.length, base.actorCount + other.actorCount - overlap),
+    // Whether the two groups share actors is only known for the loaded few, so the larger count
+    // is shown rather than a sum that may count one person twice.
+    actorCount: Math.max(actors.length, base.actorCount, other.actorCount),
   }
 }
 

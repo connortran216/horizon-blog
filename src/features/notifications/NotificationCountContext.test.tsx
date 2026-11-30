@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from 'react'
+import { StrictMode, act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -259,12 +259,96 @@ describe('NotificationCountProvider', () => {
     expect(getUnreadCount).toHaveBeenCalledTimes(5)
   })
 
-  it('stops on 401', async () => {
-    getUnreadCount.mockRejectedValue(new ApiError('unauthorized', 401))
+  it('backs off on a 401 that did not end the session, keeping the badge', async () => {
     await render()
-    await tick(10 * MINUTE)
+    getUnreadCount.mockRejectedValueOnce(new ApiError('unauthorized', 401))
+    await tick(MINUTE)
+    expect(latest.count).toBe(3)
+    await tick(MINUTE - 1)
+    expect(getUnreadCount).toHaveBeenCalledTimes(2)
+    await tick(1)
+    expect(getUnreadCount).toHaveBeenCalledTimes(3)
+  })
+
+  it('five quick visibility flips send one request, not one per flip', async () => {
+    await render()
+    expect(getUnreadCount).toHaveBeenCalledTimes(1)
+    for (let flip = 0; flip < 5; flip += 1) {
+      await act(async () => setVisibility('hidden'))
+      await act(async () => setVisibility('visible'))
+    }
+    expect(getUnreadCount).toHaveBeenCalledTimes(1)
+    await tick(MINUTE)
+    expect(getUnreadCount).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not re-ask at once when a hidden tab aborted a request moments ago', async () => {
+    getUnreadCount.mockImplementation(() => new Promise(() => undefined))
+    await render()
+    await act(async () => setVisibility('hidden'))
+    await act(async () => setVisibility('visible'))
 
     expect(getUnreadCount).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a long Retry-After across hide and show', async () => {
+    await render()
+    getUnreadCount.mockRejectedValueOnce(new ApiError('slow', 429, 180_000))
+    await tick(MINUTE)
+    expect(getUnreadCount).toHaveBeenCalledTimes(2)
+
+    await tick(30_000)
+    await act(async () => setVisibility('hidden'))
+    await act(async () => setVisibility('visible'))
+    await tick(2 * MINUTE)
+    expect(getUnreadCount).toHaveBeenCalledTimes(2)
+    await tick(30_000)
+    expect(getUnreadCount).toHaveBeenCalledTimes(3)
+  })
+
+  it('drops an answer that was in flight across a local mark and asks again soon', async () => {
+    let release!: (value: number) => void
+    getUnreadCount.mockReturnValueOnce(new Promise<number>((resolve) => (release = resolve)))
+    await render()
+    act(() => latest.markedAll())
+    await act(async () => release(5))
+
+    expect(latest.count).toBe(0)
+    expect(latest.announcement).toBe('')
+    expect(getUnreadCount).toHaveBeenCalledTimes(1)
+    await tick(10_000)
+    expect(getUnreadCount).toHaveBeenCalledTimes(2)
+    expect(latest.count).toBe(3)
+  })
+
+  it('does not announce a rise when a mark ran before the first poll answered', async () => {
+    visibility = 'hidden'
+    await render()
+    act(() => latest.markedOne(1))
+    await act(async () => setVisibility('visible'))
+
+    expect(latest.count).toBe(3)
+    expect(latest.announcement).toBe('')
+  })
+
+  it('survives a StrictMode double mount with one live poller', async () => {
+    act(() => root.unmount())
+    root = createRoot(container)
+    await act(async () =>
+      root.render(
+        <StrictMode>
+          <NotificationCountProvider service={{ getUnreadCount }}>
+            <Probe />
+          </NotificationCountProvider>
+        </StrictMode>,
+      ),
+    )
+    expect(latest.count).toBe(3)
+    const first = getUnreadCount.mock.calls.length
+    await tick(MINUTE)
+    expect(getUnreadCount.mock.calls.length).toBe(first + 1)
+    await tick(MINUTE)
+    expect(getUnreadCount.mock.calls.length).toBe(first + 2)
   })
 
   it('announces a rise and nothing else', async () => {
