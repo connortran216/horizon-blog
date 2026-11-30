@@ -111,6 +111,7 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Whoever manages the discussion (the post author) sees Remove on every visible comment (`can_remove`, `discussion.can_manage_comments`); the backend keeps `can_edit` for a comment's own author, so a removable comment the viewer cannot edit is moderation and gets its own confirmation copy (`removalKind`).
 - `DELETE /posts/{id}/comments/{comment_id}` answers 200 `{ id, is_removed, retain_tombstone }`. A comment with visible replies stays as a tombstone and is still counted, so the count drops only when `retain_tombstone` is false. 409 means already removed (shown as removed), 404 reloads the first page, 403 and 429 keep the dialog open with their own message (429 uses `Retry-After`).
 - Publish now lands on `/blog-editor/published?id=` rather than the public post; scheduling still returns to the profile.
+- Cover: `PUT /posts/{id}/cover` with `{ "media_id": <id> | null }` (the key is always sent; `null` resets to the first image) chooses one of the post's own media. Post records carry `cover_media_id`, summaries carry the chosen cover in `cover_image`. Cards, the publish preview (`coverReferenceFor`) and the SEO gateway's social image follow `cover_media_id`; the reading page keeps lifting the first image of the body. 404 `Media not found` means the image is no longer in the post (the picker drops it); 404 `Post not found` takes the page's load-failure path; 429 is waited out from `Retry-After`.
 
 ## AI Agent Connections
 

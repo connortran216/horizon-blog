@@ -35,6 +35,8 @@ The writing surface is more important than the tooling around it.
 - publish and preview affordances
 - publishing route uses a two-area desktop layout: settings on the left and a non-interactive landing-card preview on the right
 - publishing areas stack settings-first on smaller screens
+- the publish panel starts with a Cover image field: a radio set of the post's own images (thumbnails with a visible "Image n" label and the image title when there is one) after "First image (default)"; a choice is saved at once, the set is disabled while it saves, a failure restores the previous choice, and status goes to a mounted polite region; with no image the field is replaced by a one-line hint, and images linked from other sites are named as not eligible
+- the cover is for cards, the publish preview and the shared image; the reading page still opens with the first image of the body
 - series management uses a single-column form and explicit up/down controls that remain usable without drag-and-drop
 
 ## Core Components

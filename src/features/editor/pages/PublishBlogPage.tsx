@@ -1,7 +1,7 @@
 /**
  * The publish screen - migrated onto Horizon Design System v2 (release M6).
  *
- * Composed from `ContentContainer`, `Section`, `Grid`, `PublishPanel`,
+ * Composed from `ContentContainer`, `Section`, `Grid`, `PublishPanel`, `CoverPicker`,
  * `ScheduleNotice`, `PreviewCard` (through `PublishBlogPreviewCard`), `Field` +
  * `Select` and `ActionLink`. Removed on the way: two hand-built bordered
  * panels, the uppercase letter-spaced "PUBLISH SETTINGS" labels, the Chakra
@@ -25,7 +25,7 @@
  * decorative.
  */
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useToast } from '@chakra-ui/react'
 import { FiArrowLeft } from 'react-icons/fi'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -46,6 +46,7 @@ import {
 import { PublicPostRecord } from '../../../core/types/blog.types'
 import { mapApiPostToSummary } from '../../../core/utils/blog-mapping.utils'
 import { useAuth } from '../../../context/AuthContext'
+import CoverPicker from '../components/CoverPicker'
 import PublishBlogPreviewCard from '../components/PublishBlogPreviewCard'
 import { getEditorPostService } from '../editor-post.service'
 import { getSeriesService } from '../../series/series.dependencies'
@@ -86,13 +87,15 @@ const PublishBlogPage = () => {
   const [seriesLoadError, setSeriesLoadError] = useState('')
   const existingSchedule = blog?.scheduled_publish_at
 
+  const leaveForProfile = useCallback(
+    () => navigate(user?.username ? `/profile/${user.username}` : '/', { replace: true }),
+    [navigate, user?.username],
+  )
+
   useEffect(() => {
     if (!postId || !user) return
-    getEditorPostService()
-      .loadEditablePost(postId, user.id)
-      .then(setBlog)
-      .catch(() => navigate(user.username ? `/profile/${user.username}` : '/', { replace: true }))
-  }, [navigate, postId, user])
+    getEditorPostService().loadEditablePost(postId, user.id).then(setBlog).catch(leaveForProfile)
+  }, [leaveForProfile, postId, user])
 
   useEffect(() => {
     if (!postId || !user) return
@@ -241,6 +244,18 @@ const PublishBlogPage = () => {
               existingScheduledAt={existingSchedule ?? undefined}
               isSeriesReady={seriesLoaded}
             >
+              <CoverPicker
+                postId={blog.id}
+                markdown={blog.content_markdown}
+                coverMediaId={blog.cover_media_id ?? null}
+                onSaved={(coverMediaId) =>
+                  setBlog((current) =>
+                    current ? { ...current, cover_media_id: coverMediaId } : current,
+                  )
+                }
+                onPostMissing={leaveForProfile}
+              />
+
               <Field
                 label="Series"
                 hint="A blog can belong to one series."

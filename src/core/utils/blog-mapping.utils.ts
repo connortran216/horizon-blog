@@ -35,6 +35,20 @@ export function extractFirstImageFromMarkdown(content: string): string | undefin
   return undefined
 }
 
+/**
+ * The image a card shows for a full post record: the chosen cover (`media://{id}`) when
+ * the record has a valid one, else the first image of the Markdown.
+ */
+export function coverReferenceFor(record: {
+  cover_media_id?: number | null
+  content_markdown: string
+}): string | undefined {
+  const id = record.cover_media_id
+  if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) return `media://${id}`
+
+  return extractFirstImageFromMarkdown(record.content_markdown)
+}
+
 export function calculateReadingTime(
   content: string,
   wordsPerMinute: number = DEFAULT_WORDS_PER_MINUTE,
@@ -80,7 +94,7 @@ export function mapApiPostToSummary(
     updatedAt: post.updated_at,
     readingTime: calculateReadingTime(post.content_markdown, wordsPerMinute),
     tags: post.tags?.map((tag) => tag.name) || [],
-    featuredImage: extractFirstImageFromMarkdown(post.content_markdown),
+    featuredImage: coverReferenceFor(post),
     status: post.status as BlogStatus,
     slug: post.id.toString(),
     publishedAt: post.published_at ?? null,

@@ -613,6 +613,86 @@ describe('SEO backend adapter', () => {
     await expect(unsafe.resolvePostImageSource('76')).resolves.toBeUndefined();
   });
 
+  describe('chosen cover image', () => {
+    const resolveBackend = (record, signedUrl, requested = []) =>
+      createBackendClient(createSeoConfig({}), {
+        fetchImpl: vi.fn(async (url, init) => {
+          if (url.endsWith('/posts/76')) return jsonResponse({ data: record });
+          if (url.endsWith('/media/resolve')) {
+            requested.push(JSON.parse(init.body).media_ids);
+            return jsonResponse({ data: [{ media_id: requested.at(-1)[0], signed_url: signedUrl }] });
+          }
+          throw new Error(`unexpected ${url}`);
+        }),
+      });
+
+    it('serves the chosen cover as the post image', async () => {
+      const requested = [];
+      const backend = resolveBackend(
+        post({ cover_media_id: 52 }),
+        'https://minio.connortran.io.vn/chosen.png?X-Amz=1',
+        requested,
+      );
+
+      await expect(backend.resolvePostImageSource('76')).resolves.toBe(
+        'https://minio.connortran.io.vn/chosen.png?X-Amz=1',
+      );
+      expect(requested).toEqual([[52]]);
+    });
+
+    it('counts a chosen cover as an image even when the body has none', async () => {
+      const backend = resolveBackend(
+        post({ cover_media_id: 52, content_markdown: 'Text only.' }),
+        'https://minio.connortran.io.vn/chosen.png',
+      );
+
+      await expect(backend.getPublishedPost('76')).resolves.toMatchObject({
+        coverMediaId: 52,
+        hasImage: true,
+      });
+    });
+
+    it('falls back to the first image without a cover', async () => {
+      const requested = [];
+      const backend = resolveBackend(
+        post({ cover_media_id: null }),
+        'https://minio.connortran.io.vn/first.png',
+        requested,
+      );
+
+      await expect(backend.resolvePostImageSource('76')).resolves.toBe(
+        'https://minio.connortran.io.vn/first.png',
+      );
+      expect(requested).toEqual([[37]]);
+    });
+
+    it('ignores a non-integer cover_media_id', async () => {
+      for (const bad of [0, -3, 2.5, '52', Number.MAX_SAFE_INTEGER + 2]) {
+        const requested = [];
+        const backend = resolveBackend(
+          post({ cover_media_id: bad }),
+          'https://minio.connortran.io.vn/first.png',
+          requested,
+        );
+
+        await expect(backend.getPublishedPost('76')).resolves.toMatchObject({
+          coverMediaId: undefined,
+        });
+        await backend.resolvePostImageSource('76');
+        expect(requested).toEqual([[37]]);
+      }
+    });
+
+    it('still refuses a cover that resolves to a host outside the allow-list', async () => {
+      const backend = resolveBackend(
+        post({ cover_media_id: 52 }),
+        'https://evil.example/chosen.png',
+      );
+
+      await expect(backend.resolvePostImageSource('76')).resolves.toBeUndefined();
+    });
+  });
+
   it('serves a stale successful value during a transient failure', async () => {
     let now = 1000;
     const fetchImpl = vi

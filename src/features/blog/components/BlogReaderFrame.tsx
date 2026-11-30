@@ -119,10 +119,12 @@ interface BlogReaderFrameProps {
   isMissing?: boolean
   authorArchivePath?: string | null
   /**
-   * The article's cover, when one was found. `/posts/:id` carries no
-   * dedicated cover field - only `content_markdown` - so the page derives
-   * this from the same markdown the article renders, one level up, and hands
-   * it down already resolved; this frame only draws it.
+   * The article's cover, when one was found. The reading page keeps lifting
+   * the first image of the body as its cover, whatever `cover_media_id` the
+   * post carries: the chosen cover is for cards, the publish preview and the
+   * social image. The page derives this from the same markdown the article
+   * renders, one level up, and hands it down already resolved; this frame
+   * only draws it.
    */
   /**
    * The lifted cover. `sources` are its resized variants when the feature

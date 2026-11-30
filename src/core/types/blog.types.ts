@@ -118,6 +118,8 @@ export interface PublicPostRecord {
   /** Null while classification is pending or failed, or when the API omits it. */
   topic?: PostTopicRef | null
   language?: PostLanguage | null
+  /** The media chosen as the cover; null or absent while the first image applies. */
+  cover_media_id?: number | null
 }
 
 export interface PublicPostSummaryRecord {
