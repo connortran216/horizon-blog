@@ -54,6 +54,13 @@ They are the highest-sensitivity surfaces in the product.
 - restrained navigation accents may move subtly
 - avoid decorative motion that distracts from reading
 
+## Embeds in prose
+
+- a valid `youtube` block renders a sandboxed, lazy-loaded player on `www.youtube-nocookie.com` (16:9, full width) with a "Watch on YouTube" text link under it
+- a valid `link-card` block renders one link: optional https image (lazy, no referrer, max 200 px tall), title, description and site; the image sits above the text under 480 px and beside it from there
+- readers never see the code toggle, the language label or Copy on an embed, and an invalid block renders nothing
+- every render re-validates the block; nothing else becomes an iframe
+
 ## Reader Interactions
 
 - post-content interaction controls must use a compact icon-row pattern, with unsupported future actions clearly muted instead of pretending to work

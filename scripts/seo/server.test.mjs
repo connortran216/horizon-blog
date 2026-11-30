@@ -312,6 +312,16 @@ describe('SEO HTTP gateway', () => {
     expect(csp).toContain('connect-src \'self\'');
   });
 
+  it('allows only the YouTube privacy-enhanced origin in frame-src', async () => {
+    const response = await fetch(`${baseUrl}/`, { headers: browserHeaders });
+    const csp = response.headers.get('content-security-policy');
+
+    expect(csp).toContain('frame-src https://www.youtube-nocookie.com');
+    expect(csp.match(/frame-src ([^;]*)/)?.[1]).toBe('https://www.youtube-nocookie.com');
+    expect(csp).toContain('frame-ancestors \'none\'');
+    expect(csp).toContain('default-src \'self\'');
+  });
+
   it('serves crawler-readable public pages with route-specific metadata', async () => {
     const home = await fetch(`${baseUrl}/`, { headers: crawlerHeaders });
     const homeHtml = await home.text();

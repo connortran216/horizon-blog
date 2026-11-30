@@ -29,6 +29,7 @@ import { space } from '../../../theme/tokens'
 import CrepeEditor from '../../../components/editor/CrepeEditor'
 import CrepePreview from '../../../components/editor/CrepePreview'
 import { CREPE_LOCAL_SCROLL } from '../../../components/editor/crepe.presentation'
+import type { EmbedInsert } from '../../../components/editor/embedInsert'
 import { ErrorBoundary } from '../../../core'
 
 interface EditorWorkspaceProps {
@@ -40,6 +41,8 @@ interface EditorWorkspaceProps {
   postId: number | null
   ensurePostId: () => Promise<number | null>
   onEditorChange: (contentMarkdown: string) => void
+  /** The slash menu's "Embed a link" asks the page to open its dialog. */
+  onRequestEmbed?: (insert: (payload: EmbedInsert) => boolean) => void
   /** True once the author has asked to see the preview at least once. */
   isPreviewMounted: boolean
   /** The save indicator. Always visible, at every width. */
@@ -64,6 +67,7 @@ const EditorWorkspace = ({
   postId,
   ensurePostId,
   onEditorChange,
+  onRequestEmbed,
   isPreviewMounted,
   status,
   metadata,
@@ -96,6 +100,7 @@ const EditorWorkspace = ({
               inputName="blogContent"
               postId={postId}
               ensurePostId={ensurePostId}
+              onRequestEmbed={onRequestEmbed}
             />
           </Box>
         </ErrorBoundary>

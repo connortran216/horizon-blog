@@ -16,6 +16,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Crepe, CrepeFeature } from '@milkdown/crepe'
 import { editorViewCtx, parserCtx } from '@milkdown/core'
+import type { BlockEditFeatureConfig } from '@milkdown/crepe/feature/block-edit'
 import type { EditorView } from '@milkdown/prose/view'
 import type { Node as ProseMirrorNode } from '@milkdown/prose/model'
 import { Box, useColorMode, useToast } from '@chakra-ui/react'
@@ -26,7 +27,15 @@ import { useCrepeCodeScrollFade } from './crepe.presentation'
 import { horizonSyntaxExtensions } from './crepe.syntax'
 import { parseWikiLinks } from './plugins/wikiLinkPlugin'
 import { parseHashtags } from './plugins/hashtagPlugin'
-import { createMermaidFeatureConfigs } from './mermaid'
+import { createMermaidFeatureConfigs, createMermaidPreviewRenderer } from './mermaid'
+import {
+  CODE_PREVIEW_LABEL,
+  codePreviewToggleText,
+  createCodePreviewRenderer,
+  type CodePreviewRenderer,
+} from './codePreview'
+import { createEmbedPreviewRenderer } from './embeds'
+import { EMBED_ICON, insertEmbed, type EmbedInsert } from './embedInsert'
 import MermaidZoomModal from './MermaidZoomModal'
 import {
   deletePostMedia,
@@ -144,6 +153,11 @@ interface CrepeEditorProps {
   inputName?: string
   postId?: number | null
   ensurePostId?: () => Promise<number | null>
+  /**
+   * Writing surface only: adds the "Embed a link" slash-menu item. The host
+   * opens its dialog and calls `insert` with the block or link to place.
+   */
+  onRequestEmbed?: (insert: (payload: EmbedInsert) => boolean) => void
 }
 
 /**
@@ -158,6 +172,7 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
   inputName = 'blogContent',
   postId = null,
   ensurePostId,
+  onRequestEmbed,
 }) => {
   const editorRef = useRef<HTMLDivElement>(null)
   const crepeRef = useRef<Crepe | null>(null)
@@ -170,10 +185,13 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
   const pendingExternalContentRef = useRef<string | null>(null)
   const postIdRef = useRef<number | null>(postId)
   const ensurePostIdRef = useRef<typeof ensurePostId>(ensurePostId)
+  const onRequestEmbedRef = useRef<typeof onRequestEmbed>(onRequestEmbed)
   const [mermaidZoomSvg, setMermaidZoomSvg] = useState<string | null>(null)
   const { colorMode } = useColorMode()
   const toast = useToast()
   const mermaidTheme = colorMode === 'dark' ? 'dark' : 'neutral'
+  // The menu item exists only when a host can answer it; the handler itself is read from a ref.
+  const canEmbed = Boolean(onRequestEmbed)
 
   // Keeps every fenced block's `.cm-scroller` edge fade current - see
   // `useCrepeCodeScrollFade` for why this cannot be `Prose`'s own sweep.
@@ -199,6 +217,7 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
 
   useEffect(() => {
     postIdRef.current = postId
+    onRequestEmbedRef.current = onRequestEmbed
     ensurePostIdRef.current = ensurePostId
   }, [postId, ensurePostId])
 
@@ -394,15 +413,51 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
       // one build with a flag flipped afterwards. See `crepe.features.ts`.
       const features = crepeFeatures(crepeSurface(readOnly))
 
+      /*
+       * One preview slot for every language: Mermaid, then the embed blocks.
+       * Each renderer answers only its own languages and returns null otherwise.
+       */
+      const mermaidRenderer = createMermaidPreviewRenderer({
+        previewLoadingText: CREPE_CONFIG.mermaid.previewLoadingText,
+        readOnly,
+        theme: mermaidTheme,
+      })
+      const renderPreview: CodePreviewRenderer = createCodePreviewRenderer([
+        ...(CREPE_CONFIG.features.mermaid ? [mermaidRenderer] : []),
+        createEmbedPreviewRenderer({ readOnly }),
+      ])
+
       const mermaidConfigs: Partial<ReturnType<typeof createMermaidFeatureConfigs>> = CREPE_CONFIG
         .features.mermaid
         ? createMermaidFeatureConfigs({
             defaultTemplate: CREPE_CONFIG.mermaid.defaultTemplate,
             previewLoadingText: CREPE_CONFIG.mermaid.previewLoadingText,
             readOnly,
+            renderPreview,
             theme: mermaidTheme,
           })
         : {}
+
+      // BlockEdit exists on the writing surface only, so the embed entry rides
+      // on the same menu builder Mermaid uses.
+      const mermaidBlockEdit = mermaidConfigs[CrepeFeature.BlockEdit]
+      const blockEditConfig: BlockEditFeatureConfig | undefined =
+        readOnly || !canEmbed
+          ? mermaidBlockEdit
+          : {
+              ...(mermaidBlockEdit || {}),
+              buildMenu: (builder) => {
+                mermaidBlockEdit?.buildMenu?.(builder)
+
+                builder.getGroup('advanced').addItem('embed-link', {
+                  label: 'Embed a link',
+                  icon: EMBED_ICON,
+                  onRun: (ctx) => {
+                    onRequestEmbedRef.current?.((payload) => insertEmbed(ctx, payload))
+                  },
+                })
+              },
+            }
 
       /*
        * One CodeMirror config, merged rather than spread twice: the mermaid
@@ -414,6 +469,10 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
        * hand it the facets that own `contenteditable` itself.
        */
       const codeMirrorConfig = {
+        renderPreview,
+        previewLabel: CODE_PREVIEW_LABEL,
+        previewOnlyByDefault: readOnly,
+        previewToggleText: codePreviewToggleText,
         ...(mermaidConfigs[CrepeFeature.CodeMirror] || {}),
         /*
          * See `horizon-blog-s6q`. Two independent bugs kept every span in
@@ -467,6 +526,7 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
             text: placeholder || CREPE_CONFIG.behavior.placeholder,
           },
           ...mermaidConfigs,
+          ...(blockEditConfig && !readOnly ? { [CrepeFeature.BlockEdit]: blockEditConfig } : {}),
           [CrepeFeature.CodeMirror]: codeMirrorConfig,
           ...(CREPE_CONFIG.features.imageBlock
             ? {
@@ -645,7 +705,7 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
     // built from different feature sets and their node views read the editable
     // flag once, in their constructors, so switching surfaces means building a
     // new editor rather than flipping a flag on the old one.
-  }, [applyHeadingAnchors, mermaidTheme, readOnly])
+  }, [applyHeadingAnchors, canEmbed, mermaidTheme, readOnly])
 
   // Update content when initialContent changes (e.g., edit existing post after async load)
   useEffect(() => {

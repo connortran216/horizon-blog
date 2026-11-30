@@ -60,6 +60,8 @@ import EditorTagField from '../components/EditorTagField'
 import EditorWorkspace from '../components/EditorWorkspace'
 import ActiveScheduleNotice from '../components/ActiveScheduleNotice'
 import DraftRecoveryNotice from '../components/DraftRecoveryNotice'
+import EmbedLinkDialog from '../embeds/components/EmbedLinkDialog'
+import type { EmbedInsert } from '../../../components/editor/embedInsert'
 import '../editor.window'
 
 const BlogEditorPage = () => {
@@ -77,6 +79,13 @@ const BlogEditorPage = () => {
    */
   const [isPreviewMounted, setIsPreviewMounted] = useState(false)
   const isOffline = useConnectionStatus()
+  // The slash menu's "Embed a link" asks for the dialog and hands over the editor's insert callback.
+  const [embedInsert, setEmbedInsert] = useState<{
+    insert: (payload: EmbedInsert) => boolean
+  } | null>(null)
+  const handleRequestEmbed = useCallback((insert: (payload: EmbedInsert) => boolean) => {
+    setEmbedInsert({ insert })
+  }, [])
 
   const { post, isLoading, postId } = useBlogPost()
   const editorContent = useEditorContent({
@@ -244,6 +253,7 @@ const BlogEditorPage = () => {
             postId={autoSave.currentPostId}
             ensurePostId={ensurePostId}
             onEditorChange={editorContent.handleEditorChange}
+            onRequestEmbed={handleRequestEmbed}
             banner={
               <>
                 {importReport && dismissedReportKey !== location.key ? (
@@ -308,6 +318,11 @@ const BlogEditorPage = () => {
           />
         </Stack>
       </Section>
+      <EmbedLinkDialog
+        isOpen={embedInsert !== null}
+        insert={embedInsert?.insert ?? null}
+        onClose={() => setEmbedInsert(null)}
+      />
     </ContentContainer>
   )
 }
