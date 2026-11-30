@@ -280,6 +280,11 @@ describe('where the reader’s parts go', () => {
     expect(isAfterProse(readerSlotFor('follow'))).toBe(false)
   })
 
+  it('places the original source in the opening metadata', () => {
+    expect(readerSlotFor('source')).toBe('metadata')
+    expect(isAfterProse(readerSlotFor('source'))).toBe(false)
+  })
+
   it('keeps navigation with the prose it navigates', () => {
     expect(readerSlotFor('toc')).toBe('prose')
     expect(readerSlotFor('progress')).toBe('prose')

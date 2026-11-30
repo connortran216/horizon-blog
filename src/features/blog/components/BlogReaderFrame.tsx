@@ -31,7 +31,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Box } from '@chakra-ui/react'
+import { Box, Link } from '@chakra-ui/react'
 import { FiArrowLeft } from 'react-icons/fi'
 
 import {
@@ -56,6 +56,7 @@ import {
   type ImageSource,
   type ReaderHeading,
 } from '../../../design-system'
+import { originalSourceFrom } from '../../../core/utils/original-source.mjs'
 import { componentTokens, space, transitionFor } from '../../../theme/tokens'
 import { ErrorBoundary } from '../../../core/components/ErrorBoundary'
 import { normalizeTopicRef } from '../../../core/utils/blog-mapping.utils'
@@ -276,6 +277,8 @@ const BlogReaderFrame = ({
   const authorName = getPostAuthorName(post)
   const authorAvatar = getPostAuthorAvatar(post)
   const tags = post.tags?.filter((tag) => tag.name.trim()) || []
+  // Writer-supplied and stored as sent: shown only when it is a plain http(s) address.
+  const source = originalSourceFrom(post.original_url)
   const created = formatPostDate(post.created_at)
   const updated = post.created_at === post.updated_at ? null : formatPostDate(post.updated_at)
 
@@ -419,6 +422,27 @@ const BlogReaderFrame = ({
                     )
                   })}
                 </Box>
+              ) : null}
+
+              {source ? (
+                /*
+                 * An ordinary Chakra `Link`, not `ActionLink`: `ActionLink` sets its own
+                 * `rel="noopener noreferrer"` on an external address and takes no `rel`, and this
+                 * one must also say `nofollow` - the address is self-declared by the writer, so
+                 * the site does not vouch for it. Recorded as a design-system gap in the ledger.
+                 */
+                <Text recipe="metadata">
+                  First published at{' '}
+                  <Link
+                    href={source.href}
+                    target="_blank"
+                    rel="nofollow noopener noreferrer"
+                    color={componentTokens.reader.link}
+                    transition={transitionFor('color', 'fast')}
+                  >
+                    {source.host}
+                  </Link>
+                </Text>
               ) : null}
 
               {helperSection}
