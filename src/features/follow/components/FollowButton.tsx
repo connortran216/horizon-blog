@@ -64,6 +64,12 @@ export function FollowButton({
   const following = entry.state?.following ?? false
   const notice = entry.notice?.source === source ? entry.notice.value : undefined
   const failed = notice !== undefined && notice.kind !== 'followed' && notice.kind !== 'unfollowed'
+  /*
+   * Waiting (the first GET, a 429) is aria-disabled with an ignored click rather than natively
+   * disabled, so a keyboard reader who just pressed it keeps focus on it. Only a writer who cannot
+   * be followed at all is natively disabled.
+   */
+  const waiting = entry.loading || entry.blocked
   const button = (
     <Button
       tone={following ? 'quiet' : 'secondary'}
@@ -71,8 +77,11 @@ export function FollowButton({
       aria-label={`Follow ${authorName}`}
       aria-pressed={following}
       aria-busy={entry.busy || entry.loading}
-      isDisabled={entry.loading || entry.blocked || entry.gone}
-      onClick={() => toggle(source)}
+      aria-disabled={waiting ? true : undefined}
+      isDisabled={entry.gone}
+      onClick={() => {
+        if (!waiting) toggle(source)
+      }}
     >
       {following ? 'Following' : 'Follow'}
     </Button>

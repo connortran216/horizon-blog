@@ -143,6 +143,14 @@ describe('FollowButton', () => {
   })
 
   it('sends no follow request on mount after a guest returns', async () => {
+    auth.user = null
+    auth.status = AuthStatus.UNAUTHENTICATED
+    await mount()
+    expect(container.querySelector('a[href="/login"]')).not.toBeNull()
+
+    // The guest signs in and comes back to the same page.
+    auth.user = { id: 1 }
+    auth.status = AuthStatus.AUTHENTICATED
     await mount()
 
     expect(api.followApi.follow).not.toHaveBeenCalled()
@@ -164,6 +172,16 @@ describe('FollowButton', () => {
     expect(button()?.textContent).toBe('Following')
   })
 
+  it('keeps focus on the button after a 429', async () => {
+    api.followApi.follow.mockRejectedValue(new ApiError('slow', 429, 5000))
+    await mount()
+    button()?.focus()
+
+    await act(async () => button()?.click())
+
+    expect(document.activeElement).toBe(button())
+  })
+
   it('shows the rate-limit message and disables for the wait', async () => {
     vi.useFakeTimers()
     api.followApi.follow.mockRejectedValue(new ApiError('slow', 429, 5000))
@@ -175,10 +193,14 @@ describe('FollowButton', () => {
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
       'Too many follow changes. Try again in 5 seconds.',
     )
-    expect(button()?.disabled).toBe(true)
+    expect(button()?.getAttribute('aria-disabled')).toBe('true')
     expect(button()?.getAttribute('aria-pressed')).toBe('false')
 
+    await act(async () => button()?.click())
+    expect(api.followApi.follow).toHaveBeenCalledTimes(1)
+
     await act(async () => vi.advanceTimersByTimeAsync(5000))
-    expect(button()?.disabled).toBe(false)
+    expect(button()?.getAttribute('aria-disabled')).toBeNull()
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('')
   })
 })

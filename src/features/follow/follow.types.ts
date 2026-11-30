@@ -15,4 +15,4 @@ export interface FollowState {
   followerCount?: number
 }
 
-export type FollowFailureKind = 'rate-limited' | 'gone' | 'signed-out' | 'error'
+export type FollowFailureKind = 'rate-limited' | 'gone' | 'forbidden' | 'signed-out' | 'error'

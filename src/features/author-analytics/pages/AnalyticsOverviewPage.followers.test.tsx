@@ -83,17 +83,20 @@ describe('AnalyticsOverviewPage followers', () => {
     expect(render()).not.toContain('34 followers')
   })
 
-  it('shows no followers when analytics is off and the overview answers 503', () => {
+  it('shows no followers and the error with retry when analytics is off (503)', () => {
+    // Data stays populated: the page must hide it because of the error, not because it is absent.
+    overview.state.data = loaded({ total: 34, newInRange: 5 })
     overview.state.error = {
       kind: 'service_unavailable',
       message: 'Analytics is disabled',
       statusCode: 503,
     }
-    overview.state.data = null
 
     const markup = render()
 
     expect(markup).not.toContain('follower')
     expect(markup).not.toContain('followed in this range')
+    expect(markup).toContain('view your analytics')
+    expect(markup).toMatch(/try[^<]*again|retry/i)
   })
 })

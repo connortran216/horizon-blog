@@ -108,6 +108,16 @@ describe('PostAuthorBlock', () => {
     expect(markup).toContain('Write on Horizon')
   })
 
+  it('hides bio, count and posts when the profile fails even if the posts loaded', () => {
+    const markup = render({ data: data({ profile: null, profileStatus: 'failed' }) })
+
+    expect(markup).toContain('>Ada<')
+    expect(markup).not.toContain('follower')
+    expect(markup).not.toContain('More from')
+    expect(markup).not.toContain('First other post')
+    expect(markup).toContain('aria-label="Follow Ada"')
+  })
+
   it('labels the section by the author heading', () => {
     const markup = render()
     const labelledBy = /<section[^>]*aria-labelledby="([^"]+)"/.exec(markup)?.[1]

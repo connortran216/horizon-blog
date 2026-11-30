@@ -47,6 +47,7 @@ describe('follow logic', () => {
     expect(followFailure(new ApiError('slow', 429, 7000))).toBe('rate-limited')
     expect(followWaitMs(new ApiError('slow', 429, 7000))).toBe(7000)
     expect(followWaitMs(new ApiError('slow', 429))).toBe(FOLLOW_RETRY_AFTER_DEFAULT_MS)
+    expect(followWaitMs(new ApiError('slow', 429, 3_600_000))).toBe(60_000)
     expect(FOLLOW_RETRY_AFTER_DEFAULT_MS).toBe(3000)
     expect(followFailureMessage('rate-limited', { waitMs: 7000 })).toBe(
       'Too many follow changes. Try again in 7 seconds.',
@@ -59,6 +60,8 @@ describe('follow logic', () => {
   it('maps 404 to gone and 401 to signed-out', () => {
     expect(followFailure(new ApiError('x', 404))).toBe('gone')
     expect(followFailure(new ApiError('x', 401))).toBe('signed-out')
+    expect(followFailure(new ApiError('x', 403))).toBe('forbidden')
+    expect(followFailureMessage('forbidden')).toBe("You can't follow this writer.")
     expect(followFailure(new ApiError('x', 0))).toBe('error')
     expect(followFailure(new Error('network'))).toBe('error')
     expect(followFailureMessage('gone')).toBe('This writer is no longer on Horizon.')
@@ -79,6 +82,7 @@ describe('follow logic', () => {
       guestFollowLocation({ pathname: '/blog/abc', search: '?x=1', hash: '#comments' }),
     ).toEqual({ pathname: '/login', state: { from: '/blog/abc?x=1#comments' } })
     expect(guestFollowLocation({ pathname: '/blog/abc' }).state.from).toBe('/blog/abc')
+    expect(guestFollowLocation({ pathname: '//evil.example' }).state.from).toBe('/')
   })
 
   it('writes counts with grouping and a singular', () => {

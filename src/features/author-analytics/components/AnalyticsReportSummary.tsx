@@ -29,6 +29,7 @@ export default function AnalyticsReportSummary({
     detail
       ? `${formatAnalyticsDuration(summary.avgActiveReadSeconds)} active read time`
       : `${formatAnalyticsInteger(summary.linkClicks + summary.heartsReceived + summary.shares)} action events`,
+    // `pluralise` would print "1204 followers"; the report groups digits, so the word is chosen here.
     ...(followers
       ? [
           `${formatAnalyticsInteger(followers.total)} ${followers.total === 1 ? 'follower' : 'followers'}`,

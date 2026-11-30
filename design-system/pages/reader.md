@@ -34,7 +34,7 @@ They are the highest-sensitivity surfaces in the product.
 - body
 - optional series context with previous/next public blogs
 - closing feedback with a compact interaction icon row
-- author block (after feedback, before conversation): "Written by", portrait, author name as h2, bio, follower count, Follow, up to two other posts, and a "Write on Horizon" line; it degrades to the owner's name and portrait when the profile request fails and never shows an error over the article
+- author block (after feedback, before conversation): "Written by", portrait, author name as h2, bio, follower count, Follow, up to two other posts, and a "Write on Horizon" line; it degrades to the owner's name and portrait when the profile request fails and never shows an error over the article Identity is an `Avatar` (decorative) beside the linked h2 name rather than `AuthorIdentity`: its name link would repeat the heading and its flex markup cannot sit inside an h2 without changing its contract. When the profile fails the block keeps the owner's name and portrait and hides bio, count and posts.
 - follow-up navigation if needed
 
 ## Core Components

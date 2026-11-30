@@ -86,6 +86,23 @@ describe('usePostAuthorBlock', () => {
     expect(latest.profileStatus).toBe('idle')
   })
 
+  it('ignores an answer for a previous author after the author changed', async () => {
+    let resolveSeven!: (value: unknown) => void
+    service.getPublicAuthorProfile.mockImplementation((id: string) =>
+      id === '7'
+        ? new Promise((resolve) => {
+            resolveSeven = resolve
+          })
+        : Promise.resolve({ id: 8, name: 'Grace' }),
+    )
+
+    await mount({ authorId: 7 })
+    await mount({ authorId: 8 })
+    await act(async () => resolveSeven({ id: 7, name: 'Late Ada' }))
+
+    expect(latest.profile).toEqual({ id: 8, name: 'Grace' })
+  })
+
   it('ignores answers after unmount', async () => {
     let resolveProfile!: (value: unknown) => void
     service.getPublicAuthorProfile.mockReturnValue(

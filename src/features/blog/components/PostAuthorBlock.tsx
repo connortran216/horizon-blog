@@ -86,6 +86,8 @@ const PostAuthorBlock = ({
   const listHeading = `More from ${name}`
   const sectionLabels = hierarchyContext(listHeading)
   const profileLoading = profileStatus === 'loading'
+  // Without the profile the block is the owner's name and portrait only: no bio, count or posts.
+  const profileFailed = profileStatus === 'failed'
 
   const block = (
     <Stack as="section" gap={6} aria-labelledby={headingId}>
@@ -117,7 +119,7 @@ const PostAuthorBlock = ({
         ) : (
           <>
             {bio ? <Text recipe="body">{bio}</Text> : null}
-            {followerCount === undefined ? null : (
+            {followerCount === undefined || profileFailed ? null : (
               <Text recipe="metadata">{followerLabel(followerCount)}</Text>
             )}
           </>
@@ -131,12 +133,12 @@ const PostAuthorBlock = ({
         />
       </Stack>
 
-      {postsStatus === 'loading' ? (
+      {postsStatus === 'loading' && !profileFailed ? (
         <Stack gap={3}>
           <Skeleton shape={{ shape: 'block', height: 16 }} label="more from this author" />
           <Skeleton shape={{ shape: 'block', height: 16 }} />
         </Stack>
-      ) : otherPosts.length > 0 ? (
+      ) : otherPosts.length > 0 && !profileFailed ? (
         <Stack gap={2}>
           <Heading as="h3" recipe="cardTitle">
             {listHeading}
