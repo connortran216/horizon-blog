@@ -277,8 +277,8 @@ describe('SEO HTTP gateway', () => {
 
     expect(csp).toContain('frame-src https://www.youtube-nocookie.com');
     expect(csp.match(/frame-src ([^;]*)/)?.[1]).toBe('https://www.youtube-nocookie.com');
-    expect(csp).toContain("frame-ancestors 'none'");
-    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain('frame-ancestors \'none\'');
+    expect(csp).toContain('default-src \'self\'');
   });
 
   it('serves crawler-readable public pages with route-specific metadata', async () => {
