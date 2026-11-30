@@ -26,6 +26,7 @@ const BlogDetail = lazy(() => import('./pages/BlogDetail'))
 const ProfileBlogDetail = lazy(() => import('./pages/ProfileBlogDetail'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const BlogAnalytics = lazy(() => import('./pages/BlogAnalytics'))
+const Notifications = lazy(() => import('./pages/Notifications'))
 const Series = lazy(() => import('./pages/Series'))
 const SeriesIndex = lazy(() => import('./pages/SeriesIndex'))
 const ManageSeries = lazy(() => import('./pages/ManageSeries'))
@@ -126,6 +127,14 @@ const Routes = () => {
           element={
             <ProtectedRoute requiredPermission="analytics:read:own">
               <BlogAnalytics />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/notifications"
+          element={
+            <ProtectedRoute>
+              <Notifications />
             </ProtectedRoute>
           }
         />
