@@ -66,6 +66,11 @@ export interface PublishPanelProps {
   hasTitle?: boolean
   hasContent?: boolean
   isSubmitting?: boolean
+  /**
+   * Something else must finish first (a pending save). The button keeps its label and focus and
+   * is marked `aria-disabled`; the caller refuses the click and says why.
+   */
+  isBlocked?: boolean
   /** A verb phrase: "publish this post". Its presence blocks the action. */
   deniedAction?: string
   /** A failure the request came back with. */
@@ -93,6 +98,7 @@ export function PublishPanel({
   hasTitle = false,
   hasContent = false,
   isSubmitting = false,
+  isBlocked = false,
   deniedAction,
   submitError,
   now,
@@ -276,6 +282,7 @@ export function PublishPanel({
         size="lg"
         isDisabled={!gate.canSubmit && !isSubmitting}
         isLoading={isSubmitting}
+        {...(isBlocked ? { 'aria-disabled': true } : {})}
         loadingLabel={gate.submittingLabel}
         onClick={onSubmit}
       >

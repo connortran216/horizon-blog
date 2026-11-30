@@ -40,6 +40,11 @@ src/features/editor/suggestions/suggestions.types.ts (new); src/features/editor/
 - **Local draft backup:** the editor's recovery notice compares a browser backup with the server copy (`src/features/editor/hooks/useDraftRecovery.ts`); after an accepted description the server copy is newer, so an older backup should not be offered. The owner checks it once by eye (Verification); a fix, if needed, belongs to the draft-recovery logic, not here.
 - **Stale `content_json`:** sent unchanged with a changed Markdown; Markdown is canonical (`docs/agent-guides/domain.md:18-20`) and the reader renders Markdown only.
 - **Older backend 404:** would be read as a missing post and navigate away; release order (B3-BE-2 first) prevents it.
+- **HTTP-date `Retry-After`:** `ApiError.retryAfterMs` only parses a delay in seconds; an HTTP-date value is ignored and the wait falls back to the default (20 s for suggestions). The backend sends seconds today. Not handled (review M10).
+- **Late draft PUT after a key change:** a save already sent when the viewer or post changes still reaches the backend for the post it was built for; only its answer is dropped (review M5).
+- **Tag Undo and "Suggest again":** a new answer starts a new set, so an earlier tag's Undo goes away; the tag stays on the post and is removed in the editor. By design (review M8).
+- **429 wait and switching posts:** switching to another post and back resets the wait timers; the backend limiter still answers (review M9).
+- **Profile refresh during an accept:** a profile or list refresh while an accept is saving can reload stale post data into the shared cache. Pre-existing (review M12).
 - **Tag length mismatch:** the backend may suggest names of 33-50 characters that the editor's tag field refuses (`src/features/editor/components/EditorTagField.tsx:23-24`); they are not offered (Open Question).
 - Shared files with other E3 FE tickets and merge order (B3-FE-1, then B3-FE-2, then B3-FE-3, then B3-FE-4):
   - `PublishBlogPage.tsx` — E3-FE-02 (same bundle, before this ticket), E3-FE-05 (B3-FE-3 replaces the post-publish `navigate`). B3-FE-2 merges before B3-FE-3.

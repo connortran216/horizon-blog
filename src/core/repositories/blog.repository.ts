@@ -660,6 +660,9 @@ export class ApiBlogRepository implements IBlogRepository {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to update blog post',
         statusCode: this.getStatusCode(error),
+        ...(error instanceof ApiError && error.retryAfterMs !== undefined
+          ? { retryAfterMs: error.retryAfterMs }
+          : {}),
       }
     }
   }
@@ -897,6 +900,10 @@ export class ApiBlogRepository implements IBlogRepository {
    * Drop the cached public profile of one author so the next read refetches it (a follow or
    * unfollow changes its follower count).
    */
+  invalidateCurrentUserPost(postId: string): void {
+    this.removeFromCache(`current-user-post_${postId}`)
+  }
+
   invalidatePublicAuthorProfile(authorId: string): void {
     this.removeFromCache(this.generateCacheKey('public-author-profile', { authorId }))
   }

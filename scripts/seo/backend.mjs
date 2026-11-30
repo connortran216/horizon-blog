@@ -67,6 +67,10 @@ const canResolveImage = (imageUrl, config) => {
   }
 };
 
+/** The chosen cover's media id: a positive safe integer, else undefined. */
+const normalizeCoverMediaId = (value) =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+
 const toAuthorPath = (authorId, authorName) => {
   try {
     return toPublicAuthorPath(authorId, authorName);
@@ -88,12 +92,14 @@ const normalizePost = (record, config) => {
   }
 
   const contentMarkdown = String(record.content_markdown || '');
+  const coverMediaId = normalizeCoverMediaId(record.cover_media_id);
 
   return {
     id: record.id,
     title: String(record.title),
     contentMarkdown,
-    hasImage: canResolveImage(extractFirstImageUrl(contentMarkdown), config),
+    coverMediaId,
+    hasImage: coverMediaId ? true : canResolveImage(extractFirstImageUrl(contentMarkdown), config),
     createdAt: normalizeOptionalText(record.created_at),
     updatedAt: normalizeOptionalText(record.updated_at),
     status: 'published',
@@ -927,7 +933,9 @@ export const createBackendClient = (
   const resolvePostImageSource = (id) =>
     cache.load(`image:${id}`, async () => {
       const post = await getPublishedPost(id);
-      const rawImage = extractFirstImageUrl(post.contentMarkdown);
+      const rawImage = post.coverMediaId
+        ? `media://${post.coverMediaId}`
+        : extractFirstImageUrl(post.contentMarkdown);
       if (!rawImage) return undefined;
 
       let candidate = rawImage;

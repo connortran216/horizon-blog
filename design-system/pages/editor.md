@@ -35,6 +35,11 @@ The writing surface is more important than the tooling around it.
 - publish and preview affordances
 - publishing route uses a two-area desktop layout: settings on the left and a non-interactive landing-card preview on the right
 - publishing areas stack settings-first on smaller screens
+- the publish panel starts with a Cover image field: a radio set of the post's own images (thumbnails with a visible "Image n" label and the image title when there is one) after "First image (default)"; a choice is saved at once, the set is disabled while it saves, a failure restores the previous choice, and status goes to a mounted polite region; with no image the field is replaced by a one-line hint, and images linked from other sites are named as not eligible
+- the cover is for cards, the publish preview and the shared image; the reading page still opens with the first image of the body
+- under the publish panel (for a draft only: accepting saves the draft, which would unpublish a live post) a Suggestions section offers tags and a one-sentence description from an AI service; it is opt-in, a plain-text note beside the button names exactly what is sent and to whom, and nothing is requested on load, focus, typing or publish
+- suggestions are model output and render as text only; tags already on Horizon and new tags are separate labelled lists ("New" is a word, not a colour); Add turns into Undo on the same button, each accept saves the draft once, and the description goes in as a syntax-free first paragraph after a lifted cover and its caption
+- when the feature is switched off (503) the section is one plain line with no button, alert or toast
 - series management uses a single-column form and explicit up/down controls that remain usable without drag-and-drop
 
 ## Core Components
