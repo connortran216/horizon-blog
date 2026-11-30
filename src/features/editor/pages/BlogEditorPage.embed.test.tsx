@@ -2,6 +2,7 @@
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { EmbedInsert } from '../../../components/editor/embedInsert'
@@ -12,7 +13,12 @@ const insert = vi.fn<(payload: EmbedInsert) => boolean>(() => true)
 vi.mock('../../../context/AuthContext', () => ({
   useAuth: () => ({ refreshUserProfile: vi.fn(), user: null }),
 }))
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
+// The page also reads the location and draws a router link (the import entry), so the
+// real router stays and only navigation is replaced.
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => vi.fn(),
+}))
 vi.mock('@chakra-ui/react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@chakra-ui/react')>()),
   useToast: () => vi.fn(),
@@ -122,7 +128,13 @@ describe('BlogEditorPage embed dialog', () => {
     })
 
   it('opens the embed dialog from the editor request', async () => {
-    await act(async () => root.render(<BlogEditorPage />))
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <BlogEditorPage />
+        </MemoryRouter>,
+      ),
+    )
 
     expect(container.querySelector('[data-testid="embed-dialog"]')).toBeNull()
 
@@ -132,7 +144,13 @@ describe('BlogEditorPage embed dialog', () => {
   })
 
   it("passes the inserted block back to the editor's insert callback", async () => {
-    await act(async () => root.render(<BlogEditorPage />))
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <BlogEditorPage />
+        </MemoryRouter>,
+      ),
+    )
     await click('slash-embed')
     await click('insert')
 
