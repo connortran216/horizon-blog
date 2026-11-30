@@ -20,14 +20,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '../../../context/AuthContext'
+import { ApiError } from '../../../core/services/api.service'
 import type { PublicPostRecord } from '../../../core/types/blog.types'
+import { coverRateLimitText, coverWaitMs } from '../coverPicker.logic'
 import { getEditorPostService } from '../editor-post.service'
 import { requestSuggestions } from './suggestions.api'
 import {
   groupSuggestedTags,
   inertDescription,
   insertDescription,
+  SAVE_FAILED_TEXT,
   suggestionsErrorState,
+  UNDO_FAILED_TEXT,
   withSuggestedTag,
   withoutSuggestedTag,
 } from './suggestions.logic'
@@ -43,20 +47,38 @@ interface View {
   answers: number
   error?: SuggestionsErrorState
   unavailable: boolean
-  /** A 429 wait is running. */
+  /** A 429 or busy wait on the request is running. */
   waiting: boolean
   addedTags: string[]
-  description?: { previous: string; next: string }
+  /** The accepted description: the Markdown before and after, and the sentence inserted. */
+  description?: { previous: string; next: string; text: string }
   savingKey: string | null
-  saveFailed: boolean
+  /** Why the last accept did nothing: a save error, a 429 wait, or an undo that cannot be done. */
+  saveError?: string
+  /** A 429 on a save is being waited out; accepts are refused until it ends. */
+  acceptsWaiting: boolean
   staleNotice: boolean
   status: string
 }
 
 export type ApplyToPost = (update: (current: PublicPostRecord) => PublicPostRecord) => void
 
+/**
+ * What the page and the panel must agree on, as plain fields read inside the functions (not only
+ * reflected in disabled controls): Publish and Schedule set `submitting`, an accept save sets
+ * `saving`. Either makes the other side refuse, so a late draft save can never unpublish a post
+ * and a publish can never go out with an accept still pending.
+ */
+export interface PublishGuard {
+  submitting: boolean
+  saving: boolean
+}
+
 export interface UseSuggestionsInput {
   post: PublicPostRecord
+  guard?: PublishGuard
+  /** Tells the page a save started or ended, so it can disable Publish and Schedule. */
+  onSavingChange?: (saving: boolean) => void
   /** The page replaces its record: with the reloaded post, or a local merge when the reload failed. */
   onSaved: ApplyToPost
   /** The post is gone or not ours: the page treats it as its own load failure. */
@@ -71,7 +93,7 @@ const emptyView = (key: string): View => ({
   waiting: false,
   addedTags: [],
   savingKey: null,
-  saveFailed: false,
+  acceptsWaiting: false,
   staleNotice: false,
   status: '',
 })
@@ -81,22 +103,45 @@ const isAbort = (error: unknown): boolean =>
 
 const tagNames = (post: PublicPostRecord): string[] => (post.tags ?? []).map((tag) => tag.name)
 
-export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsInput) => {
+const hasParagraph = (markdown: string, text: string): boolean =>
+  markdown.split(/\n\s*\n/).some((block) => block.trim() === text)
+
+export const useSuggestions = ({
+  post,
+  guard: providedGuard,
+  onSavingChange,
+  onSaved,
+  onPostMissing,
+}: UseSuggestionsInput) => {
   const { user } = useAuth()
   const viewerId = user?.id ?? null
   const key = `${viewerId ?? 'guest'}:${post.id}`
   const [stored, setStored] = useState<View | null>(null)
   const view = stored?.key === key ? stored : emptyView(key)
 
+  const ownGuard = useRef<PublishGuard>({ submitting: false, saving: false })
+  const guard = providedGuard ?? ownGuard.current
   const epoch = useRef(0)
   const asks = useRef(0)
   const saving = useRef(false)
+  const asking = useRef(false)
   const blockedUntil = useRef(0)
+  const acceptBlockedUntil = useRef(0)
   const unavailable = useRef(false)
   const controller = useRef<AbortController | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const latest = useRef({ post, onSaved, onPostMissing, key, viewerId, view })
-  latest.current = { post, onSaved, onPostMissing, key, viewerId, view }
+  const acceptTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const latest = useRef({
+    post,
+    onSaved,
+    onPostMissing,
+    onSavingChange,
+    guard,
+    key,
+    viewerId,
+    view,
+  })
+  latest.current = { post, onSaved, onPostMissing, onSavingChange, guard, key, viewerId, view }
 
   // A different viewer or post starts from nothing; leaving aborts and clears every timer.
   useEffect(() => {
@@ -105,12 +150,20 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
     return () => {
       epoch.current += 1
       asks.current += 1
+      if (saving.current) {
+        latest.current.guard.saving = false
+        latest.current.onSavingChange?.(false)
+      }
       saving.current = false
+      asking.current = false
       blockedUntil.current = 0
+      acceptBlockedUntil.current = 0
       controller.current?.abort()
       controller.current = null
       if (timer.current !== undefined) clearTimeout(timer.current)
+      if (acceptTimer.current !== undefined) clearTimeout(acceptTimer.current)
       timer.current = undefined
+      acceptTimer.current = undefined
     }
   }, [key])
 
@@ -122,7 +175,14 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
   }, [])
 
   const ask = useCallback(() => {
-    if (unavailable.current || saving.current || Date.now() < blockedUntil.current) return
+    if (
+      unavailable.current ||
+      saving.current ||
+      latest.current.guard.submitting ||
+      Date.now() < blockedUntil.current
+    ) {
+      return
+    }
 
     const forKey = latest.current.key
     const mine = epoch.current
@@ -130,24 +190,31 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
     controller.current?.abort()
     const abort = new AbortController()
     controller.current = abort
+    asking.current = true
     patch(forKey, { phase: 'loading', error: undefined, status: '', staleNotice: false })
 
     requestSuggestions(latest.current.post.id, { signal: abort.signal })
       .then((result) => {
         if (mine !== epoch.current || seq !== asks.current) return
+        asking.current = false
+        const accepted = latest.current.view.description
         patch(forKey, {
           phase: 'results',
           result,
           answers: latest.current.view.answers + 1,
-          // The new answer starts a new set of accepted items.
           addedTags: [],
-          description: undefined,
-          saveFailed: false,
+          // The same sentence stays accepted (with its Undo); a different one starts over.
+          description:
+            accepted && accepted.text === inertDescription(result.description)
+              ? accepted
+              : undefined,
+          saveError: undefined,
           status: 'Suggestions ready.',
         })
       })
       .catch((error: unknown) => {
         if (mine !== epoch.current || seq !== asks.current || isAbort(error)) return
+        asking.current = false
         const failure = suggestionsErrorState(error)
         if (failure.kind === 'unavailable') {
           unavailable.current = true
@@ -179,6 +246,12 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
       })
   }, [patch])
 
+  const endSave = useCallback(() => {
+    saving.current = false
+    latest.current.guard.saving = false
+    latest.current.onSavingChange?.(false)
+  }, [])
+
   /** Save the draft once with the change, reload it, and tell the page. One at a time. */
   const commit = useCallback(
     async (
@@ -186,13 +259,22 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
       next: { content_markdown: string; tag_names: string[] },
       applied: Partial<View>,
     ) => {
-      if (saving.current) return
+      if (
+        saving.current ||
+        asking.current ||
+        latest.current.guard.submitting ||
+        Date.now() < acceptBlockedUntil.current
+      ) {
+        return
+      }
       saving.current = true
+      latest.current.guard.saving = true
+      latest.current.onSavingChange?.(true)
       const mine = epoch.current
       const forKey = latest.current.key
       const current = latest.current.post
       const service = getEditorPostService()
-      patch(forKey, { savingKey: itemKey, saveFailed: false, staleNotice: false })
+      patch(forKey, { savingKey: itemKey, saveError: undefined, staleNotice: false })
 
       try {
         await service.saveDraft(String(current.id), {
@@ -201,10 +283,30 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
           content_json: current.content_json || '{}',
           tag_names: next.tag_names,
         })
-      } catch {
+      } catch (error: unknown) {
         if (mine !== epoch.current) return
-        saving.current = false
-        patch(forKey, { savingKey: null, saveFailed: true })
+        endSave()
+        const change: Partial<View> = { savingKey: null, saveError: SAVE_FAILED_TEXT }
+        if (error instanceof ApiError && error.status === 429) {
+          const waitMs = coverWaitMs(error)
+          acceptBlockedUntil.current = Date.now() + waitMs
+          if (acceptTimer.current !== undefined) clearTimeout(acceptTimer.current)
+          acceptTimer.current = setTimeout(() => {
+            acceptTimer.current = undefined
+            acceptBlockedUntil.current = 0
+            patch(forKey, { acceptsWaiting: false, saveError: undefined })
+          }, waitMs)
+          change.acceptsWaiting = true
+          change.saveError = coverRateLimitText(waitMs)
+        }
+        patch(forKey, change)
+        if (
+          error instanceof ApiError &&
+          error.status === 404 &&
+          error.message === 'Post not found'
+        ) {
+          latest.current.onPostMissing()
+        }
 
         return
       }
@@ -220,10 +322,11 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
       }
       if (mine !== epoch.current) return
 
-      saving.current = false
+      endSave()
       if (reloaded) {
         const fresh = reloaded
-        latest.current.onSaved(() => fresh)
+        // The cover picker owns the cover: a choice made while this reload ran must survive it.
+        latest.current.onSaved((page) => ({ ...fresh, cover_media_id: page.cover_media_id }))
       } else {
         latest.current.onSaved((page) => ({
           ...page,
@@ -235,7 +338,7 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
       }
       patch(forKey, { ...applied, savingKey: null, staleNotice: reloaded === null })
     },
-    [patch],
+    [endSave, patch],
   )
 
   const addTag = useCallback(
@@ -279,31 +382,37 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
     const { post: current, view: now } = latest.current
     const text = inertDescription(now.result?.description)
     if (!text || now.description) return
+    if (hasParagraph(current.content_markdown, text)) {
+      patch(latest.current.key, { status: 'That sentence is already in the post.' })
+
+      return
+    }
     const inserted = insertDescription(current.content_markdown, text)
 
     void commit(
       'description',
       { content_markdown: inserted.next, tag_names: tagNames(current) },
-      { description: inserted, status: 'Added the description.' },
+      { description: { ...inserted, text }, status: 'Added the description.' },
     )
-  }, [commit])
+  }, [commit, patch])
 
   const undoDescription = useCallback(() => {
     if (saving.current) return
     const { post: current, view: now } = latest.current
     if (!now.description) return
-    const text = inertDescription(now.result?.description)
-    const markdown =
-      current.content_markdown === now.description.next
-        ? now.description.previous
-        : current.content_markdown.replace(`${text}\n\n`, '')
+    // Only the exact text this panel produced is undone: nothing is searched for elsewhere.
+    if (current.content_markdown !== now.description.next) {
+      patch(latest.current.key, { saveError: UNDO_FAILED_TEXT, status: '' })
+
+      return
+    }
 
     void commit(
       'description',
-      { content_markdown: markdown, tag_names: tagNames(current) },
+      { content_markdown: now.description.previous, tag_names: tagNames(current) },
       { description: undefined, status: 'Removed the description.' },
     )
-  }, [commit])
+  }, [commit, patch])
 
   const grouped = useMemo(() => {
     if (!view.result) return null
@@ -327,7 +436,8 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
     description,
     descriptionAdded: view.description !== undefined,
     savingKey: view.savingKey,
-    saveFailed: view.saveFailed,
+    saveError: view.saveError,
+    acceptsWaiting: view.acceptsWaiting,
     staleNotice: view.staleNotice,
     status: view.status,
     ask,

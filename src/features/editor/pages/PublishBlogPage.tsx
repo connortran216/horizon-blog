@@ -27,7 +27,7 @@
  * decorative.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useToast } from '@chakra-ui/react'
 import { FiArrowLeft } from 'react-icons/fi'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -51,6 +51,7 @@ import { useAuth } from '../../../context/AuthContext'
 import CoverPicker from '../components/CoverPicker'
 import PublishBlogPreviewCard from '../components/PublishBlogPreviewCard'
 import AiSuggestionsPanel from '../suggestions/components/AiSuggestionsPanel'
+import type { PublishGuard } from '../suggestions/useSuggestions'
 import { getEditorPostService } from '../editor-post.service'
 import { getSeriesService } from '../../series/series.dependencies'
 import { OwnerSeries } from '../../series/series.types'
@@ -83,6 +84,9 @@ const PublishBlogPage = () => {
   const [date, setDate] = useState(localDateValue(tomorrow))
   const [time, setTime] = useState('09:00')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // Publish/Schedule and a suggestion accept never run together; see `PublishGuard`.
+  const guard = useRef<PublishGuard>({ submitting: false, saving: false })
+  const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState('')
   const [ownedSeries, setOwnedSeries] = useState<OwnerSeries[]>([])
   const [selectedSeriesId, setSelectedSeriesId] = useState('')
@@ -157,7 +161,11 @@ const PublishBlogPage = () => {
   }
 
   const submit = async () => {
-    if (!blog || !postId) return
+    if (!blog || !postId || guard.current.submitting) return
+    if (guard.current.saving) {
+      setError('Wait for the change to finish saving.')
+      return
+    }
     // The panel disables the action for a past or unparseable moment. This
     // guard stays anyway: it is the last thing between a bad timestamp and a
     // request the backend would accept.
@@ -166,6 +174,7 @@ const PublishBlogPage = () => {
       return
     }
 
+    guard.current.submitting = true
     setIsSubmitting(true)
     setError('')
     try {
@@ -197,6 +206,7 @@ const PublishBlogPage = () => {
     } catch (submissionError) {
       setError(submissionError instanceof Error ? submissionError.message : 'Publishing failed.')
     } finally {
+      guard.current.submitting = false
       setIsSubmitting(false)
     }
   }
@@ -219,6 +229,10 @@ const PublishBlogPage = () => {
             <ActionLink
               to={`/blog-editor?id=${blog.id}`}
               state={{ blog, authorizedEdit: true }}
+              onClick={(event) => {
+                // Leaving now would hand the editor a record the pending save is about to replace.
+                if (guard.current.saving || guard.current.submitting) event.preventDefault()
+              }}
               iconStart={<FiArrowLeft aria-hidden="true" />}
             >
               Back to editor
@@ -243,7 +257,7 @@ const PublishBlogPage = () => {
                 onSubmit={submit}
                 hasTitle={Boolean(blog.title?.trim())}
                 hasContent={Boolean(blog.content_markdown?.trim())}
-                isSubmitting={isSubmitting}
+                isSubmitting={isSubmitting || isSaving}
                 submitError={error || undefined}
                 existingScheduledAt={existingSchedule ?? undefined}
                 isSeriesReady={seriesLoaded}
@@ -295,6 +309,8 @@ const PublishBlogPage = () => {
               {blog.status !== 'published' ? (
                 <AiSuggestionsPanel
                   post={blog}
+                  guard={guard.current}
+                  onSavingChange={setIsSaving}
                   onSaved={(update) => setBlog((current) => (current ? update(current) : current))}
                   onPostMissing={leaveForProfile}
                 />

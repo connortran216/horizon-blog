@@ -32,8 +32,8 @@ import {
   Text,
 } from '../../../../design-system'
 import type { PublicPostRecord } from '../../../../core/types/blog.types'
-import { RELOAD_NOTICE, SAVE_FAILED_TEXT, UNAVAILABLE_TEXT } from '../suggestions.logic'
-import { useSuggestions, type ApplyToPost } from '../useSuggestions'
+import { RELOAD_NOTICE, UNAVAILABLE_TEXT } from '../suggestions.logic'
+import { useSuggestions, type ApplyToPost, type PublishGuard } from '../useSuggestions'
 
 type Model = ReturnType<typeof useSuggestions>
 
@@ -41,6 +41,8 @@ export interface AiSuggestionsPanelViewProps {
   model: Model
   /** Receives focus when an answer arrives. */
   headingRef?: RefObject<HTMLHeadingElement>
+  /** Receives focus when the section collapses to the unavailable line. */
+  titleRef?: RefObject<HTMLHeadingElement>
 }
 
 const NOTE_ID = 'ai-suggestions-note'
@@ -74,7 +76,9 @@ const TagRow = ({ name, isNew, model }: { name: string; isNew: boolean; model: M
             size="sm"
             isLoading={busy}
             loadingLabel={added ? 'Removing the tag' : 'Adding the tag'}
-            isDisabled={model.savingKey !== null && !busy}
+            aria-disabled={
+              (model.savingKey !== null && !busy) || model.acceptsWaiting ? true : undefined
+            }
             aria-label={added ? `Undo adding tag ${name}` : `Add tag ${name}`}
             onClick={() => (added ? model.undoTag(name) : model.addTag(name))}
           >
@@ -109,17 +113,24 @@ const TagGroup = ({
   </Stack>
 )
 
-export const AiSuggestionsPanelView = ({ model, headingRef }: AiSuggestionsPanelViewProps) => {
+export const AiSuggestionsPanelView = ({
+  model,
+  headingRef,
+  titleRef,
+}: AiSuggestionsPanelViewProps) => {
   const loading = model.phase === 'loading'
   const saving = model.savingKey !== null
   const nothing = model.existing.length === 0 && model.fresh.length === 0 && !model.description
-  const retryable = model.error?.kind === 'retry' || model.error?.kind === 'offline'
+  const retryable =
+    model.error?.kind === 'retry' ||
+    model.error?.kind === 'offline' ||
+    model.error?.kind === 'timeout'
   const descriptionBusy = model.savingKey === 'description'
 
   return (
     <Surface as="section" depth="flat" aria-label="AI suggestions">
       <Stack gap={4}>
-        <Heading recipe="sectionTitle" as="h2">
+        <Heading recipe="sectionTitle" as="h2" tabIndex={-1} ref={titleRef}>
           Suggestions
         </Heading>
 
@@ -207,7 +218,11 @@ export const AiSuggestionsPanelView = ({ model, headingRef }: AiSuggestionsPanel
                                     ? 'Removing the description'
                                     : 'Adding the description'
                                 }
-                                isDisabled={saving && !descriptionBusy}
+                                aria-disabled={
+                                  (saving && !descriptionBusy) || model.acceptsWaiting
+                                    ? true
+                                    : undefined
+                                }
                                 aria-label={
                                   model.descriptionAdded
                                     ? 'Undo adding the description'
@@ -232,7 +247,7 @@ export const AiSuggestionsPanelView = ({ model, headingRef }: AiSuggestionsPanel
               </Reveal>
             ) : null}
 
-            {model.saveFailed ? <Text recipe="metadata">{SAVE_FAILED_TEXT}</Text> : null}
+            {model.saveError ? <Text recipe="metadata">{model.saveError}</Text> : null}
             {model.staleNotice ? <Text recipe="metadata">{RELOAD_NOTICE}</Text> : null}
           </>
         )}
@@ -247,6 +262,8 @@ export const AiSuggestionsPanelView = ({ model, headingRef }: AiSuggestionsPanel
 
 interface AiSuggestionsPanelProps {
   post: PublicPostRecord
+  guard?: PublishGuard
+  onSavingChange?: (saving: boolean) => void
   onSaved: ApplyToPost
   onPostMissing: () => void
 }
@@ -255,11 +272,18 @@ const AiSuggestionsPanel = (props: AiSuggestionsPanelProps) => {
   const model = useSuggestions(props)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
+  const titleRef = useRef<HTMLHeadingElement>(null)
+
   useEffect(() => {
     if (model.answers > 0) headingRef.current?.focus()
   }, [model.answers])
 
-  return <AiSuggestionsPanelView model={model} headingRef={headingRef} />
+  // The button that was pressed is gone; keep focus inside the section.
+  useEffect(() => {
+    if (model.unavailable) titleRef.current?.focus()
+  }, [model.unavailable])
+
+  return <AiSuggestionsPanelView model={model} headingRef={headingRef} titleRef={titleRef} />
 }
 
 export default AiSuggestionsPanel

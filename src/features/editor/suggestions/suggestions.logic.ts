@@ -5,9 +5,9 @@
  */
 
 import { addTag, normalizeTag } from '../../../design-system'
-import { ApiError } from '../../../core/services/api.service'
+import { ApiError, ApiTimeoutError } from '../../../core/services/api.service'
 import { extractArticleCoverImage } from '../../blog/articleCoverImage.logic'
-import { cleanAppText } from '../../mcp-connections/mcpConnections.logic'
+import { cleanAppText } from '../../../core/utils/text.utils'
 import { MAX_TAG_LENGTH } from '../tagRules'
 import type { SuggestionsErrorState } from './suggestions.types'
 
@@ -20,6 +20,8 @@ export const SUGGESTIONS_RETRY_AFTER_MAX_MS = 60_000
 export const UNAVAILABLE_TEXT = "AI suggestions aren't available right now."
 export const BUSY_TEXT = 'AI suggestions are busy, try again shortly.'
 export const RELOAD_NOTICE = 'Saved. Reload the page to see the latest version.'
+export const UNDO_FAILED_TEXT =
+  "Couldn't remove it because the text has changed. Edit it in the editor."
 export const SAVE_FAILED_TEXT = "Couldn't save that change. Try again."
 
 /**
@@ -72,7 +74,7 @@ export const withoutSuggestedTag = (tags: readonly string[], name: string): stri
   tags.filter((tag) => tag.toLowerCase() !== name.toLowerCase())
 
 const SYNTAX_CHARACTERS = /[\\`*_[\]<>|~#]/g
-const LEADING_MARKER = /^(?:[-+=>]+(?:\s+|$)|\d{1,9}[.)]\s+)/
+const LEADING_MARKER = /^(?:[-+=>]+(?:\s+|$)|\d{1,9}[.)](?:\s+|$))/
 
 /**
  * The description as a sentence that cannot become anything but text: the characters that carry
@@ -143,6 +145,10 @@ export const rateLimitText = (waitMs: number): string => {
 }
 
 const RETRY: SuggestionsErrorState = { kind: 'retry', message: "Couldn't get suggestions." }
+const TIMEOUT: SuggestionsErrorState = {
+  kind: 'timeout',
+  message: 'That took too long. Try again.',
+}
 const OFFLINE: SuggestionsErrorState = {
   kind: 'offline',
   message: "Couldn't reach the server. Try again.",
@@ -150,6 +156,7 @@ const OFFLINE: SuggestionsErrorState = {
 
 /** What a failed request means for the panel. 503 is configuration, not a transient error. */
 export const suggestionsErrorState = (error: unknown): SuggestionsErrorState => {
+  if (error instanceof ApiTimeoutError) return TIMEOUT
   if (error instanceof ApiError) {
     if (error.status === 503) {
       // Busy carries Retry-After and is waited out like a 429; off has none and is permanent.

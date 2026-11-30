@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { ApiError } from '../../../core/services/api.service'
 import type { PublicPostRecord } from '../../../core/types/blog.types'
 import type { ApiSuggestions } from './suggestions.types'
-import { useSuggestions } from './useSuggestions'
+import { useSuggestions, type PublishGuard } from './useSuggestions'
 
 const auth = vi.hoisted(() => ({ user: { id: 3 } as { id: number } | null }))
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => auth }))
@@ -43,14 +43,28 @@ type Suggestions = ReturnType<typeof useSuggestions>
 let latest: Suggestions
 let page: PublicPostRecord
 let onPostMissing: Mock<() => void>
+let guard: PublishGuard
+let setCoverOnPage: (cover: number | null) => void
+let setRecordMarkdown: (markdown: string) => void
 
 const Harness = ({ id }: { id: number }) => {
   // One record per post id, so a switch of `id` moves the same hook instance to another post.
   const [records, setRecords] = useState<Record<number, PublicPostRecord>>({})
   const post = records[id] ?? { ...base, id }
   page = post
+  setCoverOnPage = (cover) =>
+    setRecords((current) => ({
+      ...current,
+      [id]: { ...(current[id] ?? { ...base, id }), cover_media_id: cover },
+    }))
+  setRecordMarkdown = (markdown) =>
+    setRecords((current) => ({
+      ...current,
+      [id]: { ...(current[id] ?? { ...base, id }), content_markdown: markdown },
+    }))
   latest = useSuggestions({
     post,
+    guard,
     onSaved: (update) =>
       setRecords((current) => ({ ...current, [id]: update(current[id] ?? { ...base, id }) })),
     onPostMissing,
@@ -88,6 +102,7 @@ describe('useSuggestions', () => {
     editor.saveDraft.mockReset().mockResolvedValue({ id: '76', post: {} })
     editor.loadEditablePost.mockReset()
     onPostMissing = vi.fn()
+    guard = { submitting: false, saving: false }
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -325,13 +340,13 @@ describe('useSuggestions', () => {
     expect(editor.loadEditablePost).not.toHaveBeenCalled()
     expect(page.tags?.map((tag) => tag.name)).toEqual(['go'])
     expect(latest.addedTags).toEqual([])
-    expect(latest.saveFailed).toBe(true)
+    expect(latest.saveError).toBe("Couldn't save that change. Try again.")
     expect(latest.savingKey).toBeNull()
     // Nothing is stuck: a later accept works.
     editor.saveDraft.mockResolvedValue({ id: '76', post: {} })
     editor.loadEditablePost.mockResolvedValue(savedAs(base.content_markdown, ['go', 'pools']))
     await act(async () => latest.addTag('pools'))
-    expect(latest.saveFailed).toBe(false)
+    expect(latest.saveError).toBeUndefined()
     expect(latest.addedTags).toEqual(['pools'])
   })
 
@@ -410,5 +425,170 @@ describe('useSuggestions', () => {
     await mount(77)
     expect(latest.phase).toBe('idle')
     expect(latest.hasResults).toBe(false)
+  })
+
+  it('refuses to ask or accept while the page is submitting', async () => {
+    await mount()
+    await ask()
+    guard.submitting = true
+
+    await ask()
+    await act(async () => latest.addTag('pools'))
+    await act(async () => latest.addDescription())
+
+    expect(api.requestSuggestions).toHaveBeenCalledTimes(1)
+    expect(editor.saveDraft).not.toHaveBeenCalled()
+    guard.submitting = false
+  })
+
+  it('reports a pending save to the page through the guard', async () => {
+    const save = deferred<{ id: string }>()
+    editor.saveDraft.mockReturnValue(save.promise)
+    editor.loadEditablePost.mockResolvedValue(savedAs(base.content_markdown, ['go', 'pools']))
+    await mount()
+    await ask()
+
+    act(() => latest.addTag('pools'))
+    expect(guard.saving).toBe(true)
+    await act(async () => save.resolve({ id: '76' }))
+
+    expect(guard.saving).toBe(false)
+  })
+
+  it('does not roll back a newer cover choice when the reload lands', async () => {
+    const reload = deferred<PublicPostRecord>()
+    editor.loadEditablePost.mockReturnValue(reload.promise)
+    await mount()
+    await ask()
+
+    act(() => latest.addTag('pools'))
+    await act(async () => Promise.resolve())
+    act(() => setCoverOnPage(9))
+    await act(async () => reload.resolve(savedAs(base.content_markdown, ['go', 'pools'])))
+
+    expect(page.cover_media_id).toBe(9)
+    expect(page.tags?.map((tag) => tag.name)).toEqual(['go', 'pools'])
+  })
+
+  it('keeps an added description through Suggest again when the text is the same', async () => {
+    const inserted = `![hero](media://4)\n\nHow to size a worker pool.\n\nSizing a pool.`
+    editor.loadEditablePost.mockResolvedValue(savedAs(inserted, ['go']))
+    await mount()
+    await ask()
+    await act(async () => latest.addDescription())
+    expect(latest.descriptionAdded).toBe(true)
+
+    await ask()
+    expect(latest.descriptionAdded).toBe(true)
+    editor.saveDraft.mockClear()
+    await act(async () => latest.addDescription())
+    expect(editor.saveDraft).not.toHaveBeenCalled()
+
+    api.requestSuggestions.mockResolvedValue({ tags: [], description: 'A different sentence.' })
+    await ask()
+    expect(latest.descriptionAdded).toBe(false)
+  })
+
+  it('never inserts a paragraph the body already contains', async () => {
+    await mount()
+    act(() => setRecordMarkdown('Intro.\n\nHow to size a worker pool.\n\nBody.'))
+    await ask()
+
+    await act(async () => latest.addDescription())
+
+    expect(editor.saveDraft).not.toHaveBeenCalled()
+    expect(latest.status).toBe('That sentence is already in the post.')
+  })
+
+  it('blocks accepts while a re-ask is loading', async () => {
+    const again = deferred<ApiSuggestions>()
+    await mount()
+    await ask()
+    api.requestSuggestions.mockReturnValueOnce(again.promise)
+
+    act(() => latest.ask())
+    await act(async () => latest.addTag('pools'))
+
+    expect(editor.saveDraft).not.toHaveBeenCalled()
+    await act(async () => again.resolve(answer))
+  })
+
+  it('undoes a description on a cover-only body to the exact previous text', async () => {
+    const cover = '![hero](media://4)'
+    const inserted = `${cover}\n\nHow to size a worker pool.`
+    editor.loadEditablePost
+      .mockResolvedValueOnce(savedAs(inserted, ['go']))
+      .mockResolvedValueOnce(savedAs(cover, ['go']))
+    await mount()
+    act(() => setRecordMarkdown(cover))
+    await ask()
+
+    await act(async () => latest.addDescription())
+    expect(editor.saveDraft).toHaveBeenLastCalledWith(
+      '76',
+      expect.objectContaining({ content_markdown: inserted }),
+    )
+    await act(async () => latest.undoDescription())
+
+    expect(editor.saveDraft).toHaveBeenLastCalledWith(
+      '76',
+      expect.objectContaining({ content_markdown: cover }),
+    )
+    expect(page.content_markdown).toBe(cover)
+  })
+
+  it('reports a failed undo instead of removing a sentence elsewhere', async () => {
+    const inserted = '![hero](media://4)\n\nHow to size a worker pool.\n\nSizing a pool.'
+    editor.loadEditablePost.mockResolvedValue(savedAs(inserted, ['go']))
+    await mount()
+    await ask()
+    await act(async () => latest.addDescription())
+    act(() =>
+      setRecordMarkdown('Edited elsewhere.\n\nHow to size a worker pool.\n\nSizing a pool.'),
+    )
+    editor.saveDraft.mockClear()
+
+    await act(async () => latest.undoDescription())
+
+    expect(editor.saveDraft).not.toHaveBeenCalled()
+    expect(latest.saveError).toContain("Couldn't remove it")
+    expect(latest.status).not.toBe('Removed the description.')
+    expect(latest.descriptionAdded).toBe(true)
+  })
+
+  it('honours Retry-After on a 429 save and blocks accepts for the wait', async () => {
+    editor.saveDraft.mockRejectedValueOnce(new ApiError('slow down', 429, 4000))
+    await mount()
+    await ask()
+
+    await act(async () => latest.addTag('pools'))
+    expect(latest.acceptsWaiting).toBe(true)
+    expect(latest.saveError).toBe('Too many changes at once. Try again in 4 seconds.')
+
+    editor.saveDraft.mockResolvedValue({ id: '76', post: {} })
+    editor.loadEditablePost.mockResolvedValue(savedAs(base.content_markdown, ['go', 'pools']))
+    await act(async () => latest.addTag('pools'))
+    expect(editor.saveDraft).toHaveBeenCalledTimes(1)
+
+    await act(async () => vi.advanceTimersByTime(4000))
+    expect(latest.acceptsWaiting).toBe(false)
+    await act(async () => latest.addTag('pools'))
+    expect(editor.saveDraft).toHaveBeenCalledTimes(2)
+
+    editor.saveDraft.mockRejectedValueOnce(new ApiError('slow', 429, 4000))
+    await act(async () => latest.undoTag('pools'))
+    act(() => root.unmount())
+    expect(vi.getTimerCount()).toBe(0)
+    root = createRoot(container)
+  })
+
+  it('leaves for the profile when a save answers 404 Post not found', async () => {
+    editor.saveDraft.mockRejectedValue(new ApiError('Post not found', 404))
+    await mount()
+    await ask()
+
+    await act(async () => latest.addTag('pools'))
+
+    expect(onPostMissing).toHaveBeenCalledTimes(1)
   })
 })

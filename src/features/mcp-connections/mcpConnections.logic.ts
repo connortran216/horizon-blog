@@ -1,4 +1,5 @@
 import { ApiError } from '../../core/services/api.service'
+import { cleanAppText } from '../../core/utils/text.utils'
 import { relativeTime } from '../notifications/notifications.format'
 import type { ApiMcpConnection, McpConnection } from './mcpConnections.types'
 
@@ -11,13 +12,7 @@ export const WEBSITE_ONLY_TEXT = 'You can manage AI connections only from the Ho
 export const FORBIDDEN_TEXT = "You don't have access to AI connections."
 export const LIST_FAILED_TEXT = "Connected apps couldn't load."
 
-/**
- * App-chosen text can carry bidi overrides or other invisible controls that reorder what the
- * owner reads (a name ending in U+202E flips the host beside it). Format (\p{Cf}) and control
- * characters are removed.
- */
-export const cleanAppText = (value: unknown): string =>
-  typeof value === 'string' ? value.replace(/[\p{Cf}\p{Cc}]/gu, '').trim() : ''
+export { cleanAppText }
 
 /** Rows without a usable client id cannot be disconnected, so they are dropped. */
 export const toMcpConnection = (api: ApiMcpConnection): McpConnection | null => {

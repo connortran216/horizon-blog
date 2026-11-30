@@ -15,6 +15,7 @@ export type SuggestionsErrorKind =
   | 'forbidden'
   | 'post-missing'
   | 'offline'
+  | 'timeout'
 
 export interface SuggestionsErrorState {
   kind: SuggestionsErrorKind

@@ -21,7 +21,8 @@ const model = (overrides: Partial<Model> = {}): Model => ({
   description: '',
   descriptionAdded: false,
   savingKey: null,
-  saveFailed: false,
+  saveError: undefined,
+  acceptsWaiting: false,
   staleNotice: false,
   status: '',
   ask: vi.fn(),
@@ -173,7 +174,7 @@ describe('AiSuggestionsPanelView', () => {
   })
 
   it('tells the writer when a save failed or the reload did', () => {
-    expect(render({ ...results, saveFailed: true })).toContain(
+    expect(render({ ...results, saveError: "Couldn't save that change. Try again." })).toContain(
       'Couldn&#x27;t save that change. Try again.',
     )
     expect(render({ ...results, staleNotice: true })).toContain(
@@ -190,7 +191,7 @@ describe('AiSuggestionsPanelView', () => {
     const markup = render({ ...results, savingKey: 'tag:pools' })
 
     expect(markup).toMatch(
-      /<button[^>]*disabled=""[^>]*aria-label="Add tag latency"|aria-label="Add tag latency"[^>]*disabled=""/,
+      /<button[^>]*aria-label="Add tag latency"[^>]*aria-disabled="true"|<button[^>]*aria-disabled="true"[^>]*aria-label="Add tag latency"/,
     )
     expect(markup).toContain('aria-busy="true"')
   })

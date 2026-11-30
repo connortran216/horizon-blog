@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ApiError } from '../../../core/services/api.service'
+import { ApiError, ApiTimeoutError } from '../../../core/services/api.service'
 import { generateMarkdownExcerpt } from '../../../core/utils/blog-mapping.utils'
 import { buildExcerpt } from '../../../../scripts/seo/content.mjs'
 import { extractArticleCoverImage } from '../../blog/articleCoverImage.logic'
@@ -84,6 +84,8 @@ describe('inertDescription', () => {
     expect(inertDescription('2) second')).toBe('second')
     expect(inertDescription('- - nested')).toBe('nested')
     expect(inertDescription('---')).toBe('')
+    expect(inertDescription('1.')).toBe('')
+    expect(inertDescription('42)')).toBe('')
     expect(inertDescription('1.5 million users')).toBe('1.5 million users')
     expect(inertDescription('-5 degrees')).toBe('-5 degrees')
   })
@@ -208,6 +210,10 @@ describe('suggestionsErrorState', () => {
     expect(suggestionsErrorState(new ApiError('Post not found', 404)).kind).toBe('post-missing')
     expect(suggestionsErrorState(new ApiError('Something else', 404)).kind).toBe('retry')
     expect(suggestionsErrorState(new ApiError('timeout', 0)).kind).toBe('offline')
+    expect(suggestionsErrorState(new ApiTimeoutError(25_000))).toEqual({
+      kind: 'timeout',
+      message: 'That took too long. Try again.',
+    })
     expect(suggestionsErrorState(new TypeError('Failed to fetch')).kind).toBe('offline')
     expect(suggestionsErrorState(new Error('boom')).kind).toBe('retry')
   })

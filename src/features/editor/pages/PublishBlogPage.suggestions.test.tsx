@@ -32,7 +32,7 @@ vi.mock('../suggestions/suggestions.api', () => ({
 
 const draft: PublicPostRecord = {
   id: 76,
-  title: 'Worker pools',
+  title: 'Worker threads',
   content_markdown: 'Sizing a pool.',
   content_json: '{}',
   status: 'draft',
@@ -114,6 +114,7 @@ describe('PublishBlogPage suggestions', () => {
     [...container.querySelectorAll('button')].find(
       (b) => (b.textContent ?? '').includes(label) || b.getAttribute('aria-label') === label,
     )!
+  const preview = () => container.querySelector<HTMLElement>('[aria-label^="Preview of"]')!
   const where = () => container.querySelector('[data-testid="where"]')?.textContent
 
   it('does not render suggestions for a published post', async () => {
@@ -174,15 +175,14 @@ describe('PublishBlogPage suggestions', () => {
     await mount()
     await act(async () => button('Suggest tags and a description').click())
 
+    expect(preview().textContent).not.toContain('pools')
     await act(async () => button('Add tag pools').click())
-    expect(
-      container.querySelector('[aria-label*="review" i]')?.textContent ?? container.textContent,
-    ).toContain('pools')
+    expect(preview().textContent).toContain('pools')
     await act(async () => button('Publish now').click())
 
     expect(editor.saveDraft).toHaveBeenCalledTimes(1)
     expect(editor.publish).toHaveBeenCalledWith('76', {
-      title: 'Worker pools',
+      title: 'Worker threads',
       content_markdown: draft.content_markdown,
       content_json: '{}',
       tag_names: ['go', 'pools'],
@@ -198,7 +198,7 @@ describe('PublishBlogPage suggestions', () => {
     await act(async () => button('Suggest tags and a description').click())
 
     await act(async () => button('Add the description as the first paragraph').click())
-    expect(container.textContent).toContain('How to size a worker pool. Sizing a pool.')
+    expect(preview().textContent).toContain('How to size a worker pool. Sizing a pool.')
     await act(async () => button('Schedule this draft').click())
 
     expect(editor.saveDraft).toHaveBeenCalledTimes(1)
@@ -237,5 +237,47 @@ describe('PublishBlogPage suggestions', () => {
     expect(container.textContent).toContain('Series')
     expect(container.textContent).toContain('Add an image to the post to choose a cover.')
     expect(container.textContent).toContain('Landing page preview')
+  })
+
+  it('refuses Publish while an accept is saving, then publishes the accepted state', async () => {
+    let finish!: (value: unknown) => void
+    editor.saveDraft.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    editor.loadEditablePost
+      .mockResolvedValueOnce(draft)
+      .mockResolvedValueOnce({ ...draft, tags: [...draft.tags!, { id: 2, name: 'pools' }] })
+    await mount()
+    await act(async () => button('Suggest tags and a description').click())
+
+    await act(async () => button('Add tag pools').click())
+    await act(async () => button('Publish now').click())
+
+    expect(editor.publish).not.toHaveBeenCalled()
+    expect(series.assignPost).not.toHaveBeenCalled()
+
+    await act(async () => finish({ id: '76' }))
+    await act(async () => button('Publish now').click())
+
+    expect(editor.publish).toHaveBeenCalledTimes(1)
+    expect(editor.publish).toHaveBeenCalledWith(
+      '76',
+      expect.objectContaining({ tag_names: ['go', 'pools'] }),
+    )
+  })
+
+  it('sends no draft save while Publish is in flight', async () => {
+    let finish!: (value: unknown) => void
+    editor.publish.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    await mount()
+    await act(async () => button('Suggest tags and a description').click())
+
+    await act(async () => button('Publish now').click())
+    await act(async () => button('Add tag pools').click())
+    await act(async () => button('Add the description as the first paragraph').click())
+    await act(async () => button('Suggest again').click())
+
+    expect(editor.publish).toHaveBeenCalledTimes(1)
+    expect(editor.saveDraft).not.toHaveBeenCalled()
+    expect(suggestions.requestSuggestions).toHaveBeenCalledTimes(1)
+    await act(async () => finish({ id: '76' }))
   })
 })
