@@ -189,7 +189,7 @@ describe('SEO embed blocks', () => {
     expect(html).not.toContain('onerror="');
   });
 
-  it('does not let a card on an indented or tilde fence become an embed', () => {
+  it('does not turn an indented code block into an embed', () => {
     const html = renderMarkdown(`    ${JSON.stringify(card)}\n`);
 
     expect(html).toContain('<pre><code>');
