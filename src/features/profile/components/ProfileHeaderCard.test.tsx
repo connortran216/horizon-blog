@@ -30,6 +30,10 @@ const profile: UserProfile = {
   website: 'https://example.com',
   location: 'Vietnam',
   avatarUrl: 'https://media.example/avatar.jpg',
+  preferredLanguage: 'both',
+  theme: null,
+  onboardedAt: '2026-11-30T10:00:00Z',
+  topicsOfInterest: [],
   authorization: { role: 'author', permissions: ['content:manage:own'] },
 }
 

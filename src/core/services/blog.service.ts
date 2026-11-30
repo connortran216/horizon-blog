@@ -303,8 +303,11 @@ export class BlogService implements IBlogService {
     return result.data
   }
 
-  async getPublicTopics(): Promise<PublicTopic[]> {
-    return this.unwrapResult(await this.repository.getPublicTopics(), 'Failed to fetch topics')
+  async getPublicTopics(options?: { fresh?: boolean }): Promise<PublicTopic[]> {
+    return this.unwrapResult(
+      await this.repository.getPublicTopics(options),
+      'Failed to fetch topics',
+    )
   }
 
   /** One topic's detail, hidden topics included. A 404 keeps its status. */
