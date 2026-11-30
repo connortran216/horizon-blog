@@ -161,7 +161,7 @@ export const CoverPickerView = ({
             >
               {options.map((option) => {
                 const body = (
-                  <Radio value={option.value} alignItems="flex-start">
+                  <Radio value={option.value} alignItems="flex-start" isFocusable>
                     <Box as="span" display="flex" flexDirection="column" gap={1} minW="0">
                       {option.candidate ? (
                         <Thumbnail

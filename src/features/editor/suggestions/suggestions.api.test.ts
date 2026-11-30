@@ -109,6 +109,31 @@ describe('requestSuggestions', () => {
     await expect(requestSuggestions(76, {}, http)).resolves.toEqual({ tags: [], description: null })
   })
 
+  it('keeps Retry-After on a 503 so busy can be told from off', async () => {
+    const busy = new ApiService(
+      'https://api.example.com',
+      new AuthInterceptor(new AccessTokenStore()),
+      { refreshAccessToken: vi.fn() },
+      vi.fn<typeof fetch>(
+        async () =>
+          new Response(JSON.stringify({ error: 'busy' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json', 'Retry-After': '5' },
+          }),
+      ),
+    )
+    const off = apiWith({ error: 'AI suggestions are not available' }, 503).http
+
+    await expect(requestSuggestions(76, {}, busy)).rejects.toMatchObject({
+      status: 503,
+      retryAfterMs: 5000,
+    })
+    await expect(requestSuggestions(76, {}, off)).rejects.toMatchObject({
+      status: 503,
+      retryAfterMs: undefined,
+    })
+  })
+
   it('surfaces the backend status and Retry-After', async () => {
     const { http } = apiWith({ error: 'AI suggestions are not available' }, 503)
 

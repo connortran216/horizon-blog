@@ -181,6 +181,23 @@ describe('suggestionsErrorState', () => {
     })
   })
 
+  it('tells 503 busy (Retry-After) from 503 off (none)', () => {
+    expect(
+      suggestionsErrorState(new ApiError('AI suggestions are busy, try again shortly', 503, 5000)),
+    ).toEqual({
+      kind: 'busy',
+      message: 'AI suggestions are busy, try again shortly.',
+      waitMs: 5000,
+    })
+    // The message text alone never decides it.
+    expect(
+      suggestionsErrorState(new ApiError('AI suggestions are busy, try again shortly', 503)).kind,
+    ).toBe('unavailable')
+    expect(
+      suggestionsErrorState(new ApiError('AI suggestions are not available', 503, 5000)).kind,
+    ).toBe('busy')
+  })
+
   it('maps the other statuses to their sentence', () => {
     expect(suggestionsErrorState(new ApiError('x', 422)).message).toBe(
       'Add a title or some content first.',

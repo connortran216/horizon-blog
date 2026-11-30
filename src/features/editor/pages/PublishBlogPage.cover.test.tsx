@@ -162,6 +162,21 @@ describe('PublishBlogPage cover', () => {
     )
   })
 
+  it('keeps keyboard focus on the radio while the choice is saving', async () => {
+    let finish!: (value: unknown) => void
+    cover.setPostCover.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    await mount()
+    const target = radio('5')
+    target.focus()
+
+    await act(async () => target.click())
+
+    expect(target.disabled).toBe(false)
+    expect(document.activeElement).toBe(target)
+    await act(async () => finish({ postId: 76, coverMediaId: 5, coverImage: 'media://5' }))
+    expect(document.activeElement).toBe(target)
+  })
+
   it('never calls the cover endpoint on load', async () => {
     await mount()
 

@@ -188,6 +188,29 @@ describe('useSuggestions', () => {
     expect(api.requestSuggestions).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps the control and waits Retry-After on 503 busy, then clears the timer', async () => {
+    api.requestSuggestions.mockRejectedValueOnce(new ApiError('busy', 503, 5000))
+    await mount()
+
+    await ask()
+    expect(latest.unavailable).toBe(false)
+    expect(latest.waiting).toBe(true)
+    expect(latest.error?.message).toBe('AI suggestions are busy, try again shortly.')
+    await ask()
+    expect(api.requestSuggestions).toHaveBeenCalledTimes(1)
+
+    await act(async () => vi.advanceTimersByTime(5000))
+    expect(latest.waiting).toBe(false)
+    await ask()
+    expect(api.requestSuggestions).toHaveBeenCalledTimes(2)
+
+    api.requestSuggestions.mockRejectedValueOnce(new ApiError('busy', 503, 5000))
+    await ask()
+    act(() => root.unmount())
+    expect(vi.getTimerCount()).toBe(0)
+    root = createRoot(container)
+  })
+
   it('clears the wait timer on unmount', async () => {
     api.requestSuggestions.mockRejectedValueOnce(new ApiError('slow down', 429, 5000))
     await mount()

@@ -11,6 +11,7 @@ export type SuggestionsErrorKind =
   | 'retry'
   | 'empty-post'
   | 'rate-limited'
+  | 'busy'
   | 'forbidden'
   | 'post-missing'
   | 'offline'
@@ -18,6 +19,6 @@ export type SuggestionsErrorKind =
 export interface SuggestionsErrorState {
   kind: SuggestionsErrorKind
   message: string
-  /** Only for `rate-limited`: how long the next request must wait. */
+  /** Only for `rate-limited` and `busy`: how long the next request must wait. */
   waitMs?: number
 }

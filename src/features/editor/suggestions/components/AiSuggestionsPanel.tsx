@@ -24,6 +24,7 @@ import {
   Chip,
   Heading,
   Reveal,
+  RetryAction,
   Stack,
   Stagger,
   StateHandoff,
@@ -136,15 +137,18 @@ export const AiSuggestionsPanelView = ({ model, headingRef }: AiSuggestionsPanel
                 aria-describedby={NOTE_ID}
                 isLoading={loading}
                 loadingLabel="Asking for suggestions"
-                isDisabled={model.waiting || saving}
+                aria-disabled={model.waiting || saving ? true : undefined}
                 onClick={model.ask}
               >
                 {model.hasResults ? 'Suggest again' : 'Suggest tags and a description'}
               </Button>
               {retryable ? (
-                <Button tone="quiet" isDisabled={saving} onClick={model.ask}>
-                  Try again
-                </Button>
+                <RetryAction
+                  failedAction="get suggestions"
+                  label="Try again"
+                  isDisabled={saving}
+                  onRetry={model.ask}
+                />
               ) : null}
             </Stack>
 

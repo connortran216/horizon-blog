@@ -144,8 +144,20 @@ describe('AiSuggestionsPanelView', () => {
     })
 
     expect(markup).toContain('Try again in 20 seconds.')
-    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Suggest tags and a description/)
+    expect(markup).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Suggest tags and a description/)
     expect(markup).not.toMatch(/>Try again</)
+  })
+
+  it('keeps the button for 503 busy and shows the shortly state', () => {
+    const markup = render({
+      phase: 'error',
+      waiting: true,
+      error: { kind: 'busy', message: 'AI suggestions are busy, try again shortly.', waitMs: 5000 },
+    })
+
+    expect(markup).toContain('AI suggestions are busy, try again shortly.')
+    expect(markup).toContain('Suggest tags and a description')
+    expect(markup).not.toContain('role="alert"')
   })
 
   it('says so when 422, 403 and an empty answer have nothing to offer', () => {

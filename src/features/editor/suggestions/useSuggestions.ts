@@ -161,7 +161,7 @@ export const useSuggestions = ({ post, onSaved, onPostMissing }: UseSuggestionsI
           return
         }
         const change: Partial<View> = { phase: 'error', error: failure, status: '' }
-        if (failure.kind === 'rate-limited' && failure.waitMs !== undefined) {
+        if (failure.waitMs !== undefined) {
           blockedUntil.current = Date.now() + failure.waitMs
           if (timer.current !== undefined) clearTimeout(timer.current)
           timer.current = setTimeout(() => {

@@ -175,6 +175,9 @@ describe('PublishBlogPage suggestions', () => {
     await act(async () => button('Suggest tags and a description').click())
 
     await act(async () => button('Add tag pools').click())
+    expect(
+      container.querySelector('[aria-label*="review" i]')?.textContent ?? container.textContent,
+    ).toContain('pools')
     await act(async () => button('Publish now').click())
 
     expect(editor.saveDraft).toHaveBeenCalledTimes(1)
@@ -195,6 +198,7 @@ describe('PublishBlogPage suggestions', () => {
     await act(async () => button('Suggest tags and a description').click())
 
     await act(async () => button('Add the description as the first paragraph').click())
+    expect(container.textContent).toContain('How to size a worker pool. Sizing a pool.')
     await act(async () => button('Schedule this draft').click())
 
     expect(editor.saveDraft).toHaveBeenCalledTimes(1)

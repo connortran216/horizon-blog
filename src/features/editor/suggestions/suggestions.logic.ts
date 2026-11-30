@@ -18,6 +18,7 @@ export const SUGGESTIONS_RETRY_AFTER_DEFAULT_MS = 20_000
 export const SUGGESTIONS_RETRY_AFTER_MAX_MS = 60_000
 
 export const UNAVAILABLE_TEXT = "AI suggestions aren't available right now."
+export const BUSY_TEXT = 'AI suggestions are busy, try again shortly.'
 export const RELOAD_NOTICE = 'Saved. Reload the page to see the latest version.'
 export const SAVE_FAILED_TEXT = "Couldn't save that change. Try again."
 
@@ -150,7 +151,14 @@ const OFFLINE: SuggestionsErrorState = {
 /** What a failed request means for the panel. 503 is configuration, not a transient error. */
 export const suggestionsErrorState = (error: unknown): SuggestionsErrorState => {
   if (error instanceof ApiError) {
-    if (error.status === 503) return { kind: 'unavailable', message: UNAVAILABLE_TEXT }
+    if (error.status === 503) {
+      // Busy carries Retry-After and is waited out like a 429; off has none and is permanent.
+      if (error.retryAfterMs !== undefined) {
+        return { kind: 'busy', message: BUSY_TEXT, waitMs: suggestionsWaitMs(error) }
+      }
+
+      return { kind: 'unavailable', message: UNAVAILABLE_TEXT }
+    }
     if (error.status === 502) return RETRY
     if (error.status === 422) {
       return { kind: 'empty-post', message: 'Add a title or some content first.' }
