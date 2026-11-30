@@ -86,6 +86,26 @@ describe('SEO URL policy', () => {
     );
   });
 
+  it('keeps / canonical with feed=for-you', () => {
+    for (const query of ['feed=for-you', 'feed=following', 'feed=']) {
+      expect(classifyRoute(new URL(`https://example.com/?${query}`))).toMatchObject({
+        kind: 'home',
+        indexing: 'noindex-follow',
+        canonicalPath: '/',
+      });
+    }
+  });
+
+  it('keeps /blog canonical with feed=following', () => {
+    for (const query of ['feed=following', 'feed=for-you&page=2', 'feed=following&topic=ai']) {
+      expect(classifyRoute(new URL(`https://example.com/blog?${query}`))).toMatchObject({
+        kind: 'archive',
+        indexing: 'noindex-follow',
+        canonicalPath: '/blog',
+      });
+    }
+  });
+
   it('consolidates filtered and tracking variants without indexing them', () => {
     expect(classifyRoute(new URL('https://example.com/blog?query=api&page=3'))).toMatchObject({
       kind: 'archive',

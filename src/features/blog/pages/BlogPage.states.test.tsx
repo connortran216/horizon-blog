@@ -6,6 +6,11 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BlogPostSummary } from '../../../core'
 import theme from '../../../theme/horizon'
 
+/* The page asks who is signed in for the feed tabs; these tests are about the archive, as a guest. */
+vi.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({ status: 'unauthenticated' }),
+}))
+
 const post = (id: string, title: string): BlogPostSummary => ({
   id,
   title,
