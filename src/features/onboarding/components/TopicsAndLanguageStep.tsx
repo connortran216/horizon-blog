@@ -60,23 +60,33 @@ const TopicsAndLanguageStep = ({
           <RetryAction failedAction="load topics" label="Try again" onRetry={onRetryTopics} />
         </ErrorState>
       ) : (
-        <Field control="group" label="Topics" hint={`Up to ${maxTopics}.`} isDisabled={isDisabled}>
-          <Stack gap={1}>
-            {topics.topics.map((topic) => {
-              const checked = selectedSlugs.includes(topic.slug)
-              return (
-                <Checkbox
-                  key={topic.slug}
-                  isChecked={checked}
-                  isDisabled={isDisabled || (atCap && !checked)}
-                  onChange={() => onToggleTopic(topic.slug)}
-                >
-                  {topic.name}
-                </Checkbox>
-              )
-            })}
-          </Stack>
-        </Field>
+        <Stack gap={3}>
+          {topics.status === 'error' ? (
+            <RetryAction failedAction="load topics" label="Try again" onRetry={onRetryTopics} />
+          ) : null}
+          <Field
+            control="group"
+            label="Topics"
+            hint={`Up to ${maxTopics}.`}
+            isDisabled={isDisabled}
+          >
+            <Stack gap={1}>
+              {topics.topics.map((topic) => {
+                const checked = selectedSlugs.includes(topic.slug)
+                return (
+                  <Checkbox
+                    key={topic.slug}
+                    isChecked={checked}
+                    isDisabled={isDisabled || (atCap && !checked)}
+                    onChange={() => onToggleTopic(topic.slug)}
+                  >
+                    {topic.name}
+                  </Checkbox>
+                )
+              })}
+            </Stack>
+          </Field>
+        </Stack>
       )}
 
       <Field control="group" label="Language order" isDisabled={isDisabled}>

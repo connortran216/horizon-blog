@@ -111,17 +111,32 @@ describe('AccountPreferencesProvider', () => {
 
   it('leaves the browser values for a user not yet onboarded', () => {
     window.localStorage.setItem(LANGUAGE_PRIORITY_STORAGE_KEY, 'vi')
+    window.localStorage.setItem('chakra-ui-color-mode', 'dark')
     authUser = account({ onboardedAt: null, preferredLanguage: 'both', theme: null })
     render()
 
-    expect(state()).toBe('vi|light')
+    expect(state()).toBe('vi|dark')
   })
 
   it('keeps the browser colour mode when the account theme is null', () => {
+    window.localStorage.setItem('chakra-ui-color-mode', 'dark')
     authUser = account({ theme: null })
     render()
 
-    expect(state()).toBe('vi|light')
+    expect(state()).toBe('vi|dark')
+  })
+
+  it('sends nothing when the chosen order or mode is already the current one', async () => {
+    authUser = account()
+    render()
+    click('dark')
+    await flush()
+    expect(updatePreferences).not.toHaveBeenCalled()
+
+    click('en')
+    click('en')
+    await flush()
+    expect(updatePreferences).toHaveBeenCalledTimes(1)
   })
 
   it('patches the language when a signed-in reader changes it', async () => {

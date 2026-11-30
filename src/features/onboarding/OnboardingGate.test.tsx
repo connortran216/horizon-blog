@@ -11,7 +11,7 @@ import { AuthStatus } from '../../core/types/auth.types'
 import type { User } from '../../core/types/common.types'
 import OnboardingGate from './OnboardingGate'
 
-const updateCurrentProfile = vi.fn()
+const updatePreferences = vi.fn()
 let auth: { status: AuthStatus; user: User | null }
 
 vi.mock('../../context/AuthContext', () => ({
@@ -22,7 +22,7 @@ vi.mock('../../core/di/container', async (importOriginal) => {
   return {
     ...actual,
     getProfileService: () => ({
-      updatePreferences: (input: unknown) => updateCurrentProfile(input),
+      updatePreferences: (input: unknown) => updatePreferences(input),
     }),
     getBlogService: () => ({ getPublicTopics: vi.fn().mockResolvedValue([]) }),
   }
@@ -59,7 +59,7 @@ const dialog = () => document.body.querySelector('[role="dialog"]')
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   window.localStorage.clear()
-  updateCurrentProfile.mockReset().mockResolvedValue({})
+  updatePreferences.mockReset().mockResolvedValue({})
   auth = { status: AuthStatus.AUTHENTICATED, user: reader() }
   container = document.createElement('div')
   document.body.append(container)
@@ -114,7 +114,7 @@ describe('OnboardingGate', () => {
     )!
 
     await act(async () => close.click())
-    expect(updateCurrentProfile).toHaveBeenCalledWith({ completeOnboarding: true })
+    expect(updatePreferences).toHaveBeenCalledWith({ completeOnboarding: true })
     expect(dialog()).toBeNull()
 
     // The auth user still says not onboarded until the refresh lands; it stays closed.

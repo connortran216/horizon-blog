@@ -7,7 +7,7 @@
  * only time onboarding is offered.
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 import {
   Modal,
   ModalBody,
@@ -36,15 +36,19 @@ export const stepAnnouncement = (step: number, count: number): string =>
   `Step ${step + 1} of ${count}`
 
 /** The step's content and its buttons, without the modal shell. */
-export const OnboardingDialogContent = ({ flow }: { flow: OnboardingFlow }) => {
-  const headingRef = useRef<HTMLHeadingElement>(null)
+export const OnboardingDialogContent = ({
+  flow,
+  headingRef,
+}: {
+  flow: OnboardingFlow
+  headingRef: RefObject<HTMLHeadingElement>
+}) => {
   const { step, stepCount, saving, error } = flow
   const isLast = step === stepCount - 1
-  const topicsLoading = flow.topics.status === 'loading'
 
   useEffect(() => {
     headingRef.current?.focus()
-  }, [step])
+  }, [step, headingRef])
 
   return (
     <>
@@ -130,7 +134,6 @@ export const OnboardingDialogContent = ({ flow }: { flow: OnboardingFlow }) => {
               onClick={flow.next}
               isLoading={saving}
               loadingLabel="Saving this step"
-              isDisabled={step === 1 && topicsLoading}
             >
               Continue
             </Button>
@@ -146,19 +149,25 @@ interface OnboardingDialogProps {
   flow: OnboardingFlow
 }
 
-const OnboardingDialog = ({ isOpen, flow }: OnboardingDialogProps) => (
-  <Modal
-    isOpen={isOpen}
-    onClose={flow.skipAll}
-    size={{ base: 'full', sm: 'lg' }}
-    closeOnOverlayClick={false}
-    scrollBehavior="inside"
-  >
-    <ModalOverlay />
-    <ModalContent>
-      <OnboardingDialogContent flow={flow} />
-    </ModalContent>
-  </Modal>
-)
+const OnboardingDialog = ({ isOpen, flow }: OnboardingDialogProps) => {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={flow.skipAll}
+      initialFocusRef={headingRef}
+      closeOnEsc={!flow.saving}
+      size={{ base: 'full', sm: 'lg' }}
+      closeOnOverlayClick={false}
+      scrollBehavior="inside"
+    >
+      <ModalOverlay />
+      <ModalContent>
+        <OnboardingDialogContent flow={flow} headingRef={headingRef} />
+      </ModalContent>
+    </Modal>
+  )
+}
 
 export default OnboardingDialog

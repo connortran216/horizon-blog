@@ -72,6 +72,16 @@ describe('ProfileService.updatePreferences', () => {
     expect(updateCurrentProfile).toHaveBeenNthCalledWith(2, { theme: 'light' })
   })
 
+  it('refuses an empty payload instead of sending PATCH {}', async () => {
+    const { service, updateCurrentProfile } = setup()
+
+    await expect(service.updatePreferences({})).rejects.toThrow(RangeError)
+    await expect(service.updatePreferences({ completeOnboarding: false })).rejects.toThrow(
+      RangeError,
+    )
+    expect(updateCurrentProfile).not.toHaveBeenCalled()
+  })
+
   it('keeps the status code of a failed save', async () => {
     const { service } = setup({ success: false, error: 'bad', statusCode: 400 })
 

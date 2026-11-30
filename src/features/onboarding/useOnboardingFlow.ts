@@ -6,7 +6,7 @@
  * A failed save keeps the reader on the step with the error.
  */
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useColorMode } from '@chakra-ui/react'
 
 import { useAuth } from '../../context/AuthContext'
@@ -43,6 +43,15 @@ export const saveErrorMessage = (failure: unknown): string =>
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((value) => b.includes(value))
+
+type RunResult<T> =
+  | { outcome: 'ok'; value: T }
+  | { outcome: 'failed' }
+  | { outcome: 'unauthorized' }
+
+/** The field a server 400 on step 1 is about; the name unless the message names the bio. */
+export const step1FieldFor400 = (failure: ApiError): keyof OnboardingFieldErrors =>
+  /\bbio\b/i.test(failure.message) && !/\bname\b/i.test(failure.message) ? 'bio' : 'name'
 
 export interface OnboardingFlow {
   step: number
@@ -100,6 +109,10 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
   const [step2Saved, setStep2Saved] = useState(false)
   // The account values as last known, so a step sends only what changed.
   const [account, setAccount] = useState<UserProfile | null>(null)
+  // One request at a time: Escape or a double click while a save is out must not start another.
+  const inFlight = useRef(false)
+  // The colour mode the dialog opened with, restored when a previewed theme is skipped or closed.
+  const initialMode = useRef(colorMode)
 
   const accountLanguage = account?.preferredLanguage ?? user?.preferredLanguage ?? 'both'
   const accountSlugs = useMemo(
@@ -153,25 +166,37 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
     void choices.reload()
   }
 
-  /** Runs a save; a 401 ends the dialog (the session flow signs the reader out). */
+  /**
+   * Runs a save. A 401 ends the dialog here (the session flow signs the reader out), so callers
+   * must not close it again or refresh the profile for `unauthorized`.
+   */
   const run = async <T>(
     save: () => Promise<T>,
-    onFailure: (failure: unknown) => void,
-  ): Promise<T | undefined> => {
+    onFailure: (failure: unknown) => void | Promise<void>,
+  ): Promise<RunResult<T>> => {
     setSaving(true)
     setError(null)
     try {
-      return await save()
+      return { outcome: 'ok', value: await save() }
     } catch (failure: unknown) {
       if (failure instanceof ApiError && failure.status === 401) {
         onDone()
-        return undefined
+        return { outcome: 'unauthorized' }
       }
-      onFailure(failure)
-      return undefined
+      await onFailure(failure)
+      return { outcome: 'failed' }
     } finally {
       setSaving(false)
     }
+  }
+
+  /** Drops a second call made while one is in flight. */
+  const guarded = (task: () => Promise<void>) => {
+    if (inFlight.current) return
+    inFlight.current = true
+    void task().finally(() => {
+      inFlight.current = false
+    })
   }
 
   const saveStepOne = async (): Promise<boolean> => {
@@ -194,23 +219,21 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
       onboardedAt: user?.onboardedAt,
       topicsOfInterest: user?.topicsOfInterest ?? [],
     }
-    let failed = false
-    const updated = await run(
+    const result = await run(
       () => getProfileService().updateCurrentProfile(base, { name: trimmedName, bio: bio.trim() }),
       (failure) => {
-        failed = true
         if (failure instanceof ApiError && failure.status === 400) {
-          setFieldErrors({ name: ONBOARDING_ERRORS.name })
+          const field = step1FieldFor400(failure)
+          setFieldErrors({ [field]: ONBOARDING_ERRORS[field] })
         } else {
           setError(saveErrorMessage(failure))
         }
       },
     )
-    if (updated) {
-      setAccount(updated)
-      void refreshUserProfile()
-    }
-    return updated !== undefined && !failed
+    if (result.outcome !== 'ok') return false
+    setAccount(result.value)
+    void refreshUserProfile()
+    return true
   }
 
   const saveStepTwo = async (): Promise<boolean> => {
@@ -219,15 +242,13 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
     const topicsChanged = topicsReady && !sameSet(selectedSlugs, accountSlugs)
 
     if (languageChanged || topicsChanged) {
-      let failed = false
-      const updated = await run(
+      const result = await run(
         () =>
           getProfileService().updatePreferences({
             ...(languageChanged ? { preferredLanguage: language } : {}),
             ...(topicsChanged ? { topicSlugs: selectedSlugs } : {}),
           }),
         async (failure) => {
-          failed = true
           if (failure instanceof ApiError && failure.status === 400) {
             setError(ONBOARDING_ERRORS.hiddenTopic)
             const fresh = await choices.reload({ fresh: true })
@@ -240,8 +261,8 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
           }
         },
       )
-      if (!updated || failed) return false
-      setAccount(updated)
+      if (result.outcome !== 'ok') return false
+      setAccount(result.value)
     }
 
     setPriority(language)
@@ -249,12 +270,11 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
     return true
   }
 
-  const next = () => {
-    void (async () => {
+  const next = () =>
+    guarded(async () => {
       const saved = step === 0 ? await saveStepOne() : await saveStepTwo()
       if (saved) setStep((current) => Math.min(current + 1, ONBOARDING_STEP_COUNT - 1))
-    })()
-  }
+    })
 
   const skipStep = () => {
     setError(null)
@@ -268,41 +288,39 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
     setStep((current) => Math.max(current - 1, 0))
   }
 
-  const complete = async (withTheme: boolean): Promise<boolean> => {
+  const complete = (withTheme: boolean) => {
     const payload = completionPayload({
       browserLanguage: priority,
       step2Saved,
       theme: withTheme ? theme : undefined,
     })
-    let failed = false
-    await run(
+    return run(
       () => getProfileService().updatePreferences(payload),
-      (failure) => {
-        failed = true
-        setError(saveErrorMessage(failure))
-      },
+      (failure) => setError(saveErrorMessage(failure)),
     )
-    return !failed
   }
 
-  const finish = () => {
-    void (async () => {
-      if (await complete(true)) {
+  const finish = () =>
+    guarded(async () => {
+      const result = await complete(true)
+      if (result.outcome === 'unauthorized') return
+      if (result.outcome === 'ok') {
         void refreshUserProfile()
         onDone()
       }
-    })()
-  }
+    })
 
-  const skipAll = () => {
-    void (async () => {
+  const skipAll = () =>
+    guarded(async () => {
+      // A skip leaves the theme unchanged, so a mode previewed on step 3 is put back.
+      if (colorMode !== initialMode.current) setColorMode(initialMode.current)
+      const result = await complete(false)
+      if (result.outcome === 'unauthorized') return
       // A failed skip still closes the dialog; it reopens on the next page load.
-      const completed = await complete(false)
-      if (completed) void refreshUserProfile()
+      if (result.outcome === 'ok') void refreshUserProfile()
       else console.error('Failed to skip onboarding')
       onDone()
-    })()
-  }
+    })
 
   return {
     step,

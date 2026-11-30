@@ -37,18 +37,22 @@ import TopicsAndLanguageStep from './TopicsAndLanguageStep'
 
 const PreferencesForm = ({ onClose }: { onClose: () => void }) => {
   const { user, refreshUserProfile } = useAuth()
-  const { setPriority } = useLanguagePriority()
+  const { priority, setPriority } = useLanguagePriority()
   const { colorMode, setColorMode } = useColorMode()
   const toast = useToast()
   const choices = useTopicChoices()
 
-  const [selectedSlugs, setSelectedSlugs] = useState<string[]>(
-    () => user?.topicsOfInterest?.map((topic) => topic.slug) ?? [],
-  )
-  const [language, setLanguage] = useState<LanguagePriority>(user?.preferredLanguage ?? 'both')
-  const [theme, setTheme] = useState<AccountTheme>(
-    user?.theme ?? (colorMode === 'dark' ? 'dark' : 'light'),
-  )
+  // Language and theme start from what the browser shows now: a header change is written to the
+  // account but does not refresh `user`, so the account copy here could be stale. Topics only
+  // live on the account.
+  const [initial] = useState(() => ({
+    slugs: user?.topicsOfInterest?.map((topic) => topic.slug) ?? [],
+    language: priority,
+    theme: (colorMode === 'dark' ? 'dark' : 'light') as AccountTheme,
+  }))
+  const [selectedSlugs, setSelectedSlugs] = useState<string[]>(initial.slugs)
+  const [language, setLanguage] = useState<LanguagePriority>(initial.language)
+  const [theme, setTheme] = useState<AccountTheme>(initial.theme)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -59,14 +63,25 @@ const PreferencesForm = ({ onClose }: { onClose: () => void }) => {
     })
 
   const save = async () => {
+    // Only what changed from the form's start, in one request; nothing changed, no request.
+    const topicsChanged =
+      choices.state.status === 'ready' &&
+      (selectedSlugs.length !== initial.slugs.length ||
+        selectedSlugs.some((slug) => !initial.slugs.includes(slug)))
+    const changes = {
+      ...(language !== initial.language ? { preferredLanguage: language } : {}),
+      ...(theme !== initial.theme ? { theme } : {}),
+      ...(topicsChanged ? { topicSlugs: selectedSlugs } : {}),
+    }
+    if (Object.keys(changes).length === 0) {
+      onClose()
+      return
+    }
+
     setSaving(true)
     setError(null)
     try {
-      await getProfileService().updatePreferences({
-        preferredLanguage: language,
-        theme,
-        ...(choices.state.status === 'ready' ? { topicSlugs: selectedSlugs } : {}),
-      })
+      await getProfileService().updatePreferences(changes)
       setPriority(language)
       setColorMode(theme)
       void refreshUserProfile()

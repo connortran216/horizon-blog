@@ -1,6 +1,6 @@
 /** Onboarding step 1: name, bio and avatar. */
 
-import type { FormEvent } from 'react'
+import { useEffect, useRef, type FormEvent } from 'react'
 
 import { AvatarEditor, Field, Input, Stack, Text, Textarea } from '../../../design-system'
 import { ALLOWED_AVATAR_MIME_TYPES } from '../../../core/types/profile.types'
@@ -33,6 +33,15 @@ const ProfileStep = ({
   saving,
   onSubmit,
 }: ProfileStepProps) => {
+  const nameRef = useRef<HTMLInputElement>(null)
+  const bioRef = useRef<HTMLTextAreaElement>(null)
+
+  // A rejected step puts the reader on the first field to fix.
+  useEffect(() => {
+    if (fieldErrors.name) nameRef.current?.focus()
+    else if (fieldErrors.bio) bioRef.current?.focus()
+  }, [fieldErrors.name, fieldErrors.bio])
+
   const submit = (event: FormEvent) => {
     event.preventDefault()
     onSubmit()
@@ -60,6 +69,7 @@ const ProfileStep = ({
           isDisabled={saving}
         >
           <Input
+            ref={nameRef}
             value={name}
             onChange={(event) => setName(event.target.value)}
             autoComplete="name"
@@ -71,7 +81,12 @@ const ProfileStep = ({
           error={fieldErrors.bio}
           isDisabled={saving}
         >
-          <Textarea value={bio} onChange={(event) => setBio(event.target.value)} rows={4} />
+          <Textarea
+            ref={bioRef}
+            value={bio}
+            onChange={(event) => setBio(event.target.value)}
+            rows={4}
+          />
         </Field>
         {/* Lets Enter in the name field submit the step. */}
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} />

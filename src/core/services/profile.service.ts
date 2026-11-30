@@ -94,6 +94,10 @@ export class ProfileService implements IProfileService {
       payload.complete_onboarding = true
     }
 
+    if (Object.keys(payload).length === 0) {
+      throw new RangeError('Nothing to save')
+    }
+
     const result = await this.repository.updateCurrentProfile(payload)
     if (!result.success || !result.data) {
       if (result.statusCode !== undefined) {

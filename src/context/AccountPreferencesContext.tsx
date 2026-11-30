@@ -41,8 +41,8 @@ const AccountPreferencesContext = createContext<AccountPreferencesValue | undefi
  */
 export const AccountPreferencesProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth()
-  const { setPriority } = useLanguagePriority()
-  const { setColorMode } = useColorMode()
+  const { priority: currentPriority, setPriority } = useLanguagePriority()
+  const { colorMode, setColorMode } = useColorMode()
   const toast = useToast()
   const appliedForId = useRef<number | null>(null)
   const signedIn = user !== null
@@ -95,18 +95,20 @@ export const AccountPreferencesProvider = ({ children }: { children: ReactNode }
 
   const chooseLanguageOrder = useCallback(
     (priority: LanguagePriority) => {
+      if (priority === currentPriority) return
       setPriority(priority)
       if (signedIn) writeToAccount({ preferredLanguage: priority })
     },
-    [setPriority, signedIn, writeToAccount],
+    [currentPriority, setPriority, signedIn, writeToAccount],
   )
 
   const chooseTheme = useCallback(
     (mode: AccountTheme) => {
+      if (mode === colorMode) return
       setColorMode(mode)
       if (signedIn) writeToAccount({ theme: mode })
     },
-    [setColorMode, signedIn, writeToAccount],
+    [colorMode, setColorMode, signedIn, writeToAccount],
   )
 
   const value = useMemo(

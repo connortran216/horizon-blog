@@ -89,8 +89,10 @@ export interface IBlogService {
   ): Promise<BlogPostSummariesPage>
   /** One topic's detail; a 404 is an `ApiError` with `status` 404. */
   getPublicTopic(slug: string): Promise<PublicTopicDetail>
-  /** The visible topics, busiest first. Throws on failure, like `getPopularTags`. */
-  /** `fresh` skips the repository cache (after a topic was hidden). */
+  /**
+   * The visible topics, busiest first. Throws on failure, like `getPopularTags`. `fresh` skips the
+   * repository cache (after a topic was hidden).
+   */
   getPublicTopics(options?: { fresh?: boolean }): Promise<PublicTopic[]>
   getPublishedTopicPosts(
     slug: string,

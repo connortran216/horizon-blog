@@ -137,6 +137,17 @@ describe('useOnboardingFlow', () => {
     expect(flow.step).toBe(2)
   })
 
+  it('lets the language be saved while topics are still loading', async () => {
+    getPublicTopics.mockReturnValue(new Promise(() => undefined))
+    await mount()
+    await run(() => flow.skipStep())
+    await run(() => flow.setLanguage('en'))
+    await run(() => flow.next())
+
+    expect(updateCurrentProfile).toHaveBeenCalledWith({ preferred_language: 'en' })
+    expect(flow.step).toBe(2)
+  })
+
   it('Continue on step 2 sends the language and topics and updates the browser', async () => {
     await mount()
     await run(() => flow.skipStep())
@@ -268,7 +279,59 @@ describe('useOnboardingFlow', () => {
     await run(() => flow.skipStep())
     await run(() => flow.finish())
 
-    expect(onDone).toHaveBeenCalled()
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(refreshUserProfile).not.toHaveBeenCalled()
+  })
+
+  it('closes once and skips the refresh on a 401 while skipping', async () => {
+    updateCurrentProfile.mockResolvedValue({ success: false, error: 'expired', statusCode: 401 })
+    await mount()
+    await run(() => flow.skipAll())
+
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(refreshUserProfile).not.toHaveBeenCalled()
+  })
+
+  it('ignores skipAll while finish is pending: one PATCH, one onDone', async () => {
+    let release: (value: unknown) => void = () => undefined
+    updateCurrentProfile.mockReturnValue(new Promise((resolve) => (release = resolve)))
+    await mount()
+    await run(() => flow.skipStep())
+    await run(() => flow.skipStep())
+    await run(() => flow.finish())
+    await run(() => flow.skipAll())
+    await run(() => flow.finish())
+    expect(updateCurrentProfile).toHaveBeenCalledTimes(1)
+
+    await act(async () => release(ok))
+    expect(updateCurrentProfile).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores the opening colour mode when a previewed theme is skipped', async () => {
+    await mount()
+    await run(() => flow.skipStep())
+    await run(() => flow.skipStep())
+    await run(() => flow.setTheme('dark'))
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    await run(() => flow.skipAll())
+
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(updateCurrentProfile).toHaveBeenCalledWith({ complete_onboarding: true })
+  })
+
+  it('maps a 400 that names the bio to the bio field', async () => {
+    updateCurrentProfile.mockResolvedValue({
+      success: false,
+      error: 'bio must be at most 500 characters',
+      statusCode: 400,
+    })
+    await mount()
+    await run(() => flow.setBio('A short bio'))
+    await run(() => flow.next())
+
+    expect(flow.fieldErrors.bio).toBe('Your bio can be up to 500 characters.')
+    expect(flow.fieldErrors.name).toBeUndefined()
   })
 
   it('loads every visible topic and offers a retry when the list fails', async () => {

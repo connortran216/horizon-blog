@@ -58,6 +58,8 @@ const render = (flow: OnboardingFlow) =>
   )
 
 // The modal renders into a portal on the body, outside the container.
+const button = (label: string) =>
+  Array.from(dialog().querySelectorAll('button')).find((item) => item.textContent === label)!
 const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement
 
 beforeEach(() => {
@@ -124,6 +126,38 @@ describe('OnboardingDialog', () => {
     const radios = Array.from(dialog().querySelectorAll<HTMLInputElement>('input[type="radio"]'))
     expect(radios.some((radio) => radio.disabled)).toBe(false)
     expect(dialog().textContent).toContain('Skip this step')
+  })
+
+  it('keeps Continue enabled on step 2 while topics load', () => {
+    render(flowWith({ step: 1, topics: { status: 'loading', topics: [] } }))
+
+    expect(button('Continue').disabled).toBe(false)
+  })
+
+  it('shows Try again above the list when a reload fails and topics are still shown', () => {
+    const flow = flowWith({
+      step: 1,
+      topics: { status: 'error', topics: [{ slug: 'ai', name: 'AI' }] },
+    })
+    render(flow)
+
+    expect(dialog().querySelectorAll('input[type="checkbox"]')).toHaveLength(1)
+    act(() => button('Try again').click())
+    expect(flow.retryTopics).toHaveBeenCalled()
+  })
+
+  it('puts focus on the step heading when it opens', () => {
+    render(flowWith())
+
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.textContent).toBe('Welcome to Horizon')
+  })
+
+  it('moves focus to the name field when the step is rejected', () => {
+    render(flowWith())
+    render(flowWith({ fieldErrors: { name: 'Your name needs at least 3 characters.' } }))
+
+    expect(document.activeElement?.getAttribute('autocomplete')).toBe('name')
   })
 
   it('offers Light and Dark on step 3 with Finish', () => {
