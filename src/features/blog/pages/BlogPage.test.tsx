@@ -8,6 +8,11 @@ import type { TopicLink } from '../../topics/topics.presentation'
 import BlogPage from './BlogPage'
 import BlogFilterToolbar from '../components/BlogFilterToolbar'
 
+/* The page asks who is signed in for the feed tabs; these tests are about the archive, as a guest. */
+vi.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({ status: 'unauthenticated' }),
+}))
+
 const topicLinks = vi.hoisted(() => ({ current: [] as TopicLink[] }))
 
 vi.mock('../../topics/usePublicTopics', () => ({
