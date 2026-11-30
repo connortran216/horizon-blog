@@ -80,7 +80,7 @@ Find users and manage access with visible current state, consequences, and confi
 - Home: brand idea, Signature, Series discovery, then distinct latest writing.
 - Blog: discovery utility, topics, feature, results, and pagination.
 - Series: book-like identity, overview, ordered parts, and reading context.
-- Reader: article identity, stable prose, contextual navigation, feedback, and conversation.
+- Reader: article identity, stable prose, contextual navigation, feedback, the author block, and conversation.
 - Workspace: task state and primary action before decoration.
 - Desktop header: compact 72px floating surface capped to the content frame. Over Home's first screen and About's hero band, at the top of the page, it has no surface of its own - only its items over the field - and becomes the floating surface again on the first scroll.
 - Mobile header: 64px with detached menu panel; opening navigation never expands the header.

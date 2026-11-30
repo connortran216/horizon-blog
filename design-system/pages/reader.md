@@ -34,12 +34,14 @@ They are the highest-sensitivity surfaces in the product.
 - body
 - optional series context with previous/next public blogs
 - closing feedback with a compact interaction icon row
+- author block (after feedback, before conversation): "Written by", portrait, author name as h2, bio, follower count, Follow, up to two other posts, and a "Write on Horizon" line; it degrades to the owner's name and portrait when the profile request fails and never shows an error over the article
 - follow-up navigation if needed
 
 ## Core Components
 
 - `BlogReaderFrame` (optional `authorAction` slot for Follow)
 - feature-owned `FollowButton` sharing one follow state per author
+- feature-owned `PostAuthorBlock` in the frame's `authorBlock` slot
 - `MarkdownReader`
 - feature-owned `ReaderInteractionBar` for public reader hearts and sharing
 - optional shared back navigation

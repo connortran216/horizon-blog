@@ -354,7 +354,7 @@ export function proseHeadingRamp(): Record<ProseHeadingLevel, ProseHeadingStyle>
 
 /**
  * The reader's regions, in the order `DESIGN.md` puts them: "article identity,
- * stable prose, contextual navigation, feedback, and conversation."
+ * stable prose, contextual navigation, feedback, the author, and conversation."
  */
 export const readerRegions = [
   'identity',
@@ -363,6 +363,7 @@ export const readerRegions = [
   'prose',
   'seriesContext',
   'feedback',
+  'authorBlock',
   'discussion',
   'related',
 ] as const
@@ -381,6 +382,7 @@ export type ReaderElement =
   | 'progress'
   | 'author'
   | 'follow'
+  | 'authorBlock'
   | 'readingTime'
 
 /**
@@ -402,6 +404,9 @@ export function readerSlotFor(element: ReaderElement): ReaderRegion {
     case 'reactions':
     case 'share':
       return 'feedback'
+    case 'authorBlock':
+      // The end-of-post introduction to the author; the `author` byline stays in `metadata`.
+      return 'authorBlock'
     case 'comments':
       return 'discussion'
     case 'toc':
