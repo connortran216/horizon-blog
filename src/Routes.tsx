@@ -21,12 +21,14 @@ const Tag = lazy(() => import('./pages/Tag'))
 const Topic = lazy(() => import('./pages/Topic'))
 const BlogEditor = lazy(() => import('./pages/BlogEditor'))
 const PublishBlog = lazy(() => import('./pages/PublishBlog'))
+const Published = lazy(() => import('./pages/Published'))
 const Profile = lazy(() => import('./pages/Profile'))
 const BlogDetail = lazy(() => import('./pages/BlogDetail'))
 const ProfileBlogDetail = lazy(() => import('./pages/ProfileBlogDetail'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const BlogAnalytics = lazy(() => import('./pages/BlogAnalytics'))
 const Notifications = lazy(() => import('./pages/Notifications'))
+const McpConnections = lazy(() => import('./pages/McpConnections'))
 const Series = lazy(() => import('./pages/Series'))
 const SeriesIndex = lazy(() => import('./pages/SeriesIndex'))
 const ManageSeries = lazy(() => import('./pages/ManageSeries'))
@@ -84,6 +86,14 @@ const Routes = () => {
           }
         />
         <Route
+          path="/blog-editor/published"
+          element={
+            <ProtectedRoute requiredPermission="content:manage:own">
+              <Published />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/series/manage"
           element={
             <ProtectedRoute requiredPermission="content:manage:own">
@@ -103,6 +113,14 @@ const Routes = () => {
           element={
             <ProtectedRoute>
               <Profile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile/:username/ai-agents"
+          element={
+            <ProtectedRoute>
+              <McpConnections />
             </ProtectedRoute>
           }
         />

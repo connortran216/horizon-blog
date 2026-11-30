@@ -1,0 +1,116 @@
+import { VisuallyHidden } from '@chakra-ui/react'
+import { Navigate, useParams } from 'react-router-dom'
+
+import { getRuntimeConfig } from '../../../config/runtime'
+import { useAuth } from '../../../context/AuthContext'
+import { ContentContainer, Eyebrow, Heading, Section, Stack, Text } from '../../../design-system'
+import { AgentSetupSection } from '../components/AgentSetupSection'
+import { ConnectedAppsList } from '../components/ConnectedAppsList'
+import type { McpConnection } from '../mcpConnections.types'
+import { useMcpConnections } from '../useMcpConnections'
+
+export interface McpConnectionsViewProps {
+  mcpUrl: string | null
+  items: readonly McpConnection[]
+  loading: boolean
+  listError: string | null
+  onRetry: () => void
+  confirmingId: string | null
+  submitting: boolean
+  confirmError: string | null
+  statusMessage: string
+  onStart: (clientId: string) => void
+  onCancel: () => void
+  onConfirm: () => void
+  now?: number
+}
+
+/** The page without its data, so every state can be rendered as markup. */
+export function McpConnectionsView({
+  mcpUrl,
+  items,
+  loading,
+  listError,
+  onRetry,
+  confirmingId,
+  submitting,
+  confirmError,
+  statusMessage,
+  onStart,
+  onCancel,
+  onConfirm,
+  now,
+}: McpConnectionsViewProps) {
+  return (
+    <ContentContainer>
+      <Section density="compact">
+        <Stack gap={8}>
+          <Stack as="header" gap={3}>
+            <Eyebrow as="p">Your account</Eyebrow>
+            <Heading as="h1" recipe="pageTitle">
+              AI agent connections
+            </Heading>
+            <Text recipe="body">
+              Let an AI agent you already use draft and edit on Horizon. You approve each app, and
+              you can disconnect it here.
+            </Text>
+          </Stack>
+
+          <VisuallyHidden role="status" aria-live="polite">
+            {statusMessage}
+          </VisuallyHidden>
+
+          <AgentSetupSection mcpUrl={mcpUrl} />
+
+          <ConnectedAppsList
+            items={items}
+            loading={loading}
+            listError={listError}
+            onRetry={onRetry}
+            confirmingId={confirmingId}
+            submitting={submitting}
+            confirmError={confirmError}
+            onStart={onStart}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+            now={now}
+          />
+        </Stack>
+      </Section>
+    </ContentContainer>
+  )
+}
+
+/** The list hook lives here, so a redirected visit never sends a list request. */
+function OwnMcpConnections() {
+  const page = useMcpConnections()
+
+  return (
+    <McpConnectionsView
+      mcpUrl={getRuntimeConfig().mcpUrl}
+      items={page.items}
+      loading={page.loading}
+      listError={page.listError}
+      onRetry={page.retry}
+      confirmingId={page.confirmingId}
+      submitting={page.submitting}
+      confirmError={page.confirmError}
+      statusMessage={page.statusMessage}
+      onStart={page.startDisconnect}
+      onCancel={page.cancelDisconnect}
+      onConfirm={() => void page.confirmDisconnect()}
+    />
+  )
+}
+
+/** The page always shows the signed-in user's connections; another username is redirected. */
+export default function McpConnectionsPage() {
+  const { username } = useParams()
+  const { user } = useAuth()
+
+  if (user && username !== user.username) {
+    return <Navigate replace to={`/profile/${encodeURIComponent(user.username)}/ai-agents`} />
+  }
+
+  return <OwnMcpConnections />
+}

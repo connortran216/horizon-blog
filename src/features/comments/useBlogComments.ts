@@ -8,6 +8,7 @@ import {
   startSiblingPageLoad,
   upsertSiblingComment,
 } from './comments.reducer'
+import { removalErrorState, type RemovalErrorState } from './commentRemoval.logic'
 import { getCommentsService } from './comments.dependencies'
 import { Comment, CommentDiscussion, RemoveCommentResult, SiblingPageState } from './comments.types'
 
@@ -16,8 +17,15 @@ interface UseBlogCommentsOptions {
   enabled?: boolean
 }
 
+/** What the last failed write says. Removal keeps its kind and wording; the rest is one message. */
+export type CommentMutationError =
+  | { action: 'save'; message: string }
+  | ({ action: 'remove' } & RemovalErrorState)
+
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback
+
+const saveError = (message: string): CommentMutationError => ({ action: 'save', message })
 
 const createSubmissionId = (): string => {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
@@ -46,7 +54,7 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
   const [topLevel, setTopLevel] = useState<SiblingPageState>(createSiblingPageState)
   const [replies, setReplies] = useState<Record<number, SiblingPageState>>({})
   const [discussion, setDiscussion] = useState<CommentDiscussion | null>(null)
-  const [mutationError, setMutationError] = useState<string | null>(null)
+  const [mutationError, setMutationError] = useState<CommentMutationError | null>(null)
   const [mutatingCommentId, setMutatingCommentId] = useState<number | null>(null)
   const [settingsLoading, setSettingsLoading] = useState(false)
   const pendingSubmissionIds = useRef(new Map<string, string>())
@@ -78,8 +86,9 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
   }, [])
 
   const loadPage = useCallback(
-    async (parentId: number | null, append: boolean) => {
-      if (!postId) return
+    /** Resolves `true` when the page loaded, `false` when it failed or there is no post. */
+    async (parentId: number | null, append: boolean): Promise<boolean> => {
+      if (!postId) return false
 
       const current = parentId === null ? topLevel : (replies[parentId] ?? createSiblingPageState())
       const cursor = append ? (current.nextCursor ?? undefined) : undefined
@@ -119,6 +128,7 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
             ),
           }))
         }
+        return true
       } catch (error) {
         const message = errorMessage(error, 'Failed to load comments.')
         if (parentId === null) {
@@ -129,6 +139,7 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
             [parentId]: failSiblingPageLoad(state[parentId] ?? createSiblingPageState(), message),
           }))
         }
+        return false
       }
     },
     [postId, replies, service, topLevel],
@@ -198,7 +209,7 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
         return comment
       } catch (error) {
         const message = errorMessage(error, 'Failed to create comment.')
-        setMutationError(message)
+        setMutationError(saveError(message))
         throw error
       }
     },
@@ -213,7 +224,7 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
       try {
         updateCommentEverywhere(await service.updateComment(postId, commentId, content))
       } catch (error) {
-        setMutationError(errorMessage(error, 'Failed to update comment.'))
+        setMutationError(saveError(errorMessage(error, 'Failed to update comment.')))
         throw error
       } finally {
         setMutatingCommentId(null)
@@ -233,8 +244,8 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
           .flatMap((page) => page.items)
           .find((item) => item.id === commentId)?.parentId ??
         null
-      try {
-        const result: RemoveCommentResult = await service.removeComment(postId, commentId)
+
+      const applyRemoval = (result: RemoveCommentResult) => {
         setTopLevel((state) => applyCommentRemoval(state, result))
         setReplies((state) => {
           const next = { ...state }
@@ -266,17 +277,38 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
             ),
           }))
         }
-        setDiscussion((state) =>
-          state ? { ...state, commentCount: Math.max(0, state.commentCount - 1) } : state,
-        )
+      }
+
+      try {
+        const result: RemoveCommentResult = await service.removeComment(postId, commentId)
+        applyRemoval(result)
+        // A comment kept as a tombstone is still counted by the backend.
+        if (!result.retainTombstone) {
+          setDiscussion((state) =>
+            state ? { ...state, commentCount: Math.max(0, state.commentCount - 1) } : state,
+          )
+        }
       } catch (error) {
-        setMutationError(errorMessage(error, 'Failed to remove comment.'))
+        const failure = removalErrorState(error)
+        setMutationError({ action: 'remove', ...failure })
+        if (failure.kind === 'already-removed') {
+          // Someone else removed it first: show the same removed state, nothing to retry.
+          applyRemoval({ id: commentId, isRemoved: true, retainTombstone: true })
+          return
+        }
+        if (failure.kind === 'gone') {
+          setReplies({})
+          const reloaded = await loadPage(null, false)
+          // Announced only once the list really refreshed.
+          setMutationError({ action: 'remove', ...failure, reloaded })
+          return
+        }
         throw error
       } finally {
         setMutatingCommentId(null)
       }
     },
-    [postId, replies, service, topLevel.items],
+    [loadPage, postId, replies, service, topLevel.items],
   )
 
   const updateSettings = useCallback(
@@ -296,7 +328,7 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
             : state,
         )
       } catch (error) {
-        setMutationError(errorMessage(error, 'Failed to update comment settings.'))
+        setMutationError(saveError(errorMessage(error, 'Failed to update comment settings.')))
         throw error
       } finally {
         setSettingsLoading(false)

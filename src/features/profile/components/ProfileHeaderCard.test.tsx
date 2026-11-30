@@ -92,6 +92,17 @@ describe('the author workspace header', () => {
     expect(markup.indexOf('Edit profile')).toBeLessThan(markup.indexOf('Reading preferences'))
   })
 
+  it('links to AI agent connections beside the other identity actions', () => {
+    const linked = render({ aiAgentsPath: '/profile/connor/ai-agents' })
+
+    expect(linked).toContain('href="/profile/connor/ai-agents"')
+    expect(linked).toContain('AI agent connections')
+    expect(linked.indexOf('Reading preferences')).toBeLessThan(
+      linked.indexOf('AI agent connections'),
+    )
+    expect(markup).not.toContain('AI agent connections')
+  })
+
   it('offers the write control only to a profile the server says may write', () => {
     expect(markup).toContain('Write a blog')
 

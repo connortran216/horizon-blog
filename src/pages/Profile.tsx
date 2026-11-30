@@ -133,6 +133,11 @@ const Profile = () => {
             seriesCount={seriesCount}
             onOpenProfileEditor={handleOpenProfileEditor}
             onOpenReadingPreferences={readingPreferences.open}
+            aiAgentsPath={
+              profileUsername
+                ? `/profile/${encodeURIComponent(profileUsername)}/ai-agents`
+                : undefined
+            }
             onOpenAvatarPreview={onOpenAvatarPreview}
             onSelectAvatarFile={(file) => {
               void uploadAvatarFile(file)

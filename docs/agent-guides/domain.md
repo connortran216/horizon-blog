@@ -39,6 +39,7 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 
 - Runtime base URL is chosen by `getRuntimeConfig()`.
 - `BE_HOST` overrides backend host.
+- `BE_MCP_URL` sets the Writer MCP address shown on the AI agent connections page (the `BE_` prefix is what `vite.config.ts` exposes to the client). With none set, localhost development falls back to `http://127.0.0.1:8090/mcp`; elsewhere the page says the address is not configured yet.
 - Local development currently targets `https://blog-api.connortran.io.vn` unless configured otherwise.
 - `apiService` uses JSON by default, handles FormData uploads, parses JSON bodies, handles 204, and throws `ApiError` on non-2xx responses.
 - `apiService` reads the access token from the in-memory store, includes browser credentials, and retries an original request at most once after coordinated refresh.
@@ -104,6 +105,18 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 - Mark read never requests the count: opening an unread item lowers it locally (never below 0, never from 100), Mark all as read sets 0; the next poll corrects either. Mark all sends `up_to_id` of the newest loaded item.
 - Display groups are one per type + post + UTC day: the page merges groups the server left apart (another page, replies to different comments of one post). Opening a merged item marks each of its unread groups. A merged row shows the larger of the groups' actor counts (not a sum, which could count one person twice, since overlap is only known for the loaded actors). A post type whose post is gone is never merged and is plain text. Mark all as read is always bounded: `up_to_id` is the highest group id of the first page response (skipped kinds included), and the button is off when there is none. Post links use `toPublicPostPath` (comment types add `#comments`), the new-follower link uses `toPublicAuthorPath` for the first actor; an id a helper refuses leaves the item without that link.
 - Header layout: signed-in readers have the bell (a link to `/notifications`) from `sm` (681 px), after Write and before the account menu; guests see no bell and keep the language order button. Below `sm` the menu button is named "Open menu, {n} unread notifications" with a dot and the mobile menu lists "Notifications ({n})" first. Badge: nothing for 0, the number to 99, "99+" for 100. A polite live region announces only a rise.
+
+## Comment Removal
+
+- Whoever manages the discussion (the post author) sees Remove on every visible comment (`can_remove`, `discussion.can_manage_comments`); the backend keeps `can_edit` for a comment's own author, so a removable comment the viewer cannot edit is moderation and gets its own confirmation copy (`removalKind`).
+- `DELETE /posts/{id}/comments/{comment_id}` answers 200 `{ id, is_removed, retain_tombstone }`. A comment with visible replies stays as a tombstone and is still counted, so the count drops only when `retain_tombstone` is false. 409 means already removed (shown as removed), 404 reloads the first page, 403 and 429 keep the dialog open with their own message (429 uses `Retry-After`).
+- Publish now lands on `/blog-editor/published?id=` rather than the public post; scheduling still returns to the profile.
+
+## AI Agent Connections
+
+- Connections belong to the signed-in user: `GET /users/me/mcp-connections` (at most 100, newest use first) and `DELETE /users/me/mcp-connections/{client_id}` (204; 404 means already disconnected and is treated as done, with a refetch). Any role may connect; an MCP token cannot manage connections (403 "Manage AI connections from the Horizon website").
+- Disconnecting revokes that app's access for this user: it stops working right away, drafts and posts it wrote stay, and connecting again needs a new approval. The list is never edited locally; it is refetched.
+- `client_name` and `redirect_host` are chosen by the app's registrant: render them as text only, with "via {host}" beside the name.
 
 ## Navbar Search
 

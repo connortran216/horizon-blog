@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
     canCreate: true,
     canManageComments: false,
   },
+  mutationError: null as unknown,
   topLevel: {
     items: [] as unknown[],
     nextCursor: null,
@@ -43,7 +44,7 @@ vi.mock('../useBlogComments', () => ({
     discussion: state.discussion,
     topLevel: state.topLevel,
     replies: {},
-    mutationError: null,
+    mutationError: state.mutationError,
     mutatingCommentId: null,
     settingsLoading: false,
     reload: vi.fn(),
@@ -69,6 +70,7 @@ const render = () =>
 describe('CommentSection reader states', () => {
   beforeEach(() => {
     state.user = null
+    state.mutationError = null
     state.discussion = {
       available: true,
       commentsOpen: true,
@@ -176,5 +178,76 @@ describe('CommentSection reader states', () => {
     state.discussion.commentCount = 1
 
     expect(render()).toContain('1 comment<')
+  })
+
+  it('shows the owner hint only when the viewer manages comments', () => {
+    expect(render()).not.toContain('You can remove comments on this post.')
+
+    state.discussion.canManageComments = true
+    expect(render()).toContain('You can remove comments on this post.')
+  })
+
+  it('renders the removal error message instead of the save headline', () => {
+    state.mutationError = {
+      action: 'remove',
+      kind: 'forbidden',
+      message: "You can't remove this comment.",
+    }
+    const markup = render()
+
+    expect(markup).toContain('You can&#x27;t remove this comment.')
+    expect(markup).not.toContain('That comment could not be saved')
+
+    state.mutationError = { action: 'save', message: 'nope' }
+    expect(render()).toContain('That comment could not be saved')
+  })
+
+  it('announces Comments updated after the first page reloads on a 404', () => {
+    state.mutationError = {
+      action: 'remove',
+      kind: 'gone',
+      reloaded: true,
+      message: 'This comment is no longer here.',
+    }
+    const markup = render()
+
+    expect(markup).toMatch(/<span role="status" aria-live="polite"[^>]*>Comments updated\.<\/span>/)
+    expect(markup).toContain('This comment is no longer here.')
+  })
+
+  it('does not announce Comments updated when the reload has not succeeded', () => {
+    state.mutationError = {
+      action: 'remove',
+      kind: 'gone',
+      message: 'This comment is no longer here.',
+      reloaded: false,
+    }
+
+    expect(render()).not.toContain('Comments updated.')
+  })
+
+  it('renders a removed comment with the existing removed state after an author removal', () => {
+    state.user = { id: 1, username: 'author' }
+    state.discussion.canManageComments = true
+    state.topLevel.items = [
+      {
+        id: 4,
+        parentId: null,
+        depth: 0,
+        content: null,
+        author: null,
+        createdAt: '2026-07-27T10:00:00Z',
+        editedAt: null,
+        isRemoved: true,
+        replyCount: 1,
+        canEdit: false,
+        canRemove: false,
+        canReply: false,
+      },
+    ]
+    const markup = render()
+
+    expect(markup).toContain('This comment was removed.')
+    expect(markup).not.toContain('>Remove<')
   })
 })

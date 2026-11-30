@@ -223,4 +223,20 @@ describe('comments service', () => {
       message: 'The comments API returned an invalid reply depth.',
     })
   })
+
+  it('keeps Retry-After on the error it throws for a failed removal', async () => {
+    const repository = new FakeCommentsRepository()
+    repository.removeResult = {
+      success: false,
+      error: 'slow down',
+      statusCode: 429,
+      retryAfterMs: 5000,
+    }
+    const service = new CommentsService(repository)
+
+    await expect(service.removeComment(76, 4)).rejects.toMatchObject({
+      status: 429,
+      retryAfterMs: 5000,
+    })
+  })
 })

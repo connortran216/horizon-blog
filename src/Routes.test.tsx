@@ -70,6 +70,7 @@ describe('route permission matrix', () => {
   it.each([
     ['/blog-editor', MEMBER],
     ['/blog-editor/publish', MEMBER],
+    ['/blog-editor/published', MEMBER],
     ['/analytics', MEMBER],
     ['/analytics/blog/7', MEMBER],
     ['/admin/access', AUTHOR],
@@ -81,6 +82,7 @@ describe('route permission matrix', () => {
 
   it.each([
     ['/blog-editor', AUTHOR],
+    ['/blog-editor/published', AUTHOR],
     ['/analytics', AUTHOR],
     ['/analytics/blog/7', AUTHOR],
     ['/admin/access', ADMIN],
@@ -146,6 +148,14 @@ describe('route permission matrix', () => {
     expect(landed.where).toBe('/login')
     // Sign-in is the whole requirement: a member with no other permission gets in.
     expect(renderAt('/notifications', MEMBER)).not.toContain(DENIAL)
+  })
+
+  it('guards /profile/:username/ai-agents behind sign-in', async () => {
+    const landed = await guestLandsOn('/profile/reader/ai-agents')
+
+    expect(landed.where).toBe('/login')
+    // Sign-in is the whole requirement: connecting an agent is open to every role.
+    expect(renderAt('/profile/reader/ai-agents', MEMBER)).not.toContain(DENIAL)
   })
 
   it.each(['/profile/reader', '/profile/reader/blog/7'])(

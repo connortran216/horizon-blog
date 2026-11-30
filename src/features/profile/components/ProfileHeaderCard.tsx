@@ -21,7 +21,7 @@
  * slot; it is not told the permission and cannot infer one.
  */
 
-import { FiArrowRight, FiEdit3, FiMaximize2, FiSliders } from 'react-icons/fi'
+import { FiArrowRight, FiCpu, FiEdit3, FiMaximize2, FiSliders } from 'react-icons/fi'
 
 import {
   ActionLink,
@@ -54,6 +54,8 @@ interface ProfileHeaderCardProps {
   onOpenProfileEditor: () => void
   /** Opens the reading preferences dialog (topics, language order, theme). */
   onOpenReadingPreferences: () => void
+  /** The owner's AI agent connections page; the link is offered when this is given. */
+  aiAgentsPath?: string
   onOpenAvatarPreview: () => void
   onSelectAvatarFile: (file: File) => void
 }
@@ -73,6 +75,7 @@ const ProfileHeaderCard = ({
   onOpenReadingPreferences,
   onOpenAvatarPreview,
   onSelectAvatarFile,
+  aiAgentsPath,
 }: ProfileHeaderCardProps) => {
   const canWrite = can(profile?.authorization, 'content:manage:own')
 
@@ -174,6 +177,16 @@ const ProfileHeaderCard = ({
           >
             Reading preferences
           </Button>
+          {aiAgentsPath ? (
+            <ActionLink
+              to={aiAgentsPath}
+              standalone
+              iconStart={<FiCpu aria-hidden="true" />}
+              data-profile-action="ai-agents"
+            >
+              AI agent connections
+            </ActionLink>
+          ) : null}
         </Stack>
       }
       actions={
