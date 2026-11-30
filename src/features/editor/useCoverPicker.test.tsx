@@ -16,6 +16,9 @@ vi.mock('./cover.api', async (importOriginal) => ({
   setPostCover: api.setPostCover,
 }))
 
+const blog = vi.hoisted(() => ({ invalidateCurrentUserPost: vi.fn() }))
+vi.mock('../../core', () => ({ getBlogService: () => blog }))
+
 const media = vi.hoisted(() => ({ resolveMediaSources: vi.fn() }))
 vi.mock('../media/media.api', () => ({ resolveMediaSources: media.resolveMediaSources }))
 
@@ -51,6 +54,7 @@ describe('useCoverPicker', () => {
     vi.useFakeTimers()
     auth.user = { id: 3 }
     api.setPostCover.mockReset()
+    blog.invalidateCurrentUserPost.mockReset()
     media.resolveMediaSources.mockReset().mockResolvedValue({})
     onSaved = vi.fn()
     onPostMissing = vi.fn()
@@ -92,6 +96,15 @@ describe('useCoverPicker', () => {
     expect(onSaved).toHaveBeenCalledWith(5)
     expect(latest.status).toBe('saved')
     expect(latest.saving).toBe(false)
+  })
+
+  it('invalidates the cached owner copy of the post after a saved cover', async () => {
+    api.setPostCover.mockResolvedValue({ postId: 7, coverMediaId: 5, coverImage: 'media://5' })
+    await mount()
+
+    await act(async () => latest.choose(5))
+
+    expect(blog.invalidateCurrentUserPost).toHaveBeenCalledWith('7')
   })
 
   it('restores the previous choice when the save fails', async () => {

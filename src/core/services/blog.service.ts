@@ -257,6 +257,10 @@ export class BlogService implements IBlogService {
     throw new ApiError('Author not found', 404)
   }
 
+  invalidateCurrentUserPost(postId: string): void {
+    this.repository.invalidateCurrentUserPost(postId)
+  }
+
   invalidatePublicAuthorProfile(authorId: string): void {
     this.repository.invalidatePublicAuthorProfile(authorId)
   }

@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { useAuth } from '../../context/AuthContext'
+import { getBlogService } from '../../core'
 import { resolveMediaSources, type ResolvedMediaSource } from '../media/media.api'
 import { setPostCover } from './cover.api'
 import {
@@ -34,7 +35,7 @@ interface View {
   blocked: boolean
   /** Media the backend said this post no longer holds. */
   gone: number[]
-  /** Counts "reload" requests, so thumbnails are asked for again. */
+  /** Changes when the candidate list is re-derived after a 404, so the effect re-runs. */
   reloads: number
 }
 
@@ -146,6 +147,8 @@ export const useCoverPicker = ({
 
       setPostCover(postId, mediaId, { signal: abort.signal })
         .then((saved) => {
+          // The server changed, so the cached owner copy is stale whoever is looking now.
+          getBlogService().invalidateCurrentUserPost(String(postId))
           if (mine !== epoch.current) return
           busy.current = false
           latest.current.onSaved(saved.coverMediaId)

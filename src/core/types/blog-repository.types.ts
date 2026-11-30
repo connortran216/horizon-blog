@@ -79,6 +79,7 @@ export interface IBlogRepository {
   ): Promise<RepositoryResult<BlogPostSummary[]>>
   getCurrentUserPostById(id: string): Promise<RepositoryResult<PublicPostRecord>>
   getPublicAuthorProfile(authorId: string): Promise<RepositoryResult<PublicAuthor>>
+  invalidateCurrentUserPost(postId: string): void
   invalidatePublicAuthorProfile(authorId: string): void
   getPublicAuthorPosts(
     authorId: string,

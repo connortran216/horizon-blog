@@ -112,6 +112,8 @@ export interface IBlogService {
   getPopularTags(limit?: number): Promise<PublicPostTag[]>
   resolveAuthorIdBySlug(slug: string): Promise<string>
   getPublicAuthorProfile(authorId: string): Promise<PublicAuthor>
+  /** Forget the cached owner copy of a post, after a write the cache cannot see (the cover). */
+  invalidateCurrentUserPost(postId: string): void
   invalidatePublicAuthorProfile(authorId: string): void
   getPublicAuthorPosts(
     authorId: string,
