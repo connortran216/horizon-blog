@@ -50,6 +50,7 @@ function render(overrides: Partial<Parameters<typeof ProfileHeaderCard>[0]> = {}
           articleCount={4}
           draftCount={2}
           onOpenProfileEditor={vi.fn()}
+          onOpenReadingPreferences={vi.fn()}
           onOpenAvatarPreview={vi.fn()}
           onSelectAvatarFile={vi.fn()}
           {...overrides}
@@ -83,6 +84,12 @@ describe('the author workspace header', () => {
     expect(editStart).toBeGreaterThan(-1)
     expect(editButton).toContain('data-profile-action="edit"')
     expect(editButton).not.toContain('data-profile-action="primary"')
+  })
+
+  it('offers Reading preferences to the owner beside Edit profile', () => {
+    expect(markup).toContain('Reading preferences')
+    expect(markup).toContain('data-profile-action="reading-preferences"')
+    expect(markup.indexOf('Edit profile')).toBeLessThan(markup.indexOf('Reading preferences'))
   })
 
   it('offers the write control only to a profile the server says may write', () => {
