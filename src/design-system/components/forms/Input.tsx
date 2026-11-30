@@ -39,6 +39,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(pro
       borderColor={style.borderColor}
       transition={style.transition}
       {...(aria?.control ?? {})}
+      /*
+       * Chakra derives `aria-invalid` from its own `isInvalid` and writes it after every other
+       * prop, so the Field's `aria-invalid` above would be dropped without this.
+       */
+      isInvalid={aria?.control['aria-invalid'] === true}
       {...props}
     />
   )

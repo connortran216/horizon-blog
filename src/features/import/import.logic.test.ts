@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError, ApiTimeoutError } from '../../core/services/api.service'
 import {
   FILE_EMPTY_TEXT,
+  FILE_REFUSED_TEXT,
   FILE_TYPE_TEXT,
   GENERIC_FAILURE_TEXT,
   IMPORT_FILE_MAX_BYTES,
@@ -61,6 +62,14 @@ describe('validateImportUrl', () => {
 
     expect(validateImportUrl(base + 'a'.repeat(2049 - base.length))).toBe(URL_TOO_LONG_TEXT)
     expect(validateImportUrl(base + 'a'.repeat(2048 - base.length))).toBeNull()
+  })
+
+  it('measures the length in bytes, as the server does', () => {
+    // 1120 characters, 2220 bytes.
+    expect(validateImportUrl(`https://example.com/${'\u00e9'.repeat(1100)}`)).toBe(
+      URL_TOO_LONG_TEXT,
+    )
+    expect(validateImportUrl(`https://example.com/${'a'.repeat(1100)}`)).toBeNull()
   })
 
   it('judges the trimmed value', () => {
@@ -193,7 +202,7 @@ describe('rateLimitText', () => {
 })
 
 describe('importFailure', () => {
-  it('shows the server sentence for 400, 413, 415 and 422, by status', () => {
+  it('shows the server sentence for 413, 415 and a link 400 under the field, by status', () => {
     for (const status of [400, 413, 415]) {
       expect(importFailure(new ApiError('Their sentence', status))).toEqual({
         kind: 'field',
@@ -204,6 +213,26 @@ describe('importFailure', () => {
       kind: 'rejected',
       message: 'Could not import this address',
     })
+  })
+
+  it('shows a file 400 for the form as a whole: three different refusals share it', () => {
+    for (const message of [
+      'file is required',
+      'The file must be UTF-8 text',
+      'original_url must be a public http or https address',
+    ]) {
+      expect(importFailure(new ApiError(message, 400), 'file')).toEqual({
+        kind: 'rejected',
+        message,
+      })
+    }
+    expect(importFailure(new ApiError('HTTP 400', 400), 'file')).toEqual({
+      kind: 'rejected',
+      message: FILE_REFUSED_TEXT,
+    })
+    // 413 and 415 name the file and stay under its field.
+    expect(importFailure(new ApiError('x', 413), 'file').kind).toBe('field')
+    expect(importFailure(new ApiError('x', 415), 'file').kind).toBe('field')
   })
 
   it('falls back to its own sentence when the answer was not a message', () => {

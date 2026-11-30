@@ -32,6 +32,7 @@ export const URL_PORT_TEXT = 'Only the standard web ports can be used.'
 export const URL_TOO_LONG_TEXT = 'This address is too long.'
 export const FILE_TYPE_TEXT = 'Choose a .md, .markdown or .txt file.'
 export const FILE_EMPTY_TEXT = 'This file is empty.'
+export const FILE_REFUSED_TEXT = "We couldn't import this file. Check it and try again."
 export const FILE_REQUIRED_TEXT = 'Choose a Markdown file to import.'
 export const OWNERSHIP_REQUIRED_TEXT = 'Confirm that you wrote this article to import it.'
 export const TIMEOUT_TEXT =
@@ -53,7 +54,8 @@ const isHttpAddress = (url: URL): boolean => url.protocol === 'http:' || url.pro
 const validateAddress = (value: string): FieldError => {
   const address = value.trim()
   if (address.length === 0) return URL_INVALID_TEXT
-  if (address.length > IMPORT_URL_MAX_LENGTH) return URL_TOO_LONG_TEXT
+  // The server counts bytes, so a non-ASCII address is measured the same way.
+  if (new TextEncoder().encode(address).length > IMPORT_URL_MAX_LENGTH) return URL_TOO_LONG_TEXT
 
   let url: URL
   try {
@@ -241,11 +243,17 @@ const FIELD_FALLBACK: Record<number, string> = {
  * What a failed request means for the page. Decided by status and headers; the message text is only
  * shown, never branched on.
  */
-export const importFailure = (error: unknown): ImportFailure => {
+export const importFailure = (error: unknown, route: 'link' | 'file' = 'link'): ImportFailure => {
   if (error instanceof ApiTimeoutError) return { kind: 'timeout', message: TIMEOUT_TEXT }
   if (error instanceof ApiError) {
     switch (error.status) {
       case 400:
+        // The file route answers 400 for a missing file, a file that is not UTF-8 and an
+        // original address that is not public, and the three cannot be told apart without
+        // reading the message. So it is shown for the form as a whole, not under one field.
+        return route === 'file'
+          ? { kind: 'rejected', message: serverText(error, FILE_REFUSED_TEXT) }
+          : { kind: 'field', message: serverText(error, FIELD_FALLBACK[400]) }
       case 413:
       case 415:
         return { kind: 'field', message: serverText(error, FIELD_FALLBACK[error.status]) }

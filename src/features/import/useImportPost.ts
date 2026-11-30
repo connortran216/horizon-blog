@@ -238,7 +238,7 @@ export const useImportPost = ({ api = defaultApi }: { api?: ImportApi } = {}) =>
         if (mine !== epoch.current || abort.signal.aborted || isAbort(error)) return
         inFlight.current = false
         stopTicker()
-        const failure = importFailure(error)
+        const failure = importFailure(error, isLink ? 'link' : 'file')
         if (failure.kind === 'unauthorized') {
           // The session flow signs the writer out; the route's guard takes over from there.
           patch(forKey, { phase: 'idle', failure: undefined })

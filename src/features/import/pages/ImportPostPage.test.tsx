@@ -8,6 +8,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../../core/services/api.service'
+import { permissionMessage } from '../../../design-system'
 import theme from '../../../theme/horizon'
 import type { useImportPost } from '../useImportPost'
 import ImportPostPage, { ImportPostView } from './ImportPostPage'
@@ -53,6 +54,14 @@ const render = (value: Model) =>
       <ImportPostView model={value} />
     </ChakraProvider>,
   )
+
+/** Markup as a document, to ask what an attribute really is. */
+const dom = (markup: string): HTMLElement => {
+  const host = document.createElement('div')
+  host.innerHTML = markup
+
+  return host
+}
 
 /** The opening tag of the Import button, the form's only submit button. */
 const importTag = (markup: string): string => {
@@ -123,7 +132,12 @@ describe('ImportPostView', () => {
       /<p[^>]*role="status"[^>]*aria-live="polite"[^>]*>Bringing the images over</,
     )
     expect(markup).toContain('Stop waiting')
-    expect(markup).toMatch(/<input[^>]*disabled/)
+    // Inputs lock while waiting and are live otherwise (a checkbox's aria-disabled="false" is not this).
+    expect(dom(markup).querySelector<HTMLInputElement>('input[type="url"]')?.disabled).toBe(true)
+    expect(
+      dom(render(model())).querySelector<HTMLInputElement>('input[type="url"]')?.disabled,
+    ).toBe(false)
+    expect(markup).not.toContain('Fetching the page')
   })
 
   it('renders the aborted notice and the draft hint', () => {
@@ -133,25 +147,40 @@ describe('ImportPostView', () => {
     expect(markup).not.toContain('Stop waiting<')
   })
 
-  it('renders the 429 wait, the field errors and the page errors', () => {
-    expect(
+  it('renders the wait as a countdown from the time left, not from the first sentence', () => {
+    const wait = (waitMs: number, kind: 'rate-limited' | 'busy' = 'rate-limited') =>
       render(
         model({
           inWait: true,
+          waitMs,
           phase: 'error',
-          failure: {
-            kind: 'rate-limited',
-            message: 'You can import again in 5 minutes.',
-            waitMs: 3e5,
-          },
+          failure: { kind, message: 'Said once at the start.', waitMs: 300_000 },
         }),
-      ),
-    ).toContain('You can import again in 5 minutes.')
-    expect(
+      )
+    const shown = (markup: string) => dom(markup).querySelector('[data-import-wait]')?.textContent
+
+    expect(shown(wait(300_000))).toBe('You can import again in 5 minutes.')
+    expect(shown(wait(61_000))).toBe('You can import again in 2 minutes.')
+    expect(shown(wait(30_000))).toBe('You can import again in 30 seconds.')
+    expect(shown(wait(4000, 'busy'))).toBe('Imports are busy right now. Try again in 4 seconds.')
+    // The live region carries the opening sentence only; the countdown itself is not announced.
+    const live = dom(wait(30_000)).querySelector('[role="status"]:not([data-import-stage])')
+    expect(live?.textContent).toBe('Said once at the start.')
+    expect(dom(wait(30_000)).querySelector('[data-import-wait]')?.closest('[aria-live]')).toBeNull()
+  })
+
+  it('renders the field errors and the page errors', () => {
+    const idle = dom(render(model()))
+    expect(idle.querySelector('[role="alert"]')).toBeNull()
+
+    const field = dom(
       render(
         model({ errors: { url: 'Their sentence', file: null, originalUrl: null, owned: null } }),
       ),
-    ).toMatch(/role="alert"[^>]*>.*Their sentence/)
+    )
+    expect(field.querySelector('[role="alert"]')?.textContent).toBe('Their sentence')
+    expect(field.querySelector('input[type="url"]')?.getAttribute('aria-invalid')).toBe('true')
+
     expect(
       render(
         model({
@@ -162,7 +191,7 @@ describe('ImportPostView', () => {
     ).toContain('Could not import this address')
     expect(
       render(model({ phase: 'error', failure: { kind: 'forbidden', message: 'x' } })),
-    ).toContain('permission')
+    ).toContain(permissionMessage('import posts'))
   })
 })
 

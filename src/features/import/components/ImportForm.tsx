@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useRef, type ChangeEvent, type FormEvent } from 'react'
-import { Box, Tab, TabList, TabPanel, TabPanels, Tabs } from '@chakra-ui/react'
+import { Box, Tab, TabList, TabPanel, TabPanels, Tabs, VisuallyHidden } from '@chakra-ui/react'
 
 import {
   Button,
@@ -29,7 +29,7 @@ import {
   Text,
 } from '../../../design-system'
 import { componentTokens, radii, space } from '../../../theme/tokens'
-import { IMPORT_FILE_ACCEPT } from '../import.logic'
+import { IMPORT_FILE_ACCEPT, busyText, rateLimitText } from '../import.logic'
 import type { useImportPost } from '../useImportPost'
 import { ImportWaiting } from './ImportWaiting'
 
@@ -187,9 +187,15 @@ export const ImportForm = ({ model }: ImportFormProps) => {
         {waiting ? <ImportWaiting stageText={model.stageText} onStop={model.stop} /> : null}
 
         {failure && waitKind ? (
-          <Text recipe="metadata" role="status" aria-live="polite">
-            {failure.message}
-          </Text>
+          <>
+            {/* Said once, when the wait starts; the visible countdown below is not a live region. */}
+            <VisuallyHidden role="status" aria-live="polite">
+              {failure.message}
+            </VisuallyHidden>
+            <Text recipe="metadata" data-import-wait>
+              {failure.kind === 'busy' ? busyText(model.waitMs) : rateLimitText(model.waitMs)}
+            </Text>
+          </>
         ) : null}
         {failure && failure.kind === 'forbidden' ? (
           <PermissionState deniedAction="import posts" align="start" />

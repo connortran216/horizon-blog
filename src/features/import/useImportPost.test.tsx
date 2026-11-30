@@ -267,6 +267,28 @@ describe('useImportPost', () => {
     }
   })
 
+  it('shows a 400 on the file route for the form as a whole, and 413 under the file field', async () => {
+    await mount()
+    await fillFile()
+    api.importFromMarkdown.mockRejectedValueOnce(
+      new ApiError('original_url must be a public http or https address', 400),
+    )
+    await submit()
+
+    expect(latest.failure).toEqual({
+      kind: 'rejected',
+      message: 'original_url must be a public http or https address',
+    })
+    expect(latest.errors.file).toBeNull()
+    expect(latest.errors.originalUrl).toBeNull()
+
+    await act(async () => latest.setFile(markdown('again.md')))
+    api.importFromMarkdown.mockRejectedValueOnce(new ApiError('Too big', 413))
+    await submit()
+    expect(latest.errors.file).toBe('Too big')
+    expect(latest.failure).toBeUndefined()
+  })
+
   it('shows the server message for 422 as the page error', async () => {
     await mount()
     await fillLink()
@@ -296,7 +318,11 @@ describe('useImportPost', () => {
     expect(api.importFromUrl).toHaveBeenCalledTimes(1)
     expect(api.importFromMarkdown).not.toHaveBeenCalled()
 
-    await advance(299_000)
+    // The wait counts down on screen: the time left falls with the clock.
+    await advance(240_000)
+    expect(latest.waitMs).toBeGreaterThan(0)
+    expect(latest.waitMs).toBeLessThanOrEqual(60_000)
+    await advance(59_000)
     expect(latest.inWait).toBe(true)
     await submit()
     expect(api.importFromMarkdown).not.toHaveBeenCalled()
