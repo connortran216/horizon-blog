@@ -42,6 +42,9 @@ import { MorphIcon } from '../../design-system/motion'
 import { componentTokens, layout, space, transitionFor } from '../../theme/tokens'
 import NavbarSearch from '../../features/search/components/NavbarSearch'
 import SearchPanel from '../../features/search/components/SearchPanel'
+import { NotificationBell } from '../../features/notifications/components/NotificationBell'
+import { useNotificationCount } from '../../features/notifications/NotificationCountContext'
+import { badgeText, menuButtonLabel } from '../../features/notifications/notificationCount.logic'
 import { useAccountPreferences } from '../../context/AccountPreferencesContext'
 import { useAuth } from '../../context/AuthContext'
 import { getBlogService, toPublicPostPath } from '../../core'
@@ -76,6 +79,7 @@ const Navbar = () => {
   useOutsideClick({ ref: headerRef, handler: onClose, enabled: isOpen })
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const { user, logout } = useAuth()
+  const { count: unread } = useNotificationCount()
   const { chooseTheme } = useAccountPreferences()
   const navigate = useNavigate()
   const location = useLocation()
@@ -273,9 +277,28 @@ const Navbar = () => {
             <Flex alignItems="center" gap={{ base: space[4], sm: space[8] }} minW={0}>
               <IconButton
                 ref={menuTriggerRef}
-                label={isOpen ? 'Close menu' : 'Open menu'}
+                label={menuButtonLabel(isOpen, user ? unread : 0)}
                 tone="quiet"
-                icon={<MorphIcon name={isOpen ? 'close' : 'menu'} />}
+                icon={
+                  <Box as="span" position="relative" display="inline-flex">
+                    <MorphIcon name={isOpen ? 'close' : 'menu'} />
+                    {user && unread > 0 && !isOpen ? (
+                      <Box
+                        as="span"
+                        aria-hidden="true"
+                        data-unread-dot
+                        position="absolute"
+                        top={0}
+                        insetInlineEnd={0}
+                        transform="translate(50%, -50%)"
+                        w={space[2]}
+                        h={space[2]}
+                        borderRadius="full"
+                        bg={componentTokens.control.solidBg}
+                      />
+                    ) : null}
+                  </Box>
+                }
                 display={{ sm: 'none' }}
                 onClick={onToggle}
                 aria-expanded={isOpen}
@@ -368,6 +391,8 @@ const Navbar = () => {
                 </Button>
               ) : null}
 
+              {user ? <NotificationBell display={{ base: 'none', sm: 'inline-flex' }} /> : null}
+
               {user ? (
                 <UserMenu user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} />
               ) : (
@@ -399,6 +424,11 @@ const Navbar = () => {
               <SearchPanel onDone={onClose} />
             </Box>
             <Stack as="nav" aria-label="Site" gap={1}>
+              {user ? (
+                <NavItem to="/notifications" onClick={onClose} justifyContent="start">
+                  Notifications{unread > 0 ? ` (${badgeText(unread)})` : ''}
+                </NavItem>
+              ) : null}
               {SITE_LINKS.map((link) => (
                 <NavItem key={link.path} to={link.path} onClick={onClose} justifyContent="start">
                   {link.name}

@@ -435,6 +435,60 @@ describe('the language order control for signed-in readers', () => {
   })
 })
 
+describe('the notifications bell in the header', () => {
+  const signedIn = { id: 1, username: 'reader' } as unknown as User
+  const bellTag = (html: string) => html.match(/<a [^>]*href="\/notifications"[^>]*>/)?.[0]
+
+  it('shows the bell only to a signed-in reader and only from sm', () => {
+    authState.user = null
+    expect(render(<Navbar />)).not.toContain('aria-label="Notifications')
+
+    authState.user = signedIn
+    try {
+      const html = render(<Navbar />)
+      const tag = bellTag(html)
+
+      expect(tag).toBeDefined()
+      expect(tag).toContain('aria-label="Notifications"')
+      const cls = tag!
+        .match(/class="([^"]+)"/)![1]
+        .split(' ')
+        .find((token) => token.startsWith('css-'))!
+      const escaped = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const base = html.match(new RegExp(`(?<!\\{)\\.${escaped}\\{[^}]*\\}`))?.[0] ?? ''
+      const media =
+        html.match(
+          new RegExp(`@media screen and \\(min-width: 681px\\)\\{\\.${escaped}\\{[^}]*\\}\\}`),
+        )?.[0] ?? ''
+
+      // Not in the bar below sm (the menu button carries the dot); inline-flex only from sm.
+      expect(base).toContain('display:none')
+      expect(base).not.toContain('display:inline-flex')
+      expect(base).toContain('min-width:44px')
+      expect(base).toContain('min-height:44px')
+      expect(media).toContain('display:inline-flex')
+    } finally {
+      authState.user = null
+    }
+  })
+
+  it('places the bell after Write and before the account menu', () => {
+    authState.user = signedIn
+    try {
+      const html = render(<Navbar />)
+      const write = html.indexOf('href="/write"')
+      const bell = html.indexOf('href="/notifications"')
+      const account = html.indexOf('aria-label="Account menu for reader"')
+
+      expect(write).toBeGreaterThan(-1)
+      expect(bell).toBeGreaterThan(write)
+      expect(account).toBeGreaterThan(bell)
+    } finally {
+      authState.user = null
+    }
+  })
+})
+
 describe('the search control in the header', () => {
   it('hides the search button below sm and shows it from sm', () => {
     authState.user = null

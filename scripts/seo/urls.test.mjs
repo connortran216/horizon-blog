@@ -352,6 +352,21 @@ describe('SEO URL policy', () => {
     }
   });
 
+  it('treats /notifications as private and noindex-nofollow', () => {
+    expect(classifyRoute(new URL('https://example.com/notifications'))).toEqual({
+      kind: 'private',
+      indexing: 'noindex-nofollow',
+      canonicalPath: undefined,
+    });
+  });
+
+  it('treats /notifications/ the same', () => {
+    expect(classifyRoute(new URL('https://example.com/notifications/'))).toMatchObject({
+      kind: 'private',
+      indexing: 'noindex-nofollow',
+    });
+  });
+
   it('marks private routes noindex and unknown or invalid routes missing', () => {
     for (const pathname of [
       '/login',
