@@ -53,6 +53,16 @@ export const cleanText = (value, max) => {
 };
 
 /**
+ * @param {string} value
+ * @returns {boolean} true for whitespace and control characters
+ */
+const hasUnsafeCharacter = (value) =>
+  Array.from(value).some((character) => {
+    const code = character.charCodeAt(0);
+    return code <= 0x20 || code === 0x7f;
+  });
+
+/**
  * Parses an absolute http(s) address with no user info and no explicit port.
  * @param {unknown} value
  * @param {{ httpsOnly?: boolean }} [options]
