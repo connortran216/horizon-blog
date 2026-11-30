@@ -204,6 +204,9 @@ const BlogEditorPage = () => {
   const importReport =
     isImportReport(stateReport) && stateReport.postId === postId ? stateReport : null
   const scheduledAt = post?.scheduled_publish_at
+  // Import leaves the page, so it is offered only while there is no text it could take with it.
+  const hasTypedContent =
+    editorContent.title.trim().length > 0 || editorContent.contentMarkdown.trim().length > 0
 
   return (
     <ContentContainer>
@@ -220,7 +223,7 @@ const BlogEditorPage = () => {
               Drafts save automatically while you work. Use tags to keep related writing connected,
               then switch to preview or split to check the final reading rhythm before you publish.
             </Text>
-            {hasExistingDraft ? null : (
+            {hasExistingDraft || hasTypedContent ? null : (
               <ActionLink
                 to="/blog-editor/import"
                 standalone

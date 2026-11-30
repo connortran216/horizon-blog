@@ -559,7 +559,7 @@ describe('BlogReaderFrame', () => {
       const anchor = anchorFor(markup, 'https://www.dev.to/me/original-post?x=1')
 
       const text = markup.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, '')
-      expect(text).toContain('First published at dev.to')
+      expect(text).toContain('First published at dev.to (opens in a new tab)')
       expect(anchor).toMatch(/^<a /)
       expect(anchor).toContain('rel="nofollow noopener noreferrer"')
       expect(anchor).toContain('target="_blank"')

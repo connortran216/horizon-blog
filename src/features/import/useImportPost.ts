@@ -307,6 +307,8 @@ export const useImportPost = ({ api = defaultApi }: { api?: ImportApi } = {}) =>
     aborted: view.phase === 'aborted',
     abortedText: ABORTED_TEXT,
     ready: isReady(view),
+    /** The viewer this state belongs to, so a control can start over when it changes. */
+    viewerKey: key,
     errors: {
       url:
         view.tab === 'link'

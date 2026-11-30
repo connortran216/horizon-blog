@@ -123,6 +123,16 @@ describe('BlogEditorPage import', () => {
     expect(text()).not.toContain('Import a post')
   })
 
+  it('hides Import a post once text has been typed into a new draft', async () => {
+    await mountAt({
+      pathname: '/blog-editor',
+      state: { blog: { ...draft, id: 0, title: 'Typed so far' } },
+    })
+
+    expect(container.textContent).not.toContain('Import a post')
+    expect(container.querySelector('a[href="/blog-editor/import"]')).toBeNull()
+  })
+
   it('shows the import report from router state on the draft it is about', async () => {
     await mountAt({
       pathname: '/blog-editor',

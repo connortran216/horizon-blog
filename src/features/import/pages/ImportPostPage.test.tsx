@@ -37,6 +37,7 @@ const model = (patch: Partial<Model> = {}): Model => ({
   abortedText:
     'Stopped waiting. If the import had already finished, the draft is in your profile under Drafts.',
   ready: false,
+  viewerKey: '1',
   errors: { url: null, file: null, originalUrl: null, owned: null },
   setTab: vi.fn(),
   setUrl: vi.fn(),
@@ -195,6 +196,42 @@ describe('ImportPostView', () => {
   })
 })
 
+describe('the one status region', () => {
+  const regions = (value: Model) => dom(render(value)).querySelectorAll('[role="status"]')
+
+  it('is mounted empty before any message and is the only status region', () => {
+    const idle = regions(model())
+
+    expect(idle).toHaveLength(1)
+    expect(idle[0].textContent).toBe('')
+    expect(idle[0].hasAttribute('data-import-status')).toBe(true)
+  })
+
+  it('carries each message in the same element: stage, wait opening, stopped', () => {
+    const waiting = regions(model({ waiting: true, phase: 'waiting', stageText: 'Almost done.' }))
+    const wait = regions(
+      model({
+        inWait: true,
+        waitMs: 30_000,
+        phase: 'error',
+        failure: { kind: 'rate-limited', message: 'Opening sentence.', waitMs: 30_000 },
+      }),
+    )
+    const stopped = regions(
+      model({ aborted: true, phase: 'aborted', abortedText: 'Stopped waiting.' }),
+    )
+
+    for (const [found, text] of [
+      [waiting, 'Almost done.'],
+      [wait, 'Opening sentence.'],
+      [stopped, 'Stopped waiting.'],
+    ] as const) {
+      expect(found).toHaveLength(1)
+      expect(found[0].textContent).toBe(text)
+    }
+  })
+})
+
 describe('ImportPostPage', () => {
   let container: HTMLDivElement
   let root: Root
@@ -265,11 +302,34 @@ describe('ImportPostPage', () => {
     expect(api.importFromUrl).toHaveBeenCalledTimes(1)
     expect(importButton().textContent).toContain('Importing')
     expect(document.activeElement?.textContent).toBe('Stop waiting')
-    expect(q('[data-import-stage]').textContent).toBe('Fetching the page')
+    expect(q('[data-import-status]').textContent).toBe('Fetching the page')
     expect(q<HTMLInputElement>('input[type="url"]').disabled).toBe(true)
 
     await act(async () => resolve({ post: { id: 41 }, images: [] }))
     expect(where).toBe('/blog-editor')
+  })
+
+  it('clears the file input after reading it, shows the name, and starts over for another viewer', async () => {
+    await mount()
+    await act(
+      async () =>
+        Array.from(container.querySelectorAll('button[role="tab"]'))[1] instanceof HTMLElement &&
+        (container.querySelectorAll('button[role="tab"]')[1] as HTMLElement).click(),
+    )
+    const input = q<HTMLInputElement>('input[type="file"]')
+    const file = new File(['# Title'], 'My\u202Epost.md', { type: 'text/markdown' })
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })))
+
+    expect(input.value).toBe('')
+    expect(q('[data-import-file]').textContent).toContain('My\u202Epost.md')
+
+    auth.user = { id: 2 }
+    await mount()
+
+    expect(container.querySelector('[data-import-file]')).toBeNull()
+    expect(q<HTMLInputElement>('input[type="file"]')).not.toBe(input)
+    auth.user = { id: 1 }
   })
 
   it('ignores Import while something is missing and says what', async () => {

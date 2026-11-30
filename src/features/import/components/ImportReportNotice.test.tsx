@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import theme from '../../../theme/horizon'
+import { isImportReport, toImportReport } from '../import.logic'
 import type { ImportReport } from '../import.types'
 import { ImportReportNotice } from './ImportReportNotice'
 
@@ -56,6 +57,23 @@ describe('ImportReportNotice', () => {
 
     expect(markup).not.toMatch(/<(a|img)[\s>]/)
     expect(markup).toContain('&lt;img src=x onerror=alert(1)&gt;')
+  })
+
+  it('isolates a long or hostile source name in the headline', () => {
+    const long = 'a'.repeat(250)
+    const markup = render(report({ sourceLabel: long }))
+
+    expect(markup).toContain(`<bdi>${long}</bdi>`)
+
+    const cleaned = toImportReport(
+      { post: { id: 5 } as never, images: [] },
+      '\u202Efdp.md\n' + 'b'.repeat(400),
+    )
+    expect(cleaned.sourceLabel).not.toMatch(/[\u202e\n]/)
+    expect(cleaned.sourceLabel.length).toBeLessThanOrEqual(300)
+    expect(isImportReport(cleaned)).toBe(true)
+    expect(isImportReport(report({ sourceLabel: '\u202Eevil.md' }))).toBe(false)
+    expect(isImportReport(report({ sourceLabel: 'c'.repeat(301) }))).toBe(false)
   })
 
   it('says only "Imported as a draft" when nothing was skipped', () => {

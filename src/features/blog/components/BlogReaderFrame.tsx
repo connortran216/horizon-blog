@@ -31,7 +31,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Box, Link } from '@chakra-ui/react'
+import { Box, Link, VisuallyHidden } from '@chakra-ui/react'
 import { FiArrowLeft } from 'react-icons/fi'
 
 import {
@@ -441,6 +441,7 @@ const BlogReaderFrame = ({
                     transition={transitionFor('color', 'fast')}
                   >
                     {source.host}
+                    <VisuallyHidden> (opens in a new tab)</VisuallyHidden>
                   </Link>
                 </Text>
               ) : null}

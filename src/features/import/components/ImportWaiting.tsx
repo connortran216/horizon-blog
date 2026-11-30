@@ -4,22 +4,22 @@
  *
  * The server answers once, with no progress, so the stages are honest about time only ("Fetching
  * the page", then after 5 s "Bringing the images over", then after 20 s "Almost done"). Each stage
- * is spoken once, by a polite status region that is mounted with the first stage. Focus moves to
+ * is spoken once, by the form's one polite status region, which is mounted before any of them. Focus moves to
  * "Stop waiting" when the wait starts, so a keyboard writer who pressed Import can leave without
  * hunting for the control. Stopping abandons the request locally; the copy on the page afterwards
  * says the draft may still have been created.
  */
 
 import { useEffect, useRef } from 'react'
+import { Box } from '@chakra-ui/react'
 
 import { Button, InlineLoading, Reveal, Stack, Surface, Text } from '../../../design-system'
 
 export interface ImportWaitingProps {
-  stageText: string
   onStop: () => void
 }
 
-export const ImportWaiting = ({ stageText, onStop }: ImportWaitingProps) => {
+export const ImportWaiting = ({ onStop }: ImportWaitingProps) => {
   const stopRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -31,10 +31,17 @@ export const ImportWaiting = ({ stageText, onStop }: ImportWaitingProps) => {
       <Surface as="section" depth="flat" aria-label="Import in progress">
         <Stack gap={4}>
           <Stack direction="row" gap={3} align="center">
-            <InlineLoading task="the import" hideLabel />
-            <Text recipe="body" role="status" aria-live="polite" data-import-stage>
-              {stageText}
-            </Text>
+            {/* Decorative: the page's one status region says what stage the wait is in. */}
+            <Box aria-hidden="true">
+              <InlineLoading
+                task="the import"
+                hideLabel
+                role={undefined}
+                aria-live={undefined}
+                aria-atomic={undefined}
+              />
+            </Box>
+            <Text recipe="body">The import is running.</Text>
           </Stack>
           <Text recipe="metadata">
             Leaving this page does not undo an import that already started. Stop waiting only stops

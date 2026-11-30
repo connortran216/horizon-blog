@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useRef, type ChangeEvent, type FormEvent } from 'react'
-import { Box, Tab, TabList, TabPanel, TabPanels, Tabs, VisuallyHidden } from '@chakra-ui/react'
+import { Box, Tab, TabList, TabPanel, TabPanels, Tabs } from '@chakra-ui/react'
 
 import {
   Button,
@@ -77,12 +77,24 @@ export const ImportForm = ({ model }: ImportFormProps) => {
     model.submit()
   }
 
-  const chooseFile = (event: ChangeEvent<HTMLInputElement>) =>
+  const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
     model.setFile(event.target.files?.[0] ?? null)
+    // The file is kept in state; clearing the input lets the same file be picked again and
+    // still fire a change.
+    event.target.value = ''
+  }
 
   const locked = !waiting && (!model.ready || inWait)
   const failure = model.failure
   const waitKind = failure?.kind === 'rate-limited' || failure?.kind === 'busy'
+  // The one live region: mounted empty with the form, and only its text changes.
+  const status = waiting
+    ? model.stageText
+    : waitKind && failure
+      ? failure.message
+      : model.aborted
+        ? model.abortedText
+        : ''
 
   return (
     <Box as="form" noValidate onSubmit={submit} aria-label="Import a post">
@@ -131,8 +143,18 @@ export const ImportForm = ({ model }: ImportFormProps) => {
                   isDisabled={waiting}
                   isRequired
                 >
-                  <Input type="file" accept={IMPORT_FILE_ACCEPT} onChange={chooseFile} />
+                  <Input
+                    key={model.viewerKey}
+                    type="file"
+                    accept={IMPORT_FILE_ACCEPT}
+                    onChange={chooseFile}
+                  />
                 </Field>
+                {model.file ? (
+                  <Text recipe="metadata" data-import-file>
+                    Selected: <bdi>{model.file.name}</bdi>
+                  </Text>
+                ) : null}
                 <Field
                   label="Where it was first published (optional)"
                   hint={ORIGINAL_HINT}
@@ -174,24 +196,23 @@ export const ImportForm = ({ model }: ImportFormProps) => {
             ref={importRef}
             type="submit"
             tone="primary"
-            isLoading={waiting}
-            loadingLabel="Importing"
-            {...(locked ? { 'aria-disabled': true } : {})}
+            // Not `isLoading`: that adds a status region of its own, and the form has exactly one.
+            {...(waiting ? { 'aria-busy': true } : {})}
+            {...(locked || waiting ? { 'aria-disabled': true } : {})}
           >
             {waiting ? 'Importing' : 'Import'}
           </Button>
         </Stack>
 
-        {model.aborted ? <Text recipe="metadata">{model.abortedText}</Text> : null}
+        <Text recipe="metadata" role="status" aria-live="polite" data-import-status>
+          {status}
+        </Text>
 
-        {waiting ? <ImportWaiting stageText={model.stageText} onStop={model.stop} /> : null}
+        {waiting ? <ImportWaiting onStop={model.stop} /> : null}
 
         {failure && waitKind ? (
           <>
-            {/* Said once, when the wait starts; the visible countdown below is not a live region. */}
-            <VisuallyHidden role="status" aria-live="polite">
-              {failure.message}
-            </VisuallyHidden>
+            {/* The opening sentence is in the status region; the countdown is not announced. */}
             <Text recipe="metadata" data-import-wait>
               {failure.kind === 'busy' ? busyText(model.waitMs) : rateLimitText(model.waitMs)}
             </Text>

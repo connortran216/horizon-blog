@@ -30,18 +30,23 @@ const detailFor = (count: number): string | undefined =>
       } again where ${count === 1 ? 'it belongs' : 'they belong'}:`
 
 export const ImportReportNotice = ({ report, onDismiss }: ImportReportNoticeProps) => {
-  const headline = `Imported as a draft from ${report.sourceLabel}`
+  const name = `Imported as a draft from ${report.sourceLabel}`
   const hidden = report.skippedCount - report.skipped.length
 
   return (
     <Reveal trigger="mount">
       <FeedbackSurface
         tone="success"
-        headline={headline}
+        headline={
+          <>
+            Imported as a draft from <bdi>{report.sourceLabel}</bdi>
+          </>
+        }
         detail={detailFor(report.skippedCount)}
         align="start"
         role="region"
-        aria-label={headline}
+        aria-label={name}
+        overflowWrap="anywhere"
         data-import-report
       >
         {report.skipped.length > 0 ? (

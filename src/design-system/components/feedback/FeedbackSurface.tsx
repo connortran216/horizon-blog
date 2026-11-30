@@ -19,7 +19,7 @@ import { feedbackToneTokens, liveRegionFor, type FeedbackTone } from './feedback
 export interface FeedbackSurfaceProps extends Omit<BoxProps, 'title' | 'children'> {
   tone: FeedbackTone
   /** The headline. Names the subject or the failed action - never "Error". */
-  headline: string
+  headline: ReactNode
   /** One sentence of context, or the next valid action. */
   detail?: string
   /** Actions. Keyboard-reachable controls supplied by the caller. */
