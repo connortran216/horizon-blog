@@ -36,6 +36,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `src/core/`: DI, services, repositories, domain types, and core utilities.
 - `src/features/`: feature-owned pages, hooks, components, types, and API adapters.
 - `src/features/onboarding/`: onboarding dialog and gate (`OnboardingGate`, `useOnboardingFlow`, step components), the `ReadingPreferencesDialog` the profile opens, and the pure account sync rules (`accountSync.logic.ts`). `src/context/AccountPreferencesContext.tsx` applies and writes the account's language order and theme.
+- `src/features/notifications/`: in-app notifications (`GET /notifications`, `/notifications/unread-count`, `POST /notifications/:id/read`, `/notifications/read-all`): API adapter, service (maps groups, builds links with the shared helpers), `notificationCount.logic.ts` and `NotificationCountContext.tsx` (the per-tab poller mounted in `App.tsx`), `useNotificationsPage.ts`, and the `NotificationBell`, `NotificationList`, `NotificationItem` and `NotificationsPage` that `Navbar.tsx` and `Routes.tsx` mount.
 - `src/features/search/`: the navbar search (`GET /search`): API adapter, service, query rules, `useSiteSearch`, and the `NavbarSearch` popover, `SearchPanel` and `SearchResults` that `src/app/layouts/Navbar.tsx` mounts.
 - `src/pages/`: thin route entry points.
 - `src/theme/`: Chakra theme.
@@ -66,6 +67,7 @@ Use this guide when you need repo map, route, stack, or configuration facts.
 - `/series/manage` -> Create, edit, order, and delete owned series, protected.
 - `/analytics` -> Author analytics overview, protected.
 - `/analytics/blog/:id` -> Author blog analytics detail, protected.
+- `/notifications` -> Notifications (grouped list, mark read, mark all, Show older), protected by sign-in only. Private in the SEO gateway (`noindex, nofollow`, no canonical, not prerendered; `scripts/seo/urls.mjs`).
 - `/admin/access` -> Access management (assign roles), protected by `roles:assign`.
 - `/admin/topics` -> Topic administration (list, add, edit, hide/show; no delete), protected by `taxonomy:manage`. The SEO gateway treats every `/admin/` path as private.
 - `/profile/:username` -> Profile, protected.
