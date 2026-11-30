@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
+import DOMPurify from 'dompurify'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   YOUTUBE_ALLOW,
   YOUTUBE_REFERRER_POLICY,
@@ -27,15 +28,7 @@ const run = (readOnly: boolean, language: string, content: string) => {
 }
 
 describe('YouTube embed', () => {
-  it('creates an iframe only for a valid youtube block', () => {
-    const { applyPreview } = run(false, 'youtube', `https://youtu.be/${ID}`)
-    const element = applyPreview.mock.calls[0][0] as HTMLElement
-
-    expect(element.querySelectorAll('iframe')).toHaveLength(1)
-    expect(element.classList.contains('horizon-embed--video')).toBe(true)
-  })
-
-  it('sets the exact sandbox, allow, referrerpolicy, loading, title and nocookie src', () => {
+  it('builder: sets the exact sandbox, allow, referrerpolicy, loading, title and nocookie src (before Crepe sanitizes)', () => {
     const element = buildYouTubeEmbed({ id: ID, start: 90 }) as HTMLElement
     const iframe = element.querySelector('iframe') as HTMLIFrameElement
 
@@ -130,7 +123,7 @@ describe('link card', () => {
     expect(element.classList.contains('horizon-embed--invalid')).toBe(true)
   })
 
-  it('sets no-referrer, lazy, size attributes and alt on the card image', () => {
+  it('builder: sets no-referrer, lazy, size attributes and alt on the card image (before Crepe sanitizes)', () => {
     const image = buildLinkCard(card)?.querySelector('img') as HTMLImageElement
 
     expect(image.getAttribute('src')).toBe(card.image_url)
@@ -226,5 +219,151 @@ describe('invalid blocks and routing', () => {
         expect(applyPreview.mock.calls[0][0]).toBeInstanceOf(HTMLElement)
       }
     }
+  })
+})
+
+/*
+ * Crepe sanitizes whatever `applyPreview` receives with DOMPurify defaults before it reaches the
+ * page. These tests do the same, then wait for the mount step, and assert on the final DOM.
+ */
+const flush = () => new Promise((resolve) => setTimeout(resolve, 80))
+
+const renderFinal = async (readOnly: boolean, language: string, content: string) => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const applyPreview = vi.fn((value: unknown) => {
+    host.innerHTML = DOMPurify.sanitize(value as HTMLElement)
+  })
+
+  createEmbedPreviewRenderer({ readOnly })(language, content, applyPreview)
+  await flush()
+
+  return { host, applyPreview }
+}
+
+describe('final DOM after Crepe sanitizes the preview', () => {
+  afterEach(() => {
+    document.body.replaceChildren()
+  })
+
+  it('shows the youtube iframe with the exact attributes', async () => {
+    const { host } = await renderFinal(false, 'youtube', `https://youtu.be/${ID}?t=1m30s`)
+    const iframe = host.querySelector(
+      'iframe[src^="https://www.youtube-nocookie.com/embed/"]',
+    ) as HTMLIFrameElement
+
+    expect(iframe).not.toBeNull()
+    expect(iframe.getAttribute('src')).toBe(`https://www.youtube-nocookie.com/embed/${ID}?start=90`)
+    expect(iframe.getAttribute('sandbox')).toBe(YOUTUBE_SANDBOX)
+    expect(iframe.getAttribute('allow')).toBe(YOUTUBE_ALLOW)
+    expect(iframe.getAttribute('referrerpolicy')).toBe(YOUTUBE_REFERRER_POLICY)
+    expect(iframe.getAttribute('loading')).toBe('lazy')
+    expect(iframe.getAttribute('title')).toBe('YouTube video starting at 1:30')
+    const link = host.querySelector('a') as HTMLAnchorElement
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+  })
+
+  it('passes applyPreview only an inert slot, never the iframe', async () => {
+    const { applyPreview } = await renderFinal(false, 'youtube', `https://youtu.be/${ID}`)
+    const slot = applyPreview.mock.calls[0][0] as HTMLElement
+
+    expect(slot.id).toMatch(/^horizon-embed-/)
+    expect(slot.querySelector('iframe')).toBeNull()
+    expect(slot.children).toHaveLength(0)
+  })
+
+  it('shows the card link with target and rel, and the image with no-referrer', async () => {
+    const { host } = await renderFinal(false, 'link-card', JSON.stringify(card))
+    const link = host.querySelector('a.horizon-link-card') as HTMLAnchorElement
+    const image = link.querySelector('img') as HTMLImageElement
+
+    expect(link.getAttribute('href')).toBe(card.url)
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(image.getAttribute('referrerpolicy')).toBe('no-referrer')
+    expect(image.getAttribute('loading')).toBe('lazy')
+    expect(image.getAttribute('alt')).toBe('Preview image from DEV Community')
+  })
+
+  it('removes the mounted image when it fails to load', async () => {
+    const { host } = await renderFinal(false, 'link-card', JSON.stringify(card))
+    const image = host.querySelector('img') as HTMLImageElement
+
+    image.dispatchEvent(new Event('error'))
+
+    expect(host.querySelector('img')).toBeNull()
+    expect(host.querySelector('.horizon-link-card__title')?.textContent).toBe('A post')
+  })
+
+  it('mounts again when the panel is re-created', async () => {
+    const { host } = await renderFinal(false, 'youtube', `https://youtu.be/${ID}`)
+    const id = host.querySelector('.horizon-embed--slot')?.id
+
+    host.innerHTML = `<div class="horizon-embed horizon-embed--slot" id="${id}"></div>`
+    await flush()
+
+    expect(host.querySelector('iframe')).not.toBeNull()
+  })
+
+  it('keeps hostile fences inert in the final DOM', async () => {
+    const hostile: Array<[string, string]> = [
+      ['youtube', 'https://evil.test/embed'],
+      ['youtube', `https://youtube.com.evil.test/embed/${ID}`],
+      ['link-card', JSON.stringify({ ...card, url: 'javascript:alert(1)' })],
+      ['link-card', '{not json'],
+      ['link-card', `{"url":"https://a.test","title":"${'x'.repeat(9000)}"}`],
+    ]
+
+    for (const [language, content] of hostile) {
+      const { host } = await renderFinal(true, language, content)
+
+      expect(host.querySelector('iframe')).toBeNull()
+      expect(host.querySelector('img')).toBeNull()
+      expect(host.querySelector('a')).toBeNull()
+      expect(host.querySelector('[onerror], [onclick], script')).toBeNull()
+    }
+  })
+
+  it('shows markup in a title as text and no handler in the final DOM', async () => {
+    const title = '<img src=x onerror=alert(1)>'
+    const { host } = await renderFinal(
+      false,
+      'link-card',
+      JSON.stringify({ ...card, title, image_url: 'https://img.test/a.png?x="onerror="alert(1)' }),
+    )
+
+    expect(host.querySelector('.horizon-link-card__title')?.textContent).toBe(title)
+    expect(host.querySelectorAll('img')).toHaveLength(1)
+    expect(host.querySelector('img')?.getAttribute('onerror')).toBeNull()
+    expect(host.querySelector('[onerror]')).toBeNull()
+  })
+
+  it('treats YouTube and a fence with extra words as the same embed kind', async () => {
+    const upper = await renderFinal(false, 'YouTube', `https://youtu.be/${ID}`)
+    const extra = await renderFinal(false, 'youtube extra', `https://youtu.be/${ID}`)
+
+    expect(upper.host.querySelector('iframe')).not.toBeNull()
+    expect(extra.host.querySelector('iframe')).not.toBeNull()
+  })
+})
+
+describe('card host', () => {
+  it('shows the real host when the site name differs', () => {
+    const element = buildLinkCard({ ...card, url: 'https://evil.test/x', site_name: 'github.com' })
+
+    expect(element?.querySelector('.horizon-link-card__site')?.textContent).toBe(
+      'github.com (evil.test)',
+    )
+  })
+
+  it('shows the site name alone when it is the host', () => {
+    const element = buildLinkCard({
+      ...card,
+      url: 'https://www.github.com/x',
+      site_name: 'GitHub.com',
+    })
+
+    expect(element?.querySelector('.horizon-link-card__site')?.textContent).toBe('GitHub.com')
   })
 })

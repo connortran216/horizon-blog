@@ -2,7 +2,7 @@ import { Marked } from 'marked';
 import { escapeHtml } from './metadata.mjs';
 import { slugify } from './urls.mjs';
 import {
-  EMBED_LANGUAGES,
+  embedKind,
   parseLinkCard,
   parseYouTubeUrl,
   youTubeWatchUrl,
@@ -97,14 +97,14 @@ export const renderMarkdown = (markdown) => {
     code(token) {
       // Embeds are links in server-rendered HTML: no iframe and no third-party image. An invalid
       // block falls through to the escaped code below.
-      const fence = String(token.lang || '').trim();
-      if (fence === EMBED_LANGUAGES.video) {
+      const kind = embedKind(token.lang);
+      if (kind === 'video') {
         const video = parseYouTubeUrl(token.text);
         if (video) {
           return `<p><a href="${escapeHtml(youTubeWatchUrl(video))}" rel="noopener noreferrer">Watch the video on YouTube</a></p>\n`;
         }
       }
-      if (fence === EMBED_LANGUAGES.card) {
+      if (kind === 'card') {
         const card = parseLinkCard(token.text);
         if (card) {
           const label = card.title || new URL(card.url).hostname;

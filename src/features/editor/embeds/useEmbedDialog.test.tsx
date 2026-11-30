@@ -195,4 +195,64 @@ describe('useEmbedDialog', () => {
     await act(async () => vi.advanceTimersByTimeAsync(2))
     expect(latest.waiting).toBe(false)
   })
+
+  it('refuses a new request while a wait is active, from every entry point', async () => {
+    fetchPreview.mockRejectedValue(new ApiError('slow', 429, 3000))
+    await mount()
+    await type('https://example.com/x')
+    await preview_()
+    expect(fetchPreview).toHaveBeenCalledTimes(1)
+
+    // Enter in the field, the button and "Try again" all call requestPreview.
+    await preview_()
+    await preview_()
+
+    expect(fetchPreview).toHaveBeenCalledTimes(1)
+
+    await act(async () => vi.advanceTimersByTimeAsync(3001))
+    await preview_()
+
+    expect(fetchPreview).toHaveBeenCalledTimes(2)
+  })
+
+  it('restarts the wait cleanly after two consecutive 429s', async () => {
+    fetchPreview
+      .mockRejectedValueOnce(new ApiError('slow', 429, 1000))
+      .mockRejectedValueOnce(new ApiError('slow', 429, 5000))
+    await mount()
+    await type('https://example.com/x')
+    await preview_()
+    await act(async () => vi.advanceTimersByTimeAsync(1001))
+    await preview_()
+
+    expect(fetchPreview).toHaveBeenCalledTimes(2)
+    expect(latest.waiting).toBe(true)
+
+    // The first timer must not end the second wait early.
+    await act(async () => vi.advanceTimersByTimeAsync(4000))
+    expect(latest.waiting).toBe(true)
+    await act(async () => vi.advanceTimersByTimeAsync(1001))
+    expect(latest.waiting).toBe(false)
+  })
+
+  it('clears the wait timer on close and on unmount', async () => {
+    fetchPreview.mockRejectedValue(new ApiError('slow', 429, 3000))
+    await mount()
+    await type('https://example.com/x')
+    await preview_()
+    expect(vi.getTimerCount()).toBe(1)
+
+    await mount(false)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(latest.waiting).toBe(false)
+
+    await mount(true)
+    await type('https://example.com/x')
+    await preview_()
+    expect(vi.getTimerCount()).toBe(1)
+
+    act(() => root.unmount())
+    expect(vi.getTimerCount()).toBe(0)
+    root = createRoot(container)
+  })
 })

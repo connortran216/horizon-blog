@@ -8,7 +8,7 @@
  */
 
 import {
-  EMBED_LANGUAGES,
+  embedKind,
   normalizeLinkCard,
   parseLinkCard,
   parseYouTubeUrl,
@@ -154,7 +154,16 @@ export const buildLinkCard = (input: LinkCardInput): HTMLElement | null => {
     body.append(textElement('span', 'horizon-link-card__description', card.description))
   }
 
-  body.append(textElement('span', 'horizon-link-card__site', card.site_name))
+  // The real host always shows, so a site name cannot dress up another address.
+  const host = new URL(card.url).hostname
+  const sameHost = card.site_name.toLowerCase().replace(/^www\./, '') === host.replace(/^www\./, '')
+  body.append(
+    textElement(
+      'span',
+      'horizon-link-card__site',
+      sameHost ? card.site_name : `${card.site_name} (${host})`,
+    ),
+  )
   link.append(body)
 
   return link
@@ -164,26 +173,113 @@ export interface EmbedPreviewRendererOptions {
   readOnly: boolean
 }
 
+/*
+ * Crepe runs every preview through `DOMPurify.sanitize` before inserting it, element or string
+ * alike. The defaults drop `iframe` and strip `target`, `referrerpolicy`, `sandbox`, `allow` and
+ * event listeners, so the real element cannot travel through `applyPreview`. Instead the preview
+ * is an inert slot with an id no author text can influence, and the real element is mounted into
+ * it once the panel has rendered (the way `mountSanitizedMermaidSvg` does for Mermaid). The
+ * validators and the DOM-only builders are the only control on what gets mounted.
+ */
+const MOUNT_ATTEMPTS = 12
+let slotSequence = 0
+
+const newSlotId = (): string => {
+  slotSequence += 1
+  const random = globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2)
+
+  return `horizon-embed-${slotSequence}-${random}`
+}
+
+export const buildEmbedSlot = (id: string): HTMLElement => {
+  const slot = document.createElement('div')
+  slot.className = 'horizon-embed horizon-embed--slot'
+  slot.id = id
+
+  return slot
+}
+
+/**
+ * Fills the slot as soon as it is in the document, and again whenever Crepe re-creates the panel
+ * (toggling code and preview re-sanitizes the stored shell). Stops when the slot is gone for good.
+ */
+export const mountEmbedWhenReady = (id: string, build: () => HTMLElement | null): void => {
+  const fill = (): boolean => {
+    const slot = document.getElementById(id)
+
+    if (!slot) {
+      return false
+    }
+
+    if (!slot.firstElementChild) {
+      const element = build()
+
+      if (element) {
+        slot.replaceChildren(element)
+      }
+    }
+
+    return true
+  }
+
+  const watch = () => {
+    const observer = new MutationObserver(() => {
+      if (!fill()) {
+        observer.disconnect()
+      }
+    })
+
+    observer.observe(document.body, { childList: true, subtree: true })
+  }
+
+  let attempts = 0
+  const tryMount = () => {
+    if (fill()) {
+      watch()
+      return
+    }
+
+    attempts += 1
+
+    if (attempts < MOUNT_ATTEMPTS) {
+      requestAnimationFrame(tryMount)
+    }
+  }
+
+  requestAnimationFrame(tryMount)
+}
+
 export const createEmbedPreviewRenderer = ({ readOnly }: EmbedPreviewRendererOptions) => {
   return (
     language: string,
     content: string,
     applyPreview: (value: PreviewValue) => void,
   ): void | null => {
-    const normalized = (language ?? '').trim().toLowerCase()
+    const kind = embedKind(language)
 
-    if (normalized === EMBED_LANGUAGES.video) {
-      const video = parseYouTubeUrl(content)
-      applyPreview((video && buildYouTubeEmbed(video)) || buildInvalidEmbed('video', readOnly))
+    if (!kind) {
+      return null
+    }
+
+    const build =
+      kind === 'video'
+        ? () => {
+            const video = parseYouTubeUrl(content)
+            return video ? buildYouTubeEmbed(video) : null
+          }
+        : () => {
+            const card = parseLinkCard(content)
+            return card ? buildLinkCard(card) : null
+          }
+
+    // An invalid block carries no iframe, link or image, so it needs no mounting.
+    if (!build()) {
+      applyPreview(buildInvalidEmbed(kind, readOnly))
       return
     }
 
-    if (normalized === EMBED_LANGUAGES.card) {
-      const card = parseLinkCard(content)
-      applyPreview((card && buildLinkCard(card)) || buildInvalidEmbed('card', readOnly))
-      return
-    }
-
-    return null
+    const id = newSlotId()
+    applyPreview(buildEmbedSlot(id))
+    mountEmbedWhenReady(id, build)
   }
 }

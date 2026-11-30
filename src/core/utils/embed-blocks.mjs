@@ -9,6 +9,7 @@ const MAX_TITLE = 200;
 const MAX_DESCRIPTION = 300;
 const MAX_SITE = 100;
 const MAX_START_SECONDS = 86400;
+const MAX_CARD_BODY = 8192;
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const YOUTUBE_HOSTS = new Set([
   'youtube.com',
@@ -18,6 +19,23 @@ const YOUTUBE_HOSTS = new Set([
   'youtube-nocookie.com',
   'www.youtube-nocookie.com',
 ]);
+
+/**
+ * Which embed a fence info string names: its first token, lowercased, so
+ * `YouTube` and `youtube extra` agree in the app and the gateway.
+ * @param {unknown} language
+ * @returns {'video' | 'card' | null}
+ */
+export const embedKind = (language) => {
+  const token = String(language ?? '')
+    .trim()
+    .split(/\s+/)[0]
+    .toLowerCase();
+
+  if (token === EMBED_LANGUAGES.video) return 'video';
+  if (token === EMBED_LANGUAGES.card) return 'card';
+  return null;
+};
 
 /**
  * @param {string} value
@@ -43,7 +61,10 @@ export const cleanText = (value, max) => {
     return undefined;
   }
 
-  const collapsed = stripControlCharacters(value).replace(/\s+/g, ' ').trim();
+  const collapsed = stripControlCharacters(value)
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   if (!collapsed) {
     return undefined;
@@ -172,7 +193,7 @@ export const parseYouTubeUrl = (text) => {
     return null;
   }
 
-  const start = parseStart(url.searchParams.get('t') ?? url.searchParams.get('start'));
+  const start = parseStart(url.searchParams.get('t')) ?? parseStart(url.searchParams.get('start'));
 
   return start === undefined ? { id } : { id, start };
 };
@@ -201,7 +222,7 @@ export const youTubeEmbedSrc = ({ id, start }) =>
  * @returns {LinkCard | null}
  */
 export const parseLinkCard = (text) => {
-  if (typeof text !== 'string') {
+  if (typeof text !== 'string' || text.length > MAX_CARD_BODY) {
     return null;
   }
 

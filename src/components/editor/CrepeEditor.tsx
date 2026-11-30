@@ -190,6 +190,8 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
   const { colorMode } = useColorMode()
   const toast = useToast()
   const mermaidTheme = colorMode === 'dark' ? 'dark' : 'neutral'
+  // The menu item exists only when a host can answer it; the handler itself is read from a ref.
+  const canEmbed = Boolean(onRequestEmbed)
 
   // Keeps every fenced block's `.cm-scroller` edge fade current - see
   // `useCrepeCodeScrollFade` for why this cannot be `Prose`'s own sweep.
@@ -439,22 +441,23 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
       // BlockEdit exists on the writing surface only, so the embed entry rides
       // on the same menu builder Mermaid uses.
       const mermaidBlockEdit = mermaidConfigs[CrepeFeature.BlockEdit]
-      const blockEditConfig: BlockEditFeatureConfig | undefined = readOnly
-        ? mermaidBlockEdit
-        : {
-            ...(mermaidBlockEdit || {}),
-            buildMenu: (builder) => {
-              mermaidBlockEdit?.buildMenu?.(builder)
+      const blockEditConfig: BlockEditFeatureConfig | undefined =
+        readOnly || !canEmbed
+          ? mermaidBlockEdit
+          : {
+              ...(mermaidBlockEdit || {}),
+              buildMenu: (builder) => {
+                mermaidBlockEdit?.buildMenu?.(builder)
 
-              builder.getGroup('advanced').addItem('embed-link', {
-                label: 'Embed a link',
-                icon: EMBED_ICON,
-                onRun: (ctx) => {
-                  onRequestEmbedRef.current?.((payload) => insertEmbed(ctx, payload))
-                },
-              })
-            },
-          }
+                builder.getGroup('advanced').addItem('embed-link', {
+                  label: 'Embed a link',
+                  icon: EMBED_ICON,
+                  onRun: (ctx) => {
+                    onRequestEmbedRef.current?.((payload) => insertEmbed(ctx, payload))
+                  },
+                })
+              },
+            }
 
       /*
        * One CodeMirror config, merged rather than spread twice: the mermaid
@@ -702,7 +705,7 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
     // built from different feature sets and their node views read the editable
     // flag once, in their constructors, so switching surfaces means building a
     // new editor rather than flipping a flag on the old one.
-  }, [applyHeadingAnchors, mermaidTheme, readOnly])
+  }, [applyHeadingAnchors, canEmbed, mermaidTheme, readOnly])
 
   // Update content when initialContent changes (e.g., edit existing post after async load)
   useEffect(() => {

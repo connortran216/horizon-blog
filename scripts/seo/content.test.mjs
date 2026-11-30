@@ -195,4 +195,12 @@ describe('SEO embed blocks', () => {
     expect(html).toContain('<pre><code>');
     expect(html).not.toMatch(/<a href/);
   });
+
+  it('treats YouTube and a fence with extra words like the app does', () => {
+    const upper = renderMarkdown(fence('YouTube', 'https://youtu.be/dQw4w9WgXcQ'));
+    const extra = renderMarkdown(fence('youtube extra', 'https://youtu.be/dQw4w9WgXcQ'));
+
+    expect(upper).toContain('Watch the video on YouTube');
+    expect(extra).toContain('Watch the video on YouTube');
+  });
 });

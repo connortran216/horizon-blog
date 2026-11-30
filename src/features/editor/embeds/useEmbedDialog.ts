@@ -57,6 +57,8 @@ export const useEmbedDialog = ({
   const [waiting, setWaiting] = useState(false)
   const controllerRef = useRef<AbortController | null>(null)
   const waitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Read by every entry point (Enter, the button, "Try again"), so a wait cannot be skipped.
+  const waitingRef = useRef(false)
 
   const classification = classifyLink(value)
 
@@ -70,6 +72,7 @@ export const useEmbedDialog = ({
       clearTimeout(waitTimerRef.current)
       waitTimerRef.current = null
     }
+    waitingRef.current = false
     setWaiting(false)
   }, [])
 
@@ -108,6 +111,10 @@ export const useEmbedDialog = ({
   )
 
   const requestPreview = useCallback(async () => {
+    if (waitingRef.current) {
+      return
+    }
+
     const link = classifyLink(value)
 
     if (link.kind === 'empty' || link.kind === 'invalid') {
@@ -166,10 +173,15 @@ export const useEmbedDialog = ({
       setError(state)
 
       if (state.kind === 'rate-limited') {
+        if (waitTimerRef.current) {
+          clearTimeout(waitTimerRef.current)
+        }
+        waitingRef.current = true
         setWaiting(true)
         waitTimerRef.current = setTimeout(
           () => {
             waitTimerRef.current = null
+            waitingRef.current = false
             setWaiting(false)
           },
           Math.min(state.waitMs, MAX_WAIT_MS),

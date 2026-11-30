@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   EMBED_LANGUAGES,
   cleanText,
+  embedKind,
   parseLinkCard,
   parseYouTubeUrl,
   serializeLinkCard,
@@ -196,5 +197,38 @@ describe('link card rules', () => {
 
     expect(parsed?.title).toBe(title)
     expect(serializeLinkCard({ ...card, title })).toContain('<img src=x onerror=alert(1)>')
+  })
+})
+
+describe('embed kind, text cleaning and limits', () => {
+  it('reads the first fence token, lowercased', () => {
+    expect(embedKind('youtube')).toBe('video')
+    expect(embedKind('YouTube')).toBe('video')
+    expect(embedKind('youtube extra words')).toBe('video')
+    expect(embedKind(' Link-Card ')).toBe('card')
+    expect(embedKind('mermaid')).toBeNull()
+    expect(embedKind(undefined)).toBeNull()
+    expect(embedKind('')).toBeNull()
+  })
+
+  it('strips bidi and other format controls from card text', () => {
+    expect(cleanText('gi\u202Ethub\u200B.com\u2066', 50)).toBe('github.com')
+    expect(
+      parseLinkCard(
+        JSON.stringify({ url: 'https://a.test/', title: 'A\u202Eb', site_name: '\u200F' }),
+      )?.title,
+    ).toBe('Ab')
+  })
+
+  it('keeps a valid start when t cannot be parsed', () => {
+    expect(parseYouTubeUrl(`https://youtu.be/${ID}?t=abc&start=90`)).toEqual({ id: ID, start: 90 })
+    expect(parseYouTubeUrl(`https://youtu.be/${ID}?t=30&start=90`)).toEqual({ id: ID, start: 30 })
+  })
+
+  it('refuses a card body over 8192 characters before parsing', () => {
+    const body = JSON.stringify({ url: 'https://a.test/', title: 'x'.repeat(9000) })
+
+    expect(parseLinkCard(body)).toBeNull()
+    expect(parseLinkCard(JSON.stringify({ url: 'https://a.test/', title: 'ok' }))).not.toBeNull()
   })
 })
