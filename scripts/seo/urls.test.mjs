@@ -385,6 +385,16 @@ describe('SEO URL policy', () => {
     }
   });
 
+  it('treats /blog-editor/import as private and noindex-nofollow', () => {
+    for (const pathname of ['/blog-editor/import', '/blog-editor/import/']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`))).toMatchObject({
+        kind: 'private',
+        indexing: 'noindex-nofollow',
+        canonicalPath: undefined,
+      });
+    }
+  });
+
   it('marks private routes noindex and unknown or invalid routes missing', () => {
     for (const pathname of [
       '/login',

@@ -384,6 +384,7 @@ export type ReaderElement =
   | 'follow'
   | 'authorBlock'
   | 'readingTime'
+  | 'source'
 
 /**
  * `dsv2.5.3` acceptance 3: reader feedback does not move into the opening
@@ -412,6 +413,10 @@ export function readerSlotFor(element: ReaderElement): ReaderRegion {
     case 'toc':
     case 'progress':
       return 'prose'
+    case 'source':
+      // Where an imported post first appeared. Provenance helps decide whether to read, so it
+      // belongs with the opening metadata, not after the prose.
+      return 'metadata'
     case 'follow':
       // About the author, not feedback on the article: the one action the opening metadata
       // allows, next to the byline. Reactions and share stay after the prose.

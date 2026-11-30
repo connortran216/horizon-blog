@@ -49,6 +49,17 @@ import {
 
 const TOPIC_DESCRIPTION_MAX = 160;
 
+// An original address on this site's own host would point the canonical back at Horizon, possibly
+// at a legacy URL that itself redirects here: a loop. Only another host is a real original.
+const isOwnHost = (address, ...siteUrls) => {
+  try {
+    const host = new URL(address).hostname.toLowerCase();
+    return siteUrls.some((siteUrl) => new URL(siteUrl).hostname.toLowerCase() === host);
+  } catch {
+    return false;
+  }
+};
+
 // The topic's description cut at a word boundary within the meta limit.
 const topicMetaDescription = (description) => {
   const text = buildExcerpt(description, Number.MAX_SAFE_INTEGER);
@@ -361,6 +372,10 @@ export const createSeoServer = ({
           title: post.title,
           description: post.description,
           canonicalPath: policy.canonicalPath,
+          canonicalOverride:
+            post.originalUrl && !isOwnHost(post.originalUrl, origin, config.siteUrl)
+              ? post.originalUrl
+              : undefined,
           indexing: policy.indexing,
           type: 'article',
           imageUrl: `${origin}/seo/post-image/${post.id}`,

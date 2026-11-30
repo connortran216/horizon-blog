@@ -45,6 +45,9 @@ src/core/types/blog.types.ts; src/core/utils/original-source.mjs (new); src/core
 - **25 s budget vs proxies:** a proxy with a shorter read timeout would cut the request; the 35 s client deadline then reports a timeout and the draft may exist. Owner checks the production proxy timeout (§9 already lists proxy limits).
 - **Off-site canonical** removes the Horizon copy from search results by design; the writer opts in through the import.
 - **A link outside `ActionLink`:** the reader line uses a Chakra `Link` because `ActionLink` cannot add `nofollow`; the ledger row for `BlogReaderFrame.tsx` records it as a reported design-system gap (an `ActionLink` `rel` extension is a follow-up, not this ticket).
+- **Author-chosen canonical:** any author can set the canonical of their OWN post to an arbitrary external URL through a file import's `original_url` (accepted for now; listed for the owner). The gateway skips the override when the address is on the site's own host, so it cannot loop back to Horizon.
+- **Ledger count drift (not fixed here):** the "By status" table in `design-system/component-inventory.md` already disagreed with the header count before this bundle; only this bundle's rows and counts were touched.
+- **Ports (not changed):** the client accepts only empty, 80 and 443, as the server does; no wider mirror of the server's host checks (private or blocked hosts are the server's call).
 - Shared files with other E3 FE tickets and merge order (B3-FE-1 first, then B3-FE-2, B3-FE-3, B3-FE-4):
   - `BlogEditorPage.tsx` — E3-FE-06 (embed dialog host). B3-FE-4 merges after this bundle.
   - `scripts/seo/server.mjs`, `server.test.mjs` — E3-FE-06 (CSP `frame-src`), E3-FE-02 (cover image source in `backend.mjs`). `backend.mjs`, `backend.test.mjs` — E3-FE-02.
@@ -62,7 +65,7 @@ src/core/types/blog.types.ts; src/core/utils/original-source.mjs (new); src/core
 - Alternatives: an import dialog inside the editor (loses the draft context on failure, crowds the workspace); polling for progress (no backend support); overriding `og:url` too (shares would leave Horizon).
 - Why chosen: simplest flow the contract supports; one validation rule in client and gateway.
 - Consequences: imported posts rank for the original site; the report disappears on reload.
-- Follow-ups: editing `original_url` (E3-BE-01 OQ4), an async import if `time_budget` skips appear.
+- Follow-ups: editing `original_url` (E3-BE-01 OQ4), an async import if `time_budget` skips appear; `Textarea` and `Select` have the same `aria-invalid` gap `Input` had (Chakra drops the Field's attribute without `isInvalid`).
 
 ## Open Questions
 - Link "First published at" with `rel="nofollow noopener noreferrer"`. Recommendation: yes; ownership is self-declared and the canonical already carries the relationship.

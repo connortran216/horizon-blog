@@ -10,6 +10,7 @@ The writing surface is more important than the tooling around it.
 
 - `/blog-editor`
 - `/blog-editor/publish`
+- `/blog-editor/import`
 
 ## Primary Actions
 
@@ -73,6 +74,23 @@ The writing surface is more important than the tooling around it.
 - explicit `mode=schedule` opens rescheduling; explicit `mode=now` keeps Publish now selected
 - when an active schedule exists, Publish now warns that the old schedule will be canceled
 - schedule confirmations include the browser's current timezone
+
+## Import
+
+- `/blog-editor/import` (`content:manage:own`) brings in an article published elsewhere, as a draft: two
+  tabs (From a link, From a Markdown file), the optional "where it was first published" address on the file
+  tab, and a required "I wrote this article and may republish it here." checkbox
+- "Import a post" is offered on a new draft only (`/blog-editor` without `id`) and in the profile header
+  beside "Write a blog"
+- client checks mirror the server (http/https address, no user info, default ports, 2048 characters; a
+  `.md`/`.markdown`/`.txt` file of 1 MB at most) and show a field error before any request; the server stays
+  the authority and its sentence is shown for 400, 413, 415 and 422
+- Import stays focusable (`aria-disabled` only when true); while waiting the inputs lock, the stage copy
+  changes at 5 s and 20 s in one polite status region, and focus moves to "Stop waiting", which only stops
+  waiting (the draft may still appear under Drafts); an import is never retried
+- 429 and 503 wait out `Retry-After` from every entry point (button, Enter), with a countdown sentence
+- on success the editor opens the saved draft with a one-time "Imported as a draft from {host or file}"
+  notice; skipped images are listed (up to 20) as text with a reason sentence; Dismiss is local state
 
 ## After Publishing
 

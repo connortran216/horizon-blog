@@ -537,4 +537,59 @@ describe('BlogReaderFrame', () => {
       expect(markup).not.toMatch(/lang="(null|unknown|undefined)"/)
     }
   })
+
+  describe('the original source line', () => {
+    const renderWith = (original_url: string | null | undefined) =>
+      render(
+        <BlogReaderFrame
+          post={{ ...post, original_url }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="Back"
+        />,
+      )
+    const anchorFor = (markup: string, href: string) =>
+      markup.match(
+        new RegExp(`<a [^>]*href="${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`),
+      )?.[0]
+
+    it('shows First published at the host with nofollow noopener noreferrer', () => {
+      const markup = renderWith('https://www.dev.to/me/original-post?x=1')
+      const anchor = anchorFor(markup, 'https://www.dev.to/me/original-post?x=1')
+
+      const text = markup.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, '')
+      expect(text).toContain('First published at dev.to (opens in a new tab)')
+      expect(anchor).toMatch(/^<a /)
+      expect(anchor).toContain('rel="nofollow noopener noreferrer"')
+      expect(anchor).toContain('target="_blank"')
+      // After the tags in the opening metadata, before the prose.
+      expect(markup.indexOf('First published at')).toBeGreaterThan(markup.indexOf('Blog tags'))
+      expect(markup.indexOf('First published at')).toBeLessThan(
+        markup.indexOf('Loading the article'),
+      )
+    })
+
+    it.each([
+      'javascript:alert(1)',
+      'data:text/html,x',
+      '/relative/path',
+      'https://user:pw@dev.to/a',
+      'ftp://dev.to/a',
+      null,
+      undefined,
+      '',
+    ])('renders nothing for %s', (value) => {
+      const markup = renderWith(value)
+
+      expect(markup).not.toContain('First published at')
+      expect(markup).not.toContain('nofollow')
+    })
+
+    it('renders nothing for a 2049-character address', () => {
+      const long = `https://dev.to/${'a'.repeat(2049 - 'https://dev.to/'.length)}`
+
+      expect(renderWith(long)).not.toContain('First published at')
+    })
+  })
 })

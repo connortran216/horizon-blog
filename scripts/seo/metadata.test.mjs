@@ -187,6 +187,62 @@ describe('SEO metadata', () => {
     expect(article).not.toHaveProperty('image');
   });
 
+  it('uses the override for the canonical link and keeps og:url on the site', () => {
+    const original = 'https://dev.to/me/original-post';
+    const head = renderHead(
+      createPageMetadata({
+        config,
+        origin,
+        canonicalPath: articlePath,
+        canonicalOverride: original,
+        indexing: 'index-follow',
+        title: 'Imported',
+        description: 'Description.',
+        type: 'article',
+      }),
+    );
+
+    expect(head.match(/rel="canonical"/g)).toHaveLength(1);
+    expect(head).toContain(`rel="canonical" href="${original}"`);
+    expect(head).toContain(`property="og:url" content="${origin}${articlePath}"`);
+    expect(head).not.toContain(`rel="canonical" href="${origin}`);
+  });
+
+  it('escapes quotes in the canonical override', () => {
+    const head = renderHead(
+      createPageMetadata({
+        config,
+        origin,
+        canonicalPath: articlePath,
+        canonicalOverride: 'https://dev.to/a"><script>alert(1)</script>',
+        indexing: 'index-follow',
+        title: 'Imported',
+        description: 'Description.',
+        type: 'article',
+      }),
+    );
+
+    expect(head).not.toContain('<script>alert(1)');
+    expect(head).toContain('rel="canonical" href="https://dev.to/a&quot;&gt;&lt;script&gt;');
+  });
+
+  it('keeps the site canonical when there is no override', () => {
+    const head = renderHead(
+      createPageMetadata({
+        config,
+        origin,
+        canonicalPath: articlePath,
+        indexing: 'index-follow',
+        title: 'Native',
+        description: 'Description.',
+        type: 'article',
+      }),
+    );
+
+    expect(head).toContain(`rel="canonical" href="${origin}${articlePath}"`);
+    expect(head).toContain(`property="og:url" content="${origin}${articlePath}"`);
+  });
+
   it('omits canonical for private pages and emits strict noindex', () => {
     const head = renderHead(
       createPageMetadata({

@@ -1,3 +1,4 @@
+import { originalSourceFrom } from '../../src/core/utils/original-source.mjs';
 import { buildExcerpt } from './content.mjs';
 import {
   isTopicSlug,
@@ -115,6 +116,8 @@ const normalizePost = (record, config) => {
       : [],
     topic: normalizeTopicRef(record.topic),
     language: normalizePostLanguage(record.language),
+    // Writer-supplied, so re-validated here with the rule the reader uses; anything else is dropped.
+    originalUrl: originalSourceFrom(record.original_url)?.href,
   };
 };
 

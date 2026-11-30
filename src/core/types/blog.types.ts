@@ -120,6 +120,8 @@ export interface PublicPostRecord {
   language?: PostLanguage | null
   /** The media chosen as the cover; null or absent while the first image applies. */
   cover_media_id?: number | null
+  /** Where an imported post first appeared. Writer-supplied: read it through `originalSourceFrom`. */
+  original_url?: string | null
 }
 
 export interface PublicPostSummaryRecord {
