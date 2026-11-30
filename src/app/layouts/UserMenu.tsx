@@ -12,11 +12,27 @@
  * takes them.
  */
 
-import { Avatar, Menu, MenuButton, MenuItem, MenuList } from '@chakra-ui/react'
+import {
+  Avatar,
+  Menu,
+  MenuButton,
+  MenuDivider,
+  MenuItem,
+  MenuItemOption,
+  MenuList,
+  MenuOptionGroup,
+} from '@chakra-ui/react'
 import { Link as RouterLink } from 'react-router-dom'
 
 import { componentTokens, space } from '../../theme/tokens'
+import { useAccountPreferences } from '../../context/AccountPreferencesContext'
+import { useLanguagePriority } from '../../context/LanguagePriorityContext'
 import { User } from '../../core'
+import {
+  LANGUAGE_PRIORITY_OPTIONS,
+  languageOptionLabel,
+  parseLanguagePriority,
+} from '../../core/utils/language-priority'
 import { can } from '../../core/authorization/authorization'
 
 interface UserMenuProps {
@@ -29,6 +45,8 @@ const UserMenu = ({ user, onLogout, isLoggingOut }: UserMenuProps) => {
   const canReadAnalytics = can(user.authorization, 'analytics:read:own')
   const canAssignRoles = can(user.authorization, 'roles:assign')
   const canManageTopics = can(user.authorization, 'taxonomy:manage')
+  const { priority } = useLanguagePriority()
+  const { chooseLanguageOrder } = useAccountPreferences()
 
   return (
     <Menu>
@@ -98,6 +116,32 @@ const UserMenu = ({ user, onLogout, isLoggingOut }: UserMenuProps) => {
             Access management
           </MenuItem>
         ) : null}
+        <MenuDivider />
+        {/*
+          Signed-in readers keep the language order here rather than in the header; guests have
+          the header control. The choice is written to the account as well as the browser.
+        */}
+        <MenuOptionGroup
+          type="radio"
+          title="Language order"
+          value={priority}
+          onChange={(value) => chooseLanguageOrder(parseLanguagePriority(value))}
+        >
+          {LANGUAGE_PRIORITY_OPTIONS.map((option) => (
+            <MenuItemOption
+              key={option}
+              value={option}
+              bg="transparent"
+              minH={componentTokens.control.minTouchTarget}
+              px={space[4]}
+              _hover={{ bg: 'action.subtle' }}
+              _focus={{ bg: 'action.subtle' }}
+            >
+              {languageOptionLabel(option)}
+            </MenuItemOption>
+          ))}
+        </MenuOptionGroup>
+        <MenuDivider />
         <MenuItem
           onClick={() => void onLogout()}
           isDisabled={isLoggingOut}
