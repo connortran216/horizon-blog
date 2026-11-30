@@ -45,6 +45,24 @@ describe('SEO semantic rendering', () => {
     expect(archive).toContain('<h1>Horizon Blog</h1>');
   });
 
+  it('writes First published at with nofollow and the escaped host', () => {
+    const html = renderArticle({ ...posts[0], originalUrl: 'https://www.dev.to/me/post?a=1&b="2"' });
+
+    expect(html).toContain(
+      '<p>First published at <a href="https://www.dev.to/me/post?a=1&amp;b=%222%22" rel="nofollow noopener noreferrer">dev.to</a>.</p>',
+    );
+    expect(html.indexOf('First published at')).toBeGreaterThan(html.indexOf('<h1>'));
+    expect(html.indexOf('First published at')).toBeLessThan(html.indexOf('<div>'));
+  });
+
+  it('writes no source line for a missing or unsafe original address', () => {
+    for (const originalUrl of [undefined, null, '', 'javascript:alert(1)', '/relative']) {
+      expect(renderArticle({ ...posts[0], originalUrl }), String(originalUrl)).not.toContain(
+        'First published at',
+      );
+    }
+  });
+
   it('renders a full safe article representation with visible facts', () => {
     const html = renderArticle(posts[0]);
 

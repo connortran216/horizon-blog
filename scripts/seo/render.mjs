@@ -1,3 +1,4 @@
+import { originalSourceFrom } from '../../src/core/utils/original-source.mjs';
 import { getReadingTime, renderMarkdown } from './content.mjs';
 import { escapeHtml } from './metadata.mjs';
 import {
@@ -149,6 +150,13 @@ const renderPagination = (basePath, page, totalPages) => {
 </nav>`;
 };
 
+const renderOriginalSource = (value) => {
+  const source = originalSourceFrom(value);
+  return source
+    ? `<p>First published at <a href="${escapeHtml(source.href)}" rel="nofollow noopener noreferrer">${escapeHtml(source.host)}</a>.</p>`
+    : '';
+};
+
 export const renderArticle = (post) => {
   const publishedDate = formatDate(post.createdAt);
   const modifiedDate = formatDate(post.updatedAt);
@@ -162,6 +170,7 @@ export const renderArticle = (post) => {
     <h1>${escapeHtml(post.title)}</h1>
     <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a></p>
     <p>${publishedDate ? `Published <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(publishedDate)}</time>. ` : ''}${modifiedDate && modifiedDate !== publishedDate ? `Updated <time datetime="${escapeHtml(post.updatedAt)}">${escapeHtml(modifiedDate)}</time>. ` : ''}${escapeHtml(readingTime)} min read.</p>
+    ${renderOriginalSource(post.originalUrl)}
     ${post.topic && isTopicSlug(post.topic.slug) ? `<p>Topic: <a href="${escapeHtml(toPublicTopicPath(post.topic.slug))}">${escapeHtml(post.topic.name)}</a></p>` : ''}
     ${renderTagList(post.tags)}
   </header>

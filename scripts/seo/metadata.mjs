@@ -53,6 +53,7 @@ export const createPageMetadata = ({
   config,
   origin,
   canonicalPath,
+  canonicalOverride,
   indexing,
   title,
   description,
@@ -70,7 +71,12 @@ export const createPageMetadata = ({
   title: title === config.siteName ? title : `${title} | ${config.siteName}`,
   socialTitle: title,
   description,
-  canonicalUrl: canonicalPath ? toCanonicalUrl(origin, canonicalPath) : undefined,
+  // This page's own address: what shares (og:url) and structured data point at.
+  pageUrl: canonicalPath ? toCanonicalUrl(origin, canonicalPath) : undefined,
+  // An imported post names where it first appeared; only <link rel="canonical"> follows it.
+  canonicalUrl: canonicalPath
+    ? (canonicalOverride ?? toCanonicalUrl(origin, canonicalPath))
+    : undefined,
   robots: robotsContent(indexing),
   type,
   imageUrl: stableImageUrl(origin, imageUrl, config),
@@ -334,7 +340,7 @@ export const renderHead = (metadata) => {
     renderMeta('og:title', metadata.socialTitle, true),
     renderMeta('og:description', metadata.description, true),
     renderMeta('og:type', metadata.type, true),
-    renderMeta('og:url', metadata.canonicalUrl, true),
+    renderMeta('og:url', metadata.pageUrl, true),
     renderMeta('og:image', metadata.imageUrl, true),
     renderMeta('og:image:alt', metadata.imageAlt, true),
     renderMeta('twitter:card', 'summary_large_image'),

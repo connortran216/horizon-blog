@@ -90,6 +90,32 @@ describe('SEO backend adapter', () => {
     ]);
   });
 
+  it('carries a valid original_url and drops an invalid one', async () => {
+    const original = async (value) => {
+      const backend = createBackendClient(createSeoConfig({}), {
+        fetchImpl: vi.fn().mockResolvedValue(jsonResponse({ data: post({ original_url: value }) })),
+      });
+      return (await backend.getPublishedPost('76')).originalUrl;
+    };
+
+    await expect(original('https://dev.to/me/original?x=1')).resolves.toBe(
+      'https://dev.to/me/original?x=1',
+    );
+    for (const value of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      '/relative',
+      'https://user:pw@dev.to/a',
+      `https://dev.to/${'a'.repeat(2049)}`,
+      '',
+      null,
+      undefined,
+      42,
+    ]) {
+      await expect(original(value), String(value)).resolves.toBeUndefined();
+    }
+  });
+
   it('marks posts without a representative image', async () => {
     const backend = createBackendClient(createSeoConfig({}), {
       fetchImpl: vi

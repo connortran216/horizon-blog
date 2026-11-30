@@ -221,6 +221,33 @@ describe('SEO HTTP gateway', () => {
     expect(articleHtml).toContain('"@type":"BlogPosting"');
   });
 
+  it('points the article canonical at the original and keeps og:url and JSON-LD on Horizon', async () => {
+    backend.getPublishedPost.mockResolvedValueOnce({
+      ...post,
+      originalUrl: 'https://dev.to/me/original-post',
+    });
+
+    const response = await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders });
+    const html = await response.text();
+    const articleSchema = html.match(/<script[^>]*ld\+json[^>]*>([^<]*"BlogPosting"[^<]*)<\/script>/)[1];
+
+    expect(response.status).toBe(200);
+    expect(html.match(/rel="canonical"/g)).toHaveLength(1);
+    expect(html).toContain('rel="canonical" href="https://dev.to/me/original-post"');
+    expect(html).toContain(`property="og:url" content="${baseUrl}${articlePath}"`);
+    expect(articleSchema).toContain(`"url":"${baseUrl}${articlePath}"`);
+    expect(articleSchema).not.toContain('dev.to');
+    expect(html).toContain('First published at <a href="https://dev.to/me/original-post"');
+  });
+
+  it('keeps the Horizon canonical for an article without an original address', async () => {
+    const response = await fetch(`${baseUrl}${articlePath}`, { headers: crawlerHeaders });
+    const html = await response.text();
+
+    expect(html).toContain(`rel="canonical" href="${baseUrl}${articlePath}"`);
+    expect(html).not.toContain('First published at');
+  });
+
   it('serves a Vietnamese article with vi_VN and inLanguage vi', async () => {
     backend.getPublishedPost.mockResolvedValueOnce({ ...post, language: 'vi' });
 

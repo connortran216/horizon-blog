@@ -361,6 +361,7 @@ export const createSeoServer = ({
           title: post.title,
           description: post.description,
           canonicalPath: policy.canonicalPath,
+          canonicalOverride: post.originalUrl,
           indexing: policy.indexing,
           type: 'article',
           imageUrl: `${origin}/seo/post-image/${post.id}`,
