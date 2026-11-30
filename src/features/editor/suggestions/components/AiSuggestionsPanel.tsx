@@ -43,6 +43,8 @@ export interface AiSuggestionsPanelViewProps {
   headingRef?: RefObject<HTMLHeadingElement>
   /** Receives focus when the section collapses to the unavailable line. */
   titleRef?: RefObject<HTMLHeadingElement>
+  /** The page is publishing or scheduling: accepts are refused. */
+  isSubmitting?: boolean
 }
 
 const NOTE_ID = 'ai-suggestions-note'
@@ -50,7 +52,17 @@ const NOTE_ID = 'ai-suggestions-note'
 const DATA_NOTE =
   "Uses an AI service. When you click, this draft's title, its tags and up to 4,000 characters of its text are sent to OpenRouter to generate suggestions. Nothing changes until you add one."
 
-const TagRow = ({ name, isNew, model }: { name: string; isNew: boolean; model: Model }) => {
+const TagRow = ({
+  name,
+  isNew,
+  model,
+  locked,
+}: {
+  name: string
+  isNew: boolean
+  model: Model
+  locked: boolean
+}) => {
   const added = model.addedTags.includes(name)
   const busy = model.savingKey === `tag:${name}`
 
@@ -76,11 +88,13 @@ const TagRow = ({ name, isNew, model }: { name: string; isNew: boolean; model: M
             size="sm"
             isLoading={busy}
             loadingLabel={added ? 'Removing the tag' : 'Adding the tag'}
-            aria-disabled={
-              (model.savingKey !== null && !busy) || model.acceptsWaiting ? true : undefined
-            }
+            aria-disabled={(model.savingKey !== null && !busy) || locked ? true : undefined}
             aria-label={added ? `Undo adding tag ${name}` : `Add tag ${name}`}
-            onClick={() => (added ? model.undoTag(name) : model.addTag(name))}
+            onClick={() => {
+              if (locked) return
+              if (added) model.undoTag(name)
+              else model.addTag(name)
+            }}
           >
             {added ? 'Undo' : 'Add'}
           </Button>
@@ -95,11 +109,13 @@ const TagGroup = ({
   names,
   isNew,
   model,
+  locked,
 }: {
   label: string
   names: string[]
   isNew: boolean
   model: Model
+  locked: boolean
 }) => (
   <Stack as="section" gap={2} aria-label={label}>
     <Heading recipe="cardTitle" as="h4">
@@ -107,7 +123,7 @@ const TagGroup = ({
     </Heading>
     <Stack as="ul" gap={2} listStyleType="none" margin={0} padding={0}>
       {names.map((name) => (
-        <TagRow key={name} name={name} isNew={isNew} model={model} />
+        <TagRow key={name} name={name} isNew={isNew} model={model} locked={locked} />
       ))}
     </Stack>
   </Stack>
@@ -117,8 +133,11 @@ export const AiSuggestionsPanelView = ({
   model,
   headingRef,
   titleRef,
+  isSubmitting = false,
 }: AiSuggestionsPanelViewProps) => {
   const loading = model.phase === 'loading'
+  // A refused click must not be a dead one: say so with aria-disabled, and ignore it.
+  const locked = isSubmitting || loading || model.acceptsWaiting
   const saving = model.savingKey !== null
   const nothing = model.existing.length === 0 && model.fresh.length === 0 && !model.description
   const retryable =
@@ -180,6 +199,7 @@ export const AiSuggestionsPanelView = ({
                           names={model.existing}
                           isNew={false}
                           model={model}
+                          locked={locked}
                         />
                       ) : null}
                       {model.fresh.length > 0 ? (
@@ -189,6 +209,7 @@ export const AiSuggestionsPanelView = ({
                           names={model.fresh}
                           isNew
                           model={model}
+                          locked={locked}
                         />
                       ) : null}
                       {model.description ? (
@@ -219,20 +240,18 @@ export const AiSuggestionsPanelView = ({
                                     : 'Adding the description'
                                 }
                                 aria-disabled={
-                                  (saving && !descriptionBusy) || model.acceptsWaiting
-                                    ? true
-                                    : undefined
+                                  (saving && !descriptionBusy) || locked ? true : undefined
                                 }
                                 aria-label={
                                   model.descriptionAdded
                                     ? 'Undo adding the description'
                                     : 'Add the description as the first paragraph'
                                 }
-                                onClick={
-                                  model.descriptionAdded
-                                    ? model.undoDescription
-                                    : model.addDescription
-                                }
+                                onClick={() => {
+                                  if (locked) return
+                                  if (model.descriptionAdded) model.undoDescription()
+                                  else model.addDescription()
+                                }}
                               >
                                 {model.descriptionAdded ? 'Undo' : 'Add as first paragraph'}
                               </Button>
@@ -263,6 +282,8 @@ export const AiSuggestionsPanelView = ({
 interface AiSuggestionsPanelProps {
   post: PublicPostRecord
   guard?: PublishGuard
+  /** The page is publishing or scheduling: accepts are refused. */
+  isSubmitting?: boolean
   onSavingChange?: (saving: boolean) => void
   onSaved: ApplyToPost
   onPostMissing: () => void
@@ -283,7 +304,14 @@ const AiSuggestionsPanel = (props: AiSuggestionsPanelProps) => {
     if (model.unavailable) titleRef.current?.focus()
   }, [model.unavailable])
 
-  return <AiSuggestionsPanelView model={model} headingRef={headingRef} titleRef={titleRef} />
+  return (
+    <AiSuggestionsPanelView
+      model={model}
+      headingRef={headingRef}
+      titleRef={titleRef}
+      isSubmitting={props.isSubmitting}
+    />
+  )
 }
 
 export default AiSuggestionsPanel

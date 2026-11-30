@@ -251,10 +251,19 @@ describe('PublishBlogPage suggestions', () => {
     await act(async () => button('Add tag pools').click())
     await act(async () => button('Publish now').click())
 
+    const publishButton = button('Publish now')
+    // Not "Publishing": the button keeps its label and is only marked unavailable.
+    expect(publishButton.getAttribute('aria-disabled')).toBe('true')
+    expect(publishButton.textContent).not.toContain('Publishing')
     expect(editor.publish).not.toHaveBeenCalled()
     expect(series.assignPost).not.toHaveBeenCalled()
+    // The click reached the guard in `submit` and was refused with a reason.
+    expect(container.textContent).toContain('Wait for the change to finish saving.')
 
     await act(async () => finish({ id: '76' }))
+    // The reason goes with the save.
+    expect(container.textContent).not.toContain('Wait for the change to finish saving.')
+    expect(button('Publish now').getAttribute('aria-disabled')).toBeNull()
     await act(async () => button('Publish now').click())
 
     expect(editor.publish).toHaveBeenCalledTimes(1)

@@ -57,6 +57,8 @@ import { getSeriesService } from '../../series/series.dependencies'
 import { OwnerSeries } from '../../series/series.types'
 import { PublishMode, resolvePublishMode } from '../publish-mode.utils'
 
+const WAIT_FOR_SAVE_TEXT = 'Wait for the change to finish saving.'
+
 const localDateValue = (date: Date) => {
   const offset = date.getTimezoneOffset() * 60_000
   return new Date(date.getTime() - offset).toISOString().slice(0, 10)
@@ -144,6 +146,11 @@ const PublishBlogPage = () => {
     setTime(localTimeValue(scheduled))
   }, [existingSchedule, requestedMode])
 
+  // The refusal is about the save, so it goes when the save does.
+  useEffect(() => {
+    if (!isSaving) setError((current) => (current === WAIT_FOR_SAVE_TEXT ? '' : current))
+  }, [isSaving])
+
   const scheduledAt = useMemo(() => new Date(`${date}T${time}`), [date, time])
   const hasValidSchedule = Number.isFinite(scheduledAt.getTime())
   const isScheduling = mode === 'schedule' && hasValidSchedule
@@ -163,7 +170,7 @@ const PublishBlogPage = () => {
   const submit = async () => {
     if (!blog || !postId || guard.current.submitting) return
     if (guard.current.saving) {
-      setError('Wait for the change to finish saving.')
+      setError(WAIT_FOR_SAVE_TEXT)
       return
     }
     // The panel disables the action for a past or unparseable moment. This
@@ -257,7 +264,8 @@ const PublishBlogPage = () => {
                 onSubmit={submit}
                 hasTitle={Boolean(blog.title?.trim())}
                 hasContent={Boolean(blog.content_markdown?.trim())}
-                isSubmitting={isSubmitting || isSaving}
+                isSubmitting={isSubmitting}
+                isBlocked={isSaving}
                 submitError={error || undefined}
                 existingScheduledAt={existingSchedule ?? undefined}
                 isSeriesReady={seriesLoaded}
@@ -311,6 +319,7 @@ const PublishBlogPage = () => {
                   post={blog}
                   guard={guard.current}
                   onSavingChange={setIsSaving}
+                  isSubmitting={isSubmitting}
                   onSaved={(update) => setBlog((current) => (current ? update(current) : current))}
                   onPostMissing={leaveForProfile}
                 />

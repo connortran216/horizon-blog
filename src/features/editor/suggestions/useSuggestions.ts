@@ -13,8 +13,13 @@
  * nothing of the other and answers that arrive after the switch are dropped. A request in flight
  * is aborted on a new `ask()`, a key change and unmount; the 429 wait is a timer that is cleared
  * on the same occasions, and `ask()` itself refuses to send during the wait, whichever control
- * called it. A 503 means the feature is switched off: it latches for the page visit, with no
- * message beyond one plain line.
+ * called it. A 503 without `Retry-After` means the feature is switched off: it latches for the
+ * page visit, with no message beyond one plain line. A 503 with `Retry-After` is busy and is
+ * waited out like a 429, keeping the control.
+ *
+ * Every save also sets `guard.saving` for the page (and releases it on every exit), and the
+ * refs behind the accept functions are updated at once when a save lands, so a second click
+ * before the next render builds on the first change.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -102,6 +107,24 @@ const isAbort = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
 
 const tagNames = (post: PublicPostRecord): string[] => (post.tags ?? []).map((tag) => tag.name)
+
+/** The post is gone or not ours: the page treats it as its own load failure. */
+const isPostGone = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  (error.status === 403 || (error.status === 404 && error.message === 'Post not found'))
+
+/** Markdown as a server may hand it back: line endings and trailing whitespace can differ. */
+const sameMarkdown = (a: string, b: string): boolean => {
+  const normal = (value: string) =>
+    value
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((line) => line.trimEnd())
+      .join('\n')
+      .trimEnd()
+
+  return normal(a) === normal(b)
+}
 
 const hasParagraph = (markdown: string, text: string): boolean =>
   markdown.split(/\n\s*\n/).some((block) => block.trim() === text)
@@ -277,66 +300,75 @@ export const useSuggestions = ({
       patch(forKey, { savingKey: itemKey, saveError: undefined, staleNotice: false })
 
       try {
-        await service.saveDraft(String(current.id), {
-          title: current.title,
-          content_markdown: next.content_markdown,
-          content_json: current.content_json || '{}',
-          tag_names: next.tag_names,
-        })
-      } catch (error: unknown) {
+        try {
+          await service.saveDraft(String(current.id), {
+            title: current.title,
+            content_markdown: next.content_markdown,
+            content_json: current.content_json || '{}',
+            tag_names: next.tag_names,
+          })
+        } catch (error: unknown) {
+          if (mine !== epoch.current) return
+          const change: Partial<View> = { savingKey: null, saveError: SAVE_FAILED_TEXT }
+          if (error instanceof ApiError && error.status === 429) {
+            const waitMs = coverWaitMs(error)
+            const waitText = coverRateLimitText(waitMs)
+            acceptBlockedUntil.current = Date.now() + waitMs
+            if (acceptTimer.current !== undefined) clearTimeout(acceptTimer.current)
+            acceptTimer.current = setTimeout(() => {
+              acceptTimer.current = undefined
+              acceptBlockedUntil.current = 0
+              patch(forKey, {
+                acceptsWaiting: false,
+                // Only the wait message goes with the wait; a newer error stays.
+                ...(latest.current.view.saveError === waitText ? { saveError: undefined } : {}),
+              })
+            }, waitMs)
+            change.acceptsWaiting = true
+            change.saveError = waitText
+          }
+          patch(forKey, change)
+          if (isPostGone(error)) latest.current.onPostMissing()
+
+          return
+        }
         if (mine !== epoch.current) return
-        endSave()
-        const change: Partial<View> = { savingKey: null, saveError: SAVE_FAILED_TEXT }
-        if (error instanceof ApiError && error.status === 429) {
-          const waitMs = coverWaitMs(error)
-          acceptBlockedUntil.current = Date.now() + waitMs
-          if (acceptTimer.current !== undefined) clearTimeout(acceptTimer.current)
-          acceptTimer.current = setTimeout(() => {
-            acceptTimer.current = undefined
-            acceptBlockedUntil.current = 0
-            patch(forKey, { acceptsWaiting: false, saveError: undefined })
-          }, waitMs)
-          change.acceptsWaiting = true
-          change.saveError = coverRateLimitText(waitMs)
+
+        let reloaded: PublicPostRecord | null = null
+        try {
+          const viewer = latest.current.viewerId
+          reloaded =
+            viewer === null ? null : await service.loadEditablePost(String(current.id), viewer)
+        } catch (error: unknown) {
+          reloaded = null
+          if (mine === epoch.current && isPostGone(error)) latest.current.onPostMissing()
         }
-        patch(forKey, change)
-        if (
-          error instanceof ApiError &&
-          error.status === 404 &&
-          error.message === 'Post not found'
-        ) {
-          latest.current.onPostMissing()
-        }
+        if (mine !== epoch.current) return
 
-        return
-      }
-      if (mine !== epoch.current) return
-
-      let reloaded: PublicPostRecord | null = null
-      try {
-        const viewer = latest.current.viewerId
-        reloaded =
-          viewer === null ? null : await service.loadEditablePost(String(current.id), viewer)
-      } catch {
-        reloaded = null
-      }
-      if (mine !== epoch.current) return
-
-      endSave()
-      if (reloaded) {
-        const fresh = reloaded
         // The cover picker owns the cover: a choice made while this reload ran must survive it.
-        latest.current.onSaved((page) => ({ ...fresh, cover_media_id: page.cover_media_id }))
-      } else {
-        latest.current.onSaved((page) => ({
-          ...page,
-          content_markdown: next.content_markdown,
-          tags: next.tag_names.map(
-            (name) => page.tags?.find((tag) => tag.name === name) ?? { id: 0, name },
-          ),
-        }))
+        const merge = (page: PublicPostRecord): PublicPostRecord =>
+          reloaded
+            ? { ...reloaded, cover_media_id: page.cover_media_id }
+            : {
+                ...page,
+                content_markdown: next.content_markdown,
+                tags: next.tag_names.map(
+                  (name) => page.tags?.find((tag) => tag.name === name) ?? { id: 0, name },
+                ),
+              }
+        // Update the refs now: a click before the next render must build on this change.
+        latest.current.post = merge(latest.current.post)
+        latest.current.view = {
+          ...latest.current.view,
+          ...applied,
+          savingKey: null,
+          staleNotice: reloaded === null,
+        }
+        latest.current.onSaved(merge)
+        patch(forKey, { ...applied, savingKey: null, staleNotice: reloaded === null })
+      } finally {
+        if (mine === epoch.current && saving.current) endSave()
       }
-      patch(forKey, { ...applied, savingKey: null, staleNotice: reloaded === null })
     },
     [endSave, patch],
   )
@@ -401,7 +433,7 @@ export const useSuggestions = ({
     const { post: current, view: now } = latest.current
     if (!now.description) return
     // Only the exact text this panel produced is undone: nothing is searched for elsewhere.
-    if (current.content_markdown !== now.description.next) {
+    if (sameMarkdown(current.content_markdown, now.description.next) === false) {
       patch(latest.current.key, { saveError: UNDO_FAILED_TEXT, status: '' })
 
       return

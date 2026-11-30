@@ -34,10 +34,10 @@ const model = (overrides: Partial<Model> = {}): Model => ({
 })
 
 /** The markup without Chakra's inlined global stylesheet. */
-const render = (overrides: Partial<Model> = {}) =>
+const render = (overrides: Partial<Model> = {}, isSubmitting = false) =>
   renderToStaticMarkup(
     <ChakraProvider theme={horizonTheme}>
-      <AiSuggestionsPanelView model={model(overrides)} />
+      <AiSuggestionsPanelView model={model(overrides)} isSubmitting={isSubmitting} />
     </ChakraProvider>,
   ).replace(/<style[\s\S]*?<\/style>/g, '')
 
@@ -194,5 +194,15 @@ describe('AiSuggestionsPanelView', () => {
       /<button[^>]*aria-label="Add tag latency"[^>]*aria-disabled="true"|<button[^>]*aria-disabled="true"[^>]*aria-label="Add tag latency"/,
     )
     expect(markup).toContain('aria-busy="true"')
+  })
+
+  it('marks the accept controls unavailable while the page submits or a re-ask loads', () => {
+    const attr =
+      /aria-label="Add tag latency"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Add tag latency"/
+
+    expect(render(results, true)).toMatch(attr)
+    expect(render({ ...results, phase: 'loading' })).toMatch(attr)
+    expect(render({ ...results, acceptsWaiting: true })).toMatch(attr)
+    expect(render(results)).not.toMatch(attr)
   })
 })

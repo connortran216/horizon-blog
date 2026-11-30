@@ -660,6 +660,9 @@ export class ApiBlogRepository implements IBlogRepository {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to update blog post',
         statusCode: this.getStatusCode(error),
+        ...(error instanceof ApiError && error.retryAfterMs !== undefined
+          ? { retryAfterMs: error.retryAfterMs }
+          : {}),
       }
     }
   }

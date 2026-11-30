@@ -59,7 +59,7 @@ export class BlogService implements IBlogService {
 
   private toServiceError<T>(result: RepositoryResult<T>, fallback: string): Error {
     if (result.statusCode) {
-      return new ApiError(result.error || fallback, result.statusCode)
+      return new ApiError(result.error || fallback, result.statusCode, result.retryAfterMs)
     }
 
     return new Error(result.error || fallback)

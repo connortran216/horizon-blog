@@ -44,6 +44,7 @@ let latest: Suggestions
 let page: PublicPostRecord
 let onPostMissing: Mock<() => void>
 let guard: PublishGuard
+let onSavingChange: Mock<(saving: boolean) => void>
 let setCoverOnPage: (cover: number | null) => void
 let setRecordMarkdown: (markdown: string) => void
 
@@ -65,6 +66,7 @@ const Harness = ({ id }: { id: number }) => {
   latest = useSuggestions({
     post,
     guard,
+    onSavingChange,
     onSaved: (update) =>
       setRecords((current) => ({ ...current, [id]: update(current[id] ?? { ...base, id }) })),
     onPostMissing,
@@ -103,6 +105,7 @@ describe('useSuggestions', () => {
     editor.loadEditablePost.mockReset()
     onPostMissing = vi.fn()
     guard = { submitting: false, saving: false }
+    onSavingChange = vi.fn()
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -556,6 +559,7 @@ describe('useSuggestions', () => {
     expect(latest.descriptionAdded).toBe(true)
   })
 
+  // The real stack carries Retry-After to here (see blog.service.retryAfter.test.ts).
   it('honours Retry-After on a 429 save and blocks accepts for the wait', async () => {
     editor.saveDraft.mockRejectedValueOnce(new ApiError('slow down', 429, 4000))
     await mount()
@@ -590,5 +594,98 @@ describe('useSuggestions', () => {
     await act(async () => latest.addTag('pools'))
 
     expect(onPostMissing).toHaveBeenCalledTimes(1)
+  })
+
+  it('builds a second accept on the first one even before the next render', async () => {
+    editor.loadEditablePost.mockResolvedValue(savedAs(base.content_markdown, ['go', 'pools']))
+    await mount()
+    await ask()
+
+    await act(async () => {
+      latest.addTag('pools')
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve()
+      latest.addTag('concurrency')
+    })
+
+    expect(editor.saveDraft).toHaveBeenCalledTimes(2)
+    expect(editor.saveDraft).toHaveBeenLastCalledWith(
+      '76',
+      expect.objectContaining({ tag_names: ['go', 'pools', 'concurrency'] }),
+    )
+  })
+
+  it('releases the guard and reports saving true then false when a save fails', async () => {
+    editor.saveDraft.mockRejectedValue(new ApiError('boom', 500))
+    await mount()
+    await ask()
+
+    await act(async () => latest.addTag('pools'))
+
+    expect(onSavingChange.mock.calls.map(([value]) => value)).toEqual([true, false])
+    expect(guard.saving).toBe(false)
+  })
+
+  it('reports saving true then false for a good save', async () => {
+    editor.loadEditablePost.mockResolvedValue(savedAs(base.content_markdown, ['go', 'pools']))
+    await mount()
+    await ask()
+
+    await act(async () => latest.addTag('pools'))
+
+    expect(onSavingChange.mock.calls.map(([value]) => value)).toEqual([true, false])
+    expect(guard.saving).toBe(false)
+  })
+
+  it('releases the guard when the page unmounts or the post changes mid-save', async () => {
+    const save = deferred<{ id: string }>()
+    editor.saveDraft.mockReturnValue(save.promise)
+    await mount(76)
+    await ask()
+    act(() => latest.addTag('pools'))
+    expect(guard.saving).toBe(true)
+
+    await mount(77)
+    expect(guard.saving).toBe(false)
+    expect(onSavingChange).toHaveBeenLastCalledWith(false)
+
+    editor.saveDraft.mockReturnValue(deferred<{ id: string }>().promise)
+    await ask()
+    act(() => latest.addTag('pools'))
+    expect(guard.saving).toBe(true)
+    act(() => root.unmount())
+    expect(guard.saving).toBe(false)
+    root = createRoot(container)
+  })
+
+  it('leaves for the profile when the reload after a save answers 404 or 403', async () => {
+    editor.loadEditablePost.mockRejectedValue(new ApiError('Post not found', 404))
+    await mount()
+    await ask()
+
+    await act(async () => latest.addTag('pools'))
+
+    expect(onPostMissing).toHaveBeenCalledTimes(1)
+    expect(guard.saving).toBe(false)
+  })
+
+  it('still undoes when the server hands the Markdown back with other line endings', async () => {
+    const cover = '![hero](media://4)'
+    const inserted = `${cover}\n\nHow to size a worker pool.`
+    editor.loadEditablePost.mockResolvedValueOnce(
+      savedAs(`${inserted.replace(/\n/g, '\r\n')}\r\n`, ['go']),
+    )
+    editor.loadEditablePost.mockResolvedValueOnce(savedAs(cover, ['go']))
+    await mount()
+    act(() => setRecordMarkdown(cover))
+    await ask()
+    await act(async () => latest.addDescription())
+
+    await act(async () => latest.undoDescription())
+
+    expect(editor.saveDraft).toHaveBeenLastCalledWith(
+      '76',
+      expect.objectContaining({ content_markdown: cover }),
+    )
+    expect(latest.saveError).toBeUndefined()
   })
 })

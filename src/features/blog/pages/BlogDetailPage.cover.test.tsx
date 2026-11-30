@@ -6,6 +6,8 @@
  * the social image.
  */
 
+import { readFileSync } from 'node:fs'
+
 import { ChakraProvider } from '@chakra-ui/react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -118,9 +120,16 @@ describe('BlogDetailPage cover', () => {
     })
 
     const images = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))
-    // Lifted once into the cover slot, and no longer in the body.
-    expect(images.filter((src) => src?.includes('three.png'))).toHaveLength(1)
-    expect(images.some((src) => src?.includes('9'))).toBe(false)
+    // Media 3 (the first image) is the cover, lifted once and no longer in the body ...
+    expect(images.filter((src) => src === 'https://cdn.example.com/three.png')).toHaveLength(1)
+    // ... and media 9 (the chosen cover for cards) is never resolved or drawn here.
+    expect(images.filter((src) => src?.includes('nine'))).toHaveLength(0)
     expect(container.textContent).toContain('Loading the article cover')
+  })
+
+  it('does not read cover_media_id in the reader files (static guard beside the render)', () => {
+    for (const file of ['../articleCoverImage.logic.ts', './BlogDetailPage.tsx']) {
+      expect(readFileSync(new URL(file, import.meta.url), 'utf8')).not.toContain('cover_media_id')
+    }
   })
 })
