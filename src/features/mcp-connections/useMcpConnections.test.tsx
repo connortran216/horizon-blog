@@ -90,6 +90,7 @@ describe('useMcpConnections', () => {
     expect(api.list).toHaveBeenCalledTimes(2)
     expect(latest.items.map((item) => item.clientId)).toEqual(['b'])
     expect(latest.confirmingId).toBeNull()
+    expect(latest.submitting).toBe(false)
     expect(latest.statusMessage).toBe('Disconnected Claude.')
   })
 
@@ -167,21 +168,47 @@ describe('useMcpConnections', () => {
     expect(latest.listError).toBe('Too many requests. Try again in 5 seconds.')
   })
 
-  it('starts empty for a different viewer and ignores the earlier answer', async () => {
+  it('starts empty for a different viewer and ignores an earlier answer still in flight', async () => {
+    let releaseFirst: (rows: ApiMcpConnection[]) => void = () => undefined
+    let releaseSecond: (rows: ApiMcpConnection[]) => void = () => undefined
+    api.list
+      .mockReset()
+      .mockImplementationOnce(
+        () => new Promise<ApiMcpConnection[]>((resolve) => (releaseFirst = resolve)),
+      )
+      .mockImplementationOnce(
+        () => new Promise<ApiMcpConnection[]>((resolve) => (releaseSecond = resolve)),
+      )
     await mount()
-    expect(latest.items).toHaveLength(2)
-    let release: (rows: ApiMcpConnection[]) => void = () => undefined
-    api.list.mockImplementationOnce(
-      () => new Promise<ApiMcpConnection[]>((resolve) => (release = resolve)),
-    )
+    expect(latest.loading).toBe(true)
 
     auth.user = { id: 2 }
     await mount()
     expect(latest.items).toEqual([])
     expect(latest.loading).toBe(true)
 
-    await act(async () => release([row('z', 'Other')]))
+    // The first viewer's answer arrives late and is dropped.
+    await act(async () => releaseFirst([row('late', 'Previous viewer')]))
+    expect(latest.items).toEqual([])
+    expect(latest.loading).toBe(true)
+
+    await act(async () => releaseSecond([row('z', 'Other')]))
     expect(latest.items.map((item) => item.name)).toEqual(['Other'])
+  })
+
+  it('shows nothing of the previous viewer in the very first frame after a switch', async () => {
+    await mount()
+    expect(latest.items).toHaveLength(2)
+    const frames: number[] = []
+    const Spy = () => {
+      frames.push(useMcpConnections({ api }).items.length)
+      return null
+    }
+    auth.user = { id: 2 }
+    api.list.mockImplementation(() => new Promise(() => undefined))
+    await act(async () => root.render(<Spy />))
+
+    expect(frames[0]).toBe(0)
   })
 
   it('does not load for a signed-out viewer', async () => {

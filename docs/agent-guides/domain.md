@@ -39,7 +39,7 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 
 - Runtime base URL is chosen by `getRuntimeConfig()`.
 - `BE_HOST` overrides backend host.
-- `MCP_URL` overrides the Writer MCP address shown on the AI agent connections page.
+- `BE_MCP_URL` sets the Writer MCP address shown on the AI agent connections page (the `BE_` prefix is what `vite.config.ts` exposes to the client). With none set, localhost development falls back to `http://127.0.0.1:8090/mcp`; elsewhere the page says the address is not configured yet.
 - Local development currently targets `https://blog-api.connortran.io.vn` unless configured otherwise.
 - `apiService` uses JSON by default, handles FormData uploads, parses JSON bodies, handles 204, and throws `ApiError` on non-2xx responses.
 - `apiService` reads the access token from the in-memory store, includes browser credentials, and retries an original request at most once after coordinated refresh.
@@ -108,7 +108,7 @@ Use this guide for blog, auth, API, profile, CV/about content, editor, media, an
 
 ## Comment Removal
 
-- The post author sees Remove on every visible comment (`can_remove`, `discussion.can_manage_comments`); the backend keeps `can_edit` for a comment's own author, so a removable comment the viewer cannot edit is moderation and gets its own confirmation copy (`removalKind`).
+- Whoever manages the discussion (the post author) sees Remove on every visible comment (`can_remove`, `discussion.can_manage_comments`); the backend keeps `can_edit` for a comment's own author, so a removable comment the viewer cannot edit is moderation and gets its own confirmation copy (`removalKind`).
 - `DELETE /posts/{id}/comments/{comment_id}` answers 200 `{ id, is_removed, retain_tombstone }`. A comment with visible replies stays as a tombstone and is still counted, so the count drops only when `retain_tombstone` is false. 409 means already removed (shown as removed), 404 reloads the first page, 403 and 429 keep the dialog open with their own message (429 uses `Retry-After`).
 - Publish now lands on `/blog-editor/published?id=` rather than the public post; scheduling still returns to the profile.
 

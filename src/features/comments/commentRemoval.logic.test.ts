@@ -18,9 +18,7 @@ describe('comment removal logic', () => {
     const anonymous = removalCopy('moderation')
 
     expect(named.header).toBe("Remove this reader's comment?")
-    expect(named.body).toContain(
-      "You're the author of this post, so you can remove comments on it.",
-    )
+    expect(named.body).toContain('You can remove comments on this post.')
     expect(named.body).toContain(
       "Lan's comment will be hidden for everyone, and replies stay in place.",
     )

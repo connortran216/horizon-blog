@@ -113,7 +113,17 @@ describe('useBlogComments remove', () => {
 
     expect(service.listComments).toHaveBeenCalledTimes(2)
     expect(latest.topLevel.items.map((item) => item.id)).toEqual([2])
-    expect(latest.mutationError).toMatchObject({ action: 'remove', kind: 'gone' })
+    expect(latest.mutationError).toMatchObject({ action: 'remove', kind: 'gone', reloaded: true })
+  })
+
+  it('does not mark the reload as done when it fails after a 404', async () => {
+    await mount()
+    service.removeComment.mockRejectedValueOnce(new ApiError('Comment discussion not found', 404))
+    service.listComments.mockRejectedValueOnce(new Error('offline'))
+
+    await remove(1)
+
+    expect(latest.mutationError).toMatchObject({ kind: 'gone', reloaded: false })
   })
 
   it('keeps the error and rethrows on 403', async () => {

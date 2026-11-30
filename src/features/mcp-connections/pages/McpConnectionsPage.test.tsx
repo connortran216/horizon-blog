@@ -16,8 +16,10 @@ import McpConnectionsPage, {
 
 const auth = vi.hoisted(() => ({ status: 'authenticated', user: { id: 1, username: 'reader' } }))
 vi.mock('../../../context/AuthContext', () => ({ useAuth: () => auth }))
+const hook = vi.hoisted(() => ({ calls: 0 }))
 vi.mock('../useMcpConnections', () => ({
   useMcpConnections: () => ({
+    ...(hook.calls++, {}),
     items: [],
     loading: true,
     listError: null,
@@ -82,7 +84,8 @@ describe('McpConnectionsPage', () => {
     for (const title of ['Claude Code', 'Claude (claude.ai)', 'Cursor', 'Codex']) {
       expect(html).toContain(title)
     }
-    expect(html).toContain('[mcp_servers.horizon_writer]')
+    expect(html).toContain('Add the address as an HTTP MCP server in Codex&#x27;s settings.')
+    expect(html).not.toContain('mcp_servers')
     expect(html).toMatch(/<span role="status" aria-live="polite"[^>]*><\/span>/)
   })
 
@@ -113,8 +116,28 @@ describe('McpConnectionsPage', () => {
   it('renders the empty state', () => {
     const html = render()
 
-    expect(html).toContain('No AI apps connected yet.')
+    expect(html).toContain('No AI apps are connected yet.')
+    // The heading stays mounted above the empty state, so focus has a target.
+    expect(html).toMatch(/<h2[^>]*>Connected apps<\/h2>/)
     expect(html).toContain('Use the address above in your agent to connect one.')
+  })
+
+  it('says the address is not configured yet, with no snippets or copy buttons', () => {
+    const html = render({ mcpUrl: null })
+
+    expect(html).toContain('address isn&#x27;t configured yet')
+    expect(html).not.toContain('claude mcp add')
+    expect(html).not.toContain('Copy the code')
+    expect(html).not.toContain('Claude Code')
+    expect(html).toContain('Connected apps')
+  })
+
+  it('wraps an app name in bdi', () => {
+    expect(render({ items: [connection()] })).toContain('<bdi>Claude</bdi>')
+  })
+
+  it('hides the Last used line when the date is unusable', () => {
+    expect(render({ items: [connection({ lastUsedAt: 'nope' })] })).not.toContain('Last used')
   })
 
   it('renders the loading state with setup still shown', () => {
@@ -149,7 +172,8 @@ describe('McpConnectionsPage', () => {
         <MemoryRouter initialEntries={['/profile/someone-else/ai-agents']}>
           <ChakraProvider theme={theme}>
             <Routes>
-              <Route path="/profile/:username/ai-agents" element={<McpConnectionsPage />} />
+              <Route path="/profile/someone-else/ai-agents" element={<McpConnectionsPage />} />
+              <Route path="/profile/reader/ai-agents" element={<p>own page</p>} />
             </Routes>
             <Where />
           </ChakraProvider>
@@ -160,7 +184,9 @@ describe('McpConnectionsPage', () => {
     expect(container.querySelector('[data-testid="where"]')?.textContent).toBe(
       '/profile/reader/ai-agents',
     )
-    expect(container.textContent).toContain('AI agent connections')
+    expect(container.textContent).toContain('own page')
+    // The redirect happens before the list hook ever runs: no list request is made.
+    expect(hook.calls).toBe(0)
     act(() => root.unmount())
     container.remove()
   })

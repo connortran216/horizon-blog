@@ -48,6 +48,16 @@ describe('published screen logic', () => {
     expect(fields.host).toBe('blog.example.test')
   })
 
+  it("prefers the post's own description over an excerpt of the content", () => {
+    const withDescription = {
+      ...post({ content_markdown: 'Body text.' }),
+      description: '  A written summary.  ',
+    } as PublicPostRecord
+
+    expect(sharedCardFields(withDescription, 'https://x.test').excerpt).toBe('A written summary.')
+    expect(sharedCardFields(post(), 'https://x.test').excerpt).toBe('Short body.')
+  })
+
   it('uses the chosen cover reference', () => {
     const fields = sharedCardFields(
       post({ content_markdown: '![hero](https://cdn.example.test/hero.png)\n\nText.' }),

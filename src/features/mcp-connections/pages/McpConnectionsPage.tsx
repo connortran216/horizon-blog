@@ -3,25 +3,14 @@ import { Navigate, useParams } from 'react-router-dom'
 
 import { getRuntimeConfig } from '../../../config/runtime'
 import { useAuth } from '../../../context/AuthContext'
-import {
-  ContentContainer,
-  EmptyState,
-  ErrorState,
-  Eyebrow,
-  Heading,
-  PanelLoading,
-  RetryAction,
-  Section,
-  Stack,
-  Text,
-} from '../../../design-system'
+import { ContentContainer, Eyebrow, Heading, Section, Stack, Text } from '../../../design-system'
 import { AgentSetupSection } from '../components/AgentSetupSection'
 import { ConnectedAppsList } from '../components/ConnectedAppsList'
 import type { McpConnection } from '../mcpConnections.types'
 import { useMcpConnections } from '../useMcpConnections'
 
 export interface McpConnectionsViewProps {
-  mcpUrl: string
+  mcpUrl: string | null
   items: readonly McpConnection[]
   loading: boolean
   listError: string | null
@@ -73,48 +62,28 @@ export function McpConnectionsView({
 
           <AgentSetupSection mcpUrl={mcpUrl} />
 
-          {loading ? (
-            <PanelLoading task="your connected apps" />
-          ) : listError ? (
-            <ErrorState failedAction="load your connected apps" detail={listError}>
-              <RetryAction
-                failedAction="load your connected apps"
-                label="Try again"
-                onRetry={onRetry}
-              />
-            </ErrorState>
-          ) : items.length === 0 ? (
-            <EmptyState
-              subject="AI apps connected"
-              nextAction="Use the address above in your agent to connect one."
-            />
-          ) : (
-            <ConnectedAppsList
-              items={items}
-              confirmingId={confirmingId}
-              submitting={submitting}
-              confirmError={confirmError}
-              onStart={onStart}
-              onCancel={onCancel}
-              onConfirm={onConfirm}
-              now={now}
-            />
-          )}
+          <ConnectedAppsList
+            items={items}
+            loading={loading}
+            listError={listError}
+            onRetry={onRetry}
+            confirmingId={confirmingId}
+            submitting={submitting}
+            confirmError={confirmError}
+            onStart={onStart}
+            onCancel={onCancel}
+            onConfirm={onConfirm}
+            now={now}
+          />
         </Stack>
       </Section>
     </ContentContainer>
   )
 }
 
-/** The page always shows the signed-in user's connections; another username is redirected. */
-export default function McpConnectionsPage() {
-  const { username } = useParams()
-  const { user } = useAuth()
+/** The list hook lives here, so a redirected visit never sends a list request. */
+function OwnMcpConnections() {
   const page = useMcpConnections()
-
-  if (user && username !== user.username) {
-    return <Navigate replace to={`/profile/${encodeURIComponent(user.username)}/ai-agents`} />
-  }
 
   return (
     <McpConnectionsView
@@ -132,4 +101,16 @@ export default function McpConnectionsPage() {
       onConfirm={() => void page.confirmDisconnect()}
     />
   )
+}
+
+/** The page always shows the signed-in user's connections; another username is redirected. */
+export default function McpConnectionsPage() {
+  const { username } = useParams()
+  const { user } = useAuth()
+
+  if (user && username !== user.username) {
+    return <Navigate replace to={`/profile/${encodeURIComponent(user.username)}/ai-agents`} />
+  }
+
+  return <OwnMcpConnections />
 }

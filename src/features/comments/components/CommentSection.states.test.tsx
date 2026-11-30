@@ -181,10 +181,10 @@ describe('CommentSection reader states', () => {
   })
 
   it('shows the owner hint only when the viewer manages comments', () => {
-    expect(render()).not.toContain('You can remove comments on your post.')
+    expect(render()).not.toContain('You can remove comments on this post.')
 
     state.discussion.canManageComments = true
-    expect(render()).toContain('You can remove comments on your post.')
+    expect(render()).toContain('You can remove comments on this post.')
   })
 
   it('renders the removal error message instead of the save headline', () => {
@@ -206,12 +206,24 @@ describe('CommentSection reader states', () => {
     state.mutationError = {
       action: 'remove',
       kind: 'gone',
+      reloaded: true,
       message: 'This comment is no longer here.',
     }
     const markup = render()
 
     expect(markup).toMatch(/<span role="status" aria-live="polite"[^>]*>Comments updated\.<\/span>/)
     expect(markup).toContain('This comment is no longer here.')
+  })
+
+  it('does not announce Comments updated when the reload has not succeeded', () => {
+    state.mutationError = {
+      action: 'remove',
+      kind: 'gone',
+      message: 'This comment is no longer here.',
+      reloaded: false,
+    }
+
+    expect(render()).not.toContain('Comments updated.')
   })
 
   it('renders a removed comment with the existing removed state after an author removal', () => {

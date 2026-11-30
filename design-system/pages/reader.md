@@ -78,7 +78,7 @@ They are the highest-sensitivity surfaces in the product.
 - the post author removing a reader's comment gets its own confirmation ("Remove this reader's comment?"
   naming the reader, replies stay in place, cannot be undone) and a Remove button named
   "Remove {Name}'s comment"; removing their own comment keeps the existing copy
-- a one-line hint under the Discussion heading tells the author they can remove comments on their post
+- a one-line hint under the Discussion heading tells whoever manages the discussion they can remove comments on this post
 - removal errors say what happened in the feedback surface: already removed (shown as the removed state),
-  no longer here (the first page reloads and "Comments updated." is announced), not allowed, too many
+  no longer here (the first page reloads and "Comments updated." is announced once it succeeds), not allowed, too many
   changes (with the wait), or try again; the comment count drops only when no tombstone remains

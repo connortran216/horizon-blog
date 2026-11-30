@@ -38,6 +38,10 @@ export interface SharedCardFields {
 }
 
 export const sharedCardFields = (post: PublicPostRecord, origin: string): SharedCardFields => {
+  // The gateway's precedence: the post's own description, else an excerpt of the content. A
+  // description is read defensively because not every API version carries one.
+  const raw = (post as { description?: unknown }).description
+  const description = typeof raw === 'string' ? raw.trim() : ''
   let host = origin
   try {
     host = new URL(origin).host
@@ -47,7 +51,7 @@ export const sharedCardFields = (post: PublicPostRecord, origin: string): Shared
 
   return {
     title: post.title,
-    excerpt: generateMarkdownExcerpt(post.content_markdown, SHARED_EXCERPT_LENGTH),
+    excerpt: description || generateMarkdownExcerpt(post.content_markdown, SHARED_EXCERPT_LENGTH),
     coverRef: mapApiPostToSummary(post).featuredImage,
     host,
   }

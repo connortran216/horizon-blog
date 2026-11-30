@@ -36,6 +36,8 @@ export const useMcpConnections = ({ api = defaultApi }: { api?: McpConnectionsAp
   const { status, user } = useAuth()
   const viewerId = status === AuthStatus.AUTHENTICATED && user ? user.id : null
 
+  /** The viewer the state below belongs to; a different viewer reads nothing of it. */
+  const [owner, setOwner] = useState<number | null>(viewerId)
   const [items, setItems] = useState<McpConnection[]>([])
   const [loading, setLoading] = useState(viewerId !== null)
   const [listError, setListError] = useState<string | null>(null)
@@ -80,6 +82,7 @@ export const useMcpConnections = ({ api = defaultApi }: { api?: McpConnectionsAp
 
   useEffect(() => {
     const mine = ++epoch.current
+    setOwner(viewerId)
     setItems([])
     setListError(null)
     setConfirmingId(null)
@@ -124,6 +127,8 @@ export const useMcpConnections = ({ api = defaultApi }: { api?: McpConnectionsAp
     busy.current = true
     setSubmitting(true)
     setConfirmError(null)
+    // Empty first, so an identical message is announced again.
+    setStatusMessage('')
 
     let failure: unknown = null
     try {
@@ -132,29 +137,36 @@ export const useMcpConnections = ({ api = defaultApi }: { api?: McpConnectionsAp
       failure = error
     }
     if (mine !== epoch.current) return
-    busy.current = false
-    setSubmitting(false)
 
     const outcome = disconnectOutcome(failure)
     if (outcome === 'failed') {
+      busy.current = false
+      setSubmitting(false)
       setConfirmError(mcpErrorText(failure, disconnectFailedText(target.name)))
       return
     }
+    // Refetch first: the confirmation closes only once the server's list no longer has the row, so
+    // focus moves to the list heading instead of a button that is about to disappear.
+    await fetchList(mine, true)
+    if (mine !== epoch.current) return
+    busy.current = false
+    setSubmitting(false)
     setConfirmingId(null)
     setStatusMessage(
       outcome === 'done' ? disconnectedStatus(target.name) : alreadyDisconnectedStatus(target.name),
     )
-    await fetchList(mine, true)
   }, [api, confirmingId, fetchList])
 
+  const mine = owner === viewerId
+
   return {
-    items,
-    loading,
-    listError,
-    confirmingId,
-    submitting,
-    confirmError,
-    statusMessage,
+    items: mine ? items : [],
+    loading: mine ? loading : viewerId !== null,
+    listError: mine ? listError : null,
+    confirmingId: mine ? confirmingId : null,
+    submitting: mine ? submitting : false,
+    confirmError: mine ? confirmError : null,
+    statusMessage: mine ? statusMessage : '',
     retry,
     startDisconnect,
     cancelDisconnect,

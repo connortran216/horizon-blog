@@ -39,6 +39,23 @@ describe('mcpConnections logic', () => {
     expect(toMcpConnection(row({ client_name: '   ' }))?.name).toBe('Unnamed app')
   })
 
+  it('strips bidi and control characters from the name and host', () => {
+    const item = toMcpConnection(
+      row({ client_name: 'Claude\u202E', redirect_host: '\u2066claude.ai\u200F\u0007' }),
+    )
+
+    expect(item?.name).toBe('Claude')
+    expect(item?.host).toBe('claude.ai')
+    expect(toMcpConnection(row({ client_name: '\u202E\u200E' }))?.name).toBe('Unnamed app')
+  })
+
+  it('leaves the last-used text empty when the date is missing or unparseable', () => {
+    const item = toMcpConnection(row({ last_used_at: 'not a date' }))!
+
+    expect(connectionDates(item).lastUsed).toBe('')
+    expect(connectionDates(item).lastUsedAbsolute).toBe('')
+  })
+
   it('drops rows without a string client id', () => {
     const rows = [row(), row({ client_id: '' }), { ...row(), client_id: 7 as unknown as string }]
 
@@ -77,8 +94,11 @@ describe('mcpConnections logic', () => {
     expect(JSON.parse(snippets[2].code!)).toEqual({
       mcpServers: { 'horizon-writer': { url } },
     })
-    expect(snippets[3].code).toBe(`[mcp_servers.horizon_writer]\nurl = "${url}"`)
-    expect(snippets[1].intro).toContain('Add custom connector')
+    // Codex and claude.ai are not verified against primary documentation: generic sentences only.
+    expect(snippets[3].code).toBeNull()
+    expect(snippets[3].intro).toBe("Add the address as an HTTP MCP server in Codex's settings.")
+    expect(snippets[1].code).toBeNull()
+    expect(snippets[1].intro).toContain('add a custom connector')
   })
 
   it('builds the confirmation copy from the name and host', () => {
@@ -86,6 +106,7 @@ describe('mcpConnections logic', () => {
 
     expect(copy.action).toBe('Disconnect Claude')
     expect(copy.subject).toBe('Claude (via claude.ai)')
+    expect(copy.isReversible).toBe(true)
     expect(copy.consequence).toContain('stops working with your Horizon account right away')
   })
 

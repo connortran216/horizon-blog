@@ -2,7 +2,7 @@
 
 interface ImportMetaEnv {
   readonly BE_HOST: string
-  readonly MCP_URL?: string
+  readonly BE_MCP_URL?: string
 }
 
 interface ImportMeta {

@@ -34,7 +34,7 @@ export const removalCopy = (kind: RemovalKind, authorName?: string | null): Remo
 
   return {
     header: "Remove this reader's comment?",
-    body: `You're the author of this post, so you can remove comments on it. ${subject} will be hidden for everyone, and replies stay in place. This can't be undone.`,
+    body: `You can remove comments on this post. ${subject} will be hidden for everyone, and replies stay in place. This can't be undone.`,
     confirmLabel: 'Remove comment',
     buttonName: name ? `Remove ${name}'s comment` : 'Remove this comment',
   }
@@ -47,6 +47,8 @@ export interface RemovalErrorState {
   message: string
   /** When the server says a retry may succeed (429 only). */
   retryAt?: number
+  /** 404 only: the first page was reloaded successfully afterwards. */
+  reloaded?: boolean
 }
 
 export const REMOVAL_MESSAGES = {

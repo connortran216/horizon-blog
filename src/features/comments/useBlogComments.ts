@@ -86,8 +86,9 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
   }, [])
 
   const loadPage = useCallback(
-    async (parentId: number | null, append: boolean) => {
-      if (!postId) return
+    /** Resolves `true` when the page loaded, `false` when it failed or there is no post. */
+    async (parentId: number | null, append: boolean): Promise<boolean> => {
+      if (!postId) return false
 
       const current = parentId === null ? topLevel : (replies[parentId] ?? createSiblingPageState())
       const cursor = append ? (current.nextCursor ?? undefined) : undefined
@@ -127,6 +128,7 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
             ),
           }))
         }
+        return true
       } catch (error) {
         const message = errorMessage(error, 'Failed to load comments.')
         if (parentId === null) {
@@ -137,6 +139,7 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
             [parentId]: failSiblingPageLoad(state[parentId] ?? createSiblingPageState(), message),
           }))
         }
+        return false
       }
     },
     [postId, replies, service, topLevel],
@@ -295,7 +298,9 @@ export const useBlogComments = ({ postId, enabled = true }: UseBlogCommentsOptio
         }
         if (failure.kind === 'gone') {
           setReplies({})
-          await loadPage(null, false)
+          const reloaded = await loadPage(null, false)
+          // Announced only once the list really refreshed.
+          setMutationError({ action: 'remove', ...failure, reloaded })
           return
         }
         throw error

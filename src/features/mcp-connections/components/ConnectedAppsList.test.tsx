@@ -83,6 +83,7 @@ describe('ConnectedAppsList', () => {
 
     expect(text).toContain('Disconnect Claude?')
     expect(text).toContain('Claude (via claude.ai)')
+    expect(text).not.toContain('This cannot be undone')
     expect(text).toContain('It stops working with your Horizon account right away')
     expect(container.querySelectorAll('section')).toHaveLength(1)
     expect(document.activeElement?.contains(container.querySelector('section'))).toBe(true)
@@ -122,5 +123,24 @@ describe('ConnectedAppsList', () => {
     render({ confirmingId: null, items: [connection('Cursor')] })
 
     expect(document.activeElement?.tagName).toBe('H2')
+  })
+
+  it('moves focus to the heading when the row leaves while the confirmation is still set', () => {
+    render({ confirmingId: 'Claude' })
+    // Real order: the refetch removes the row first, then the confirmation closes.
+    render({ confirmingId: 'Claude', items: [connection('Cursor')] })
+    render({ confirmingId: null, items: [connection('Cursor')] })
+
+    expect(document.activeElement?.tagName).toBe('H2')
+  })
+
+  it('keeps the heading mounted above the empty state for the last app', () => {
+    render({ confirmingId: 'Claude', items: [connection('Claude')] })
+    render({ confirmingId: 'Claude', items: [] })
+    render({ confirmingId: null, items: [] })
+
+    expect(container.textContent).toContain('No AI apps are connected yet.')
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.textContent).toBe('Connected apps')
   })
 })

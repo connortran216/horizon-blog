@@ -81,7 +81,7 @@ describe('CommentActions', () => {
     })
 
     expect(dialog).toContain("Remove this reader's comment?")
-    expect(dialog).toContain("You're the author of this post")
+    expect(dialog).toContain('You can remove comments on this post')
     expect(dialog).toContain("Lan's comment will be hidden for everyone")
     expect(dialog).toContain('Remove comment')
   })

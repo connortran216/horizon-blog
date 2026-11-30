@@ -92,7 +92,7 @@ const CommentSection = ({ postId }: CommentSectionProps) => {
             </Text>
             {discussion?.canManageComments ? (
               <Text as="p" recipe="metadata">
-                You can remove comments on your post.
+                You can remove comments on this post.
               </Text>
             ) : null}
           </Stack>
@@ -113,7 +113,9 @@ const CommentSection = ({ postId }: CommentSectionProps) => {
         </Stack>
 
         <VisuallyHidden role="status" aria-live="polite">
-          {comments.mutationError?.action === 'remove' && comments.mutationError.kind === 'gone'
+          {comments.mutationError?.action === 'remove' &&
+          comments.mutationError.kind === 'gone' &&
+          comments.mutationError.reloaded === true
             ? COMMENTS_UPDATED_TEXT
             : ''}
         </VisuallyHidden>

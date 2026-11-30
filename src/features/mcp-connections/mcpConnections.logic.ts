@@ -11,16 +11,24 @@ export const WEBSITE_ONLY_TEXT = 'You can manage AI connections only from the Ho
 export const FORBIDDEN_TEXT = "You don't have access to AI connections."
 export const LIST_FAILED_TEXT = "Connected apps couldn't load."
 
+/**
+ * App-chosen text can carry bidi overrides or other invisible controls that reorder what the
+ * owner reads (a name ending in U+202E flips the host beside it). Format (\p{Cf}) and control
+ * characters are removed.
+ */
+export const cleanAppText = (value: unknown): string =>
+  typeof value === 'string' ? value.replace(/[\p{Cf}\p{Cc}]/gu, '').trim() : ''
+
 /** Rows without a usable client id cannot be disconnected, so they are dropped. */
 export const toMcpConnection = (api: ApiMcpConnection): McpConnection | null => {
   if (typeof api?.client_id !== 'string' || api.client_id === '') return null
 
-  const name = typeof api.client_name === 'string' ? api.client_name.trim() : ''
+  const name = cleanAppText(api.client_name)
 
   return {
     clientId: api.client_id,
     name: name === '' ? UNNAMED_APP : name,
-    host: typeof api.redirect_host === 'string' ? api.redirect_host : '',
+    host: cleanAppText(api.redirect_host),
     scope: typeof api.scope === 'string' ? api.scope : '',
     connectedAt: api.connected_at,
     lastUsedAt: api.last_used_at,
@@ -87,7 +95,7 @@ export const setupSnippets = (url: string): SetupSnippet[] => [
   {
     id: 'claude-ai',
     title: 'Claude (claude.ai)',
-    intro: 'Open Settings, then Connectors, choose Add custom connector and paste the address.',
+    intro: 'Open Connectors in claude.ai, add a custom connector and paste the address.',
     code: null,
   },
   {
@@ -101,10 +109,8 @@ export const setupSnippets = (url: string): SetupSnippet[] => [
   {
     id: 'codex',
     title: 'Codex',
-    intro: 'Add this to ~/.codex/config.toml.',
-    code: `[mcp_servers.horizon_writer]\nurl = "${url}"`,
-    language: 'toml',
-    location: '~/.codex/config.toml',
+    intro: "Add the address as an HTTP MCP server in Codex's settings.",
+    code: null,
   },
 ]
 
@@ -112,11 +118,14 @@ export interface DisconnectCopy {
   action: string
   subject: string
   consequence: string
+  /** Connecting again restores it, so the dialog must not say "cannot be undone". */
+  isReversible: boolean
 }
 
 export const disconnectCopy = (connection: McpConnection): DisconnectCopy => ({
   action: `Disconnect ${connection.name}`,
   subject: `${connection.name}${connection.host ? ` (via ${connection.host})` : ''}`,
+  isReversible: true,
   consequence:
     'It stops working with your Horizon account right away, on every device where you approved it. Drafts and posts it already wrote stay. To use it again, connect it again and approve it.',
 })
