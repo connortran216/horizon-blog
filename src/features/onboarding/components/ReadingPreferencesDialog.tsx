@@ -4,7 +4,7 @@
  * can open it in place.
  *
  * Saving is one `PATCH /users/me`; the browser's language order and colour mode follow directly
- * (not through `chooseLanguageOrder` / `chooseTheme`, which would send a second request).
+ * (not through `chooseTheme`, which would send a second request).
  */
 
 import { useState } from 'react'

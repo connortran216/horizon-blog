@@ -26,7 +26,7 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
   nothing - no heading, no gap - while loading, on any failure (a 429 included), and when no topic
   has a blog; nothing else on the page waits for it. It enters with `Reveal` and `Stagger` and simply
   appears under reduced motion. It is not a navigation landmark.
-- the latest list follows the reader's language order (header "Language order": Both languages,
+- the latest list follows a signed-in reader's language order (reading preferences: Both languages,
   English first, Vietnamese first). The backend orders it and Home never re-sorts: when the answer
   echoes English or Vietnamese first, a labelled "More blogs" divider sits before the first blog in
   another language (top of Recent blogs, or between two grids when it falls inside), and when no blog

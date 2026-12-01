@@ -11,7 +11,7 @@
  * committed query, so typing stays responsive; the request still waits for the
  * hook's debounce.
  *
- * Topic and Language are filters ("English only"); the header's "Language order"
+ * Topic and Language are filters ("English only"); the reader's "Language order"
  * is not - it orders the lists. Their wording is deliberately different.
  */
 

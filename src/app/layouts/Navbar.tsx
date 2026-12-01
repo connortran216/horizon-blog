@@ -50,8 +50,6 @@ import { useAuth } from '../../context/AuthContext'
 import { getBlogService, toPublicPostPath } from '../../core'
 import BrandLogo from '../../components/ui/BrandLogo'
 import '../../features/editor/editor.window'
-import LanguagePriorityMenu from './LanguagePriorityMenu'
-import LanguagePriorityRadios from './LanguagePriorityRadios'
 import UserMenu from './UserMenu'
 import { SITE_LINKS } from './nav-links'
 import { can } from '../../core/authorization/authorization'
@@ -354,7 +352,7 @@ const Navbar = () => {
                     key={link.path}
                     to={link.path}
                     // The lowest-priority links leave the bar until `lg` (Contact) and `navAbout` (About),
-                    // as "Write" does below `sm`, so the links never run under the search, language,
+                    // as "Write" does below `sm`, so the links never run under the search,
                     // theme and account controls.
                     display={navItemDisplay(link.path)}
                   >
@@ -368,7 +366,6 @@ const Navbar = () => {
           <Reveal trigger="mount" delay={0.1}>
             <Flex alignItems="center" gap={space[3]}>
               <NavbarSearch display={{ base: 'none', sm: 'inline-flex' }} />
-              {user ? null : <LanguagePriorityMenu />}
               <ThemeToggle onModeChange={chooseTheme} />
 
               {/*
@@ -438,11 +435,6 @@ const Navbar = () => {
                 Write
               </NavItem>
             </Stack>
-            {user ? null : (
-              <Box mt={space[4]} px={space[3]}>
-                <LanguagePriorityRadios />
-              </Box>
-            )}
           </Box>
         ) : null}
       </ContentContainer>

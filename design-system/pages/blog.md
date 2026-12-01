@@ -24,7 +24,8 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 - a topic row sits between the hero and the filter bar: link chips to topic pages, one per topic that
   has at least one blog, labelled by the "Topics" eyebrow (no heading); it is navigation, not a filter,
   and it renders nothing while loading, on failure, or when no topic has a blog
-- the results follow the reader's language order (header "Language order", kept in this browser):
+- the results follow a signed-in reader's language order (set in the profile's reading preferences;
+  guests always get newest first across every language):
   the backend merges both groups into one paginated list; the page draws a labelled "More blogs"
   divider before the first blog in another language, also at the top of a later page that starts
   there, and a one-line notice instead when page 1 has none in the preferred language; search
@@ -89,7 +90,7 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 - use `blog` and `blogs`, not `posts`
 - tags are "tags" (the filter chips, their list, their filters); topics are "topics" (the row of links
   to topic pages and the topic pages); the two words are never swapped
-- the header's "Language order" orders the lists ("English first"); the filter bar's "Language" filters
+- the reader's "Language order" (reading preferences) orders the lists ("English first"); the filter bar's "Language" filters
   them ("English only"). The two wordings are never swapped
 - use `Series` and `Part X of Y`; never `learning path` or `collection`
 - public cards do not need `published` labels

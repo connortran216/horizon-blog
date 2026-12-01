@@ -351,42 +351,7 @@ describe('writeEntryPath', () => {
   })
 })
 
-describe('the language order control in the header', () => {
-  it('hides the language order button below sm and shows it from sm', () => {
-    authState.user = null
-    const html = render(<Navbar />)
-
-    const tag = html.match(/<button[^>]*aria-label="Language order: Both languages"[^>]*>/)?.[0]
-    expect(tag).toBeDefined()
-    const cls = tag!
-      .match(/class="([^"]+)"/)![1]
-      .split(' ')
-      .find((t) => t.startsWith('css-'))!
-    const rules = rulesForClass(html, cls)
-
-    // Not in the 320px bar (it is in the mobile menu); shown from `sm`.
-    expect(rules).toContain('display:none')
-    expect(rules).toContain('display:inline-flex')
-    expect(rules).toContain('min-width:44px')
-    expect(rules).toContain('min-height:44px')
-  })
-
-  it('shows the short label only from xl, icon-only below', () => {
-    authState.user = null
-    const html = render(<Navbar />)
-
-    const label = html.match(/<span class="(css-[a-z0-9]+)">Both<\/span>/)?.[1]
-    expect(label).toBeDefined()
-    // Hidden by default, shown inline from xl (1169px), and not from lg (1001px).
-    expect(rulesForClass(html, label!)).toContain('display:none')
-    expect(html).toMatch(
-      new RegExp(`@media screen and \\(min-width: 1169px\\)\\{\\.${label}\\{display:inline;\\}\\}`),
-    )
-    expect(html).not.toMatch(
-      new RegExp(`@media screen and \\(min-width: 1001px\\)\\{\\.${label}\\{`),
-    )
-  })
-
+describe('the site links in the header', () => {
   it('drops the lowest-priority site link from the bar between sm and lg', () => {
     authState.user = null
     const html = render(<Navbar />)
@@ -404,34 +369,33 @@ describe('the language order control in the header', () => {
     )
   })
 
-  it('sits before the theme toggle in the right group', () => {
+  it('keeps the always-visible site links on the same centred layout as the responsive ones', () => {
+    authState.user = null
     const html = render(<Navbar />)
 
-    const language = html.indexOf('aria-label="Language order: Both languages"')
-    const theme = html.search(/aria-label="[^"]*(?:dark|light)[^"]*"/i)
-    expect(language).toBeGreaterThan(-1)
-    expect(theme).toBeGreaterThan(language)
+    const blog = html.match(/<a class="(css-[a-z0-9]+)" href="\/blog">Blog<\/a>/)?.[1]
+    expect(blog).toBeDefined()
+    // A link with no responsive `display` must still be the item's own inline-flex box;
+    // without it the label sits at the top of the 44px row instead of its centre.
+    expect(rulesForClass(html, blog!)).toContain('display:inline-flex')
   })
 })
 
-describe('the language order control for signed-in readers', () => {
-  it('moves into the account menu and leaves the header bar', () => {
+describe('the language order', () => {
+  it('has no control in the header or the account menu, for guests or signed-in readers', () => {
+    authState.user = null
+    const guest = render(<Navbar />)
+    expect(guest).not.toContain('Language order')
+    expect(guest).not.toContain('English first')
+
     authState.user = { id: 1, username: 'reader' } as unknown as User
     try {
-      const html = render(<Navbar />)
-
-      expect(html).not.toContain('aria-label="Language order: Both languages"')
-      expect(html).toContain('Language order')
-      expect(html).toContain('English first')
-      expect(html).not.toContain('Your choice is saved in this browser.')
+      const signedIn = render(<Navbar />)
+      expect(signedIn).not.toContain('Language order')
+      expect(signedIn).not.toContain('English first')
     } finally {
       authState.user = null
     }
-  })
-
-  it('stays in the header for guests', () => {
-    authState.user = null
-    expect(render(<Navbar />)).toContain('aria-label="Language order: Both languages"')
   })
 })
 
@@ -510,13 +474,13 @@ describe('the search control in the header', () => {
     expect(tag).toContain('aria-expanded="false"')
   })
 
-  it('sits first in the right group, before the language order button', () => {
+  it('sits first in the right group, before the theme toggle', () => {
     const html = render(<Navbar />)
 
     const search = html.indexOf('aria-label="Search Horizon"')
-    const language = html.indexOf('aria-label="Language order: Both languages"')
+    const theme = html.search(/aria-label="[^"]*(?:dark|light)[^"]*"/i)
     expect(search).toBeGreaterThan(-1)
-    expect(language).toBeGreaterThan(search)
+    expect(theme).toBeGreaterThan(search)
   })
 
   it('drops About from the bar from sm up to and including 830px to make room for it', () => {
