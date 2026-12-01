@@ -32,7 +32,7 @@ const samplePlate = (label: string): string =>
 export const sampleAuthor: AuthorIdentity = {
   name: 'Sample Author',
   avatarUrl: samplePlate('SA'),
-  profileHref: '/authors/sample-author',
+  profileHref: '/authors/sample-author-aa1K2Lroie',
 }
 
 /** An author record with nothing but a name, to exercise the initials path. */
@@ -114,6 +114,27 @@ export const samplePostWithManyTags: PostSummary = {
     author: sampleAuthor,
     publishedAt: '2026-06-18T09:00:00.000Z',
     readingMinutes: 12,
+  },
+}
+
+/** Eleven topics that each lead to a tag page, so linked chips and the overflow chip meet. */
+export const samplePostWithLinkedTags: PostSummary = {
+  ...samplePostWithManyTags,
+  id: 'sample-post-linked-tags',
+  href: '/blog/sample-post-linked-tags',
+  title: 'Sample post with linked topics',
+  tagHrefs: {
+    python: '/tags/python',
+    django: '/tags/django',
+    postgres: '/tags/postgres',
+    kafka: '/tags/kafka',
+    redis: '/tags/redis',
+    docker: '/tags/docker',
+    kubernetes: '/tags/kubernetes',
+    observability: '/tags/observability',
+    testing: '/tags/testing',
+    ci: '/tags/ci',
+    performance: '/tags/performance',
   },
 }
 

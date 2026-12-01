@@ -6,10 +6,15 @@
  * rather than "invalid" when there is no such author.
  */
 
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IBlogRepository } from '../types/blog-repository.types'
-import { ApiError } from './api.service'
+import { ApiBlogRepository } from '../repositories/blog.repository'
+import { ApiError, apiService } from './api.service'
 import { BlogService } from './blog.service'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 const summary = (id: number, username: string) => ({
   id: String(id * 100),
@@ -87,5 +92,46 @@ describe('resolveAuthorIdBySlug', () => {
       status: 404,
     })
     expect(getPublishedPostSummaries).not.toHaveBeenCalled()
+  })
+})
+
+describe('getPublicAuthorPosts', () => {
+  const page = { posts: [], page: 2, limit: 6, total: 13 }
+
+  it('getPublicAuthorPosts asks for summaries filtered by user_id', async () => {
+    const apiGet = vi.spyOn(apiService, 'get')
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+    apiGet.mockResolvedValue({ data: [], page: 2, limit: 6, total: 13 })
+
+    await expect(new BlogService(repository).getPublicAuthorPosts('7', 2, 6)).resolves.toEqual(page)
+
+    expect(apiGet).toHaveBeenCalledWith(
+      '/posts/summaries',
+      expect.objectContaining({ user_id: '7', page: 2, limit: 6 }),
+      expect.anything(),
+    )
+  })
+
+  it('never calls /users/:id/posts', async () => {
+    const apiGet = vi.spyOn(apiService, 'get').mockResolvedValue({
+      data: [],
+      page: 1,
+      limit: 6,
+      total: 0,
+    })
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    await new BlogService(repository).getPublicAuthorPosts('7')
+
+    expect(apiGet.mock.calls.map(([path]) => path)).toEqual(['/posts/summaries'])
+  })
+
+  it('reports a missing author as its status', async () => {
+    vi.spyOn(apiService, 'get').mockRejectedValue(new ApiError('Not found', 404))
+    const repository = new ApiBlogRepository({ cache: { enabled: false } })
+
+    await expect(new BlogService(repository).getPublicAuthorPosts('7')).rejects.toMatchObject({
+      status: 404,
+    })
   })
 })

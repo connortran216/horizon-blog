@@ -77,6 +77,12 @@ export interface PostSummary {
   readonly excerpt?: string | null
   readonly cover?: PostCoverImage | null
   readonly tags?: readonly string[]
+  /**
+   * Router path of each tag's page, keyed by tag name. A tag with no entry stays
+   * a plain label, so a surface that has no tag page (an owner's drafts) simply
+   * omits it. The "+N more" overflow chip is never a link.
+   */
+  readonly tagHrefs?: Readonly<Record<string, string>>
   readonly metadata: PostMetadataContent
 }
 

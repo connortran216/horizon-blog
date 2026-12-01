@@ -1,6 +1,7 @@
 import { forwardRef, type MouseEvent, type ReactNode } from 'react'
 import { Box, type BoxProps } from '@chakra-ui/react'
 import { FiCheck } from 'react-icons/fi'
+import { Link as RouterLink } from 'react-router-dom'
 
 import { componentTokens, space } from '../../../theme/tokens'
 import { chipStyle } from './status.logic'
@@ -12,13 +13,18 @@ export interface ChipProps extends Omit<BoxProps, 'onClick' | 'children'> {
   isDisabled?: boolean
   /** Supplying a handler makes the chip a button. */
   onClick?: (event: MouseEvent<HTMLElement>) => void
+  /**
+   * A destination inside the app. With no `onClick` or `isSelected` the chip is a
+   * real anchor, so modified click, middle click and Enter are the browser's own.
+   */
+  href?: string
 }
 
 /**
  * A compact tag or filter.
  *
  * With `onClick` or `isSelected` it is a real `button` carrying `aria-pressed`.
- * Without either it is a `span` - a topic label on a card is not a control, and
+ * With only an `href` it is a router link. Without any of them it is a `span` - a topic label on a card is not a control, and
  * putting it in the tab order costs a keyboard user a stop for nothing.
  *
  * A selected chip shows a tick as well as the lime surface, so the selection
@@ -26,11 +32,11 @@ export interface ChipProps extends Omit<BoxProps, 'onClick' | 'children'> {
  * two hues.
  */
 export const Chip = forwardRef<HTMLElement, ChipProps>(function Chip(
-  { children, isSelected, isDisabled = false, onClick, ...rest },
+  { children, isSelected, isDisabled = false, onClick, href, ...rest },
   ref,
 ) {
   const isInteractive = onClick !== undefined || isSelected !== undefined
-  const style = chipStyle({ isSelected, isDisabled, isInteractive })
+  const style = chipStyle({ isSelected, isDisabled, isInteractive, href })
 
   const handleClick = (event: MouseEvent<HTMLElement>) => {
     if (isDisabled) {
@@ -101,6 +107,21 @@ export const Chip = forwardRef<HTMLElement, ChipProps>(function Chip(
       </Box>
     </>
   )
+
+  if (style.element === 'link' && href !== undefined) {
+    return (
+      <Box
+        ref={ref}
+        as={RouterLink}
+        to={href}
+        textDecoration="none"
+        _hover={{ borderColor: componentTokens.field.hoverBorder, textDecoration: 'none' }}
+        {...shared}
+      >
+        {content}
+      </Box>
+    )
+  }
 
   if (style.element === 'span') {
     return (

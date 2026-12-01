@@ -49,3 +49,18 @@ export const HEADER_TOP_THRESHOLD_PX = 8
 export function isAtTop(scrollY: number): boolean {
   return scrollY < HEADER_TOP_THRESHOLD_PX
 }
+
+export interface WriteEntryInput {
+  readonly signedIn: boolean
+  /** The backend grants `content:manage:own`. */
+  readonly canWrite: boolean
+}
+
+/**
+ * Where "Write" leads. Only a signed-in user the API lets write goes straight
+ * to the editor; everyone else meets the public invitation, so nobody is sent
+ * to an action the API would refuse.
+ */
+export function writeEntryPath({ signedIn, canWrite }: WriteEntryInput): '/blog-editor' | '/write' {
+  return signedIn && canWrite ? '/blog-editor' : '/write'
+}

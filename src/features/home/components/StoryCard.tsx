@@ -22,15 +22,25 @@ interface StoryCardProps {
   post: BlogPostSummary
   /** The enclosing section's eyebrow and heading, for label de-duplication. */
   sectionLabels?: readonly string[]
+  /** A short editorial label for the card's eyebrow, such as a rank ("No. 1"). */
+  label?: string
+  /**
+   * Whether the cover carries a `view-transition-name`. A section that may
+   * repeat a blog shown elsewhere on the page turns it off so two elements
+   * never share a name.
+   */
+  coverTransition?: boolean
 }
 
-const StoryCard = ({ post, sectionLabels = [] }: StoryCardProps) => {
+const StoryCard = ({ post, sectionLabels = [], label, coverTransition = true }: StoryCardProps) => {
   const coverMedia = useResolvedCoverMedia(post.featuredImage)
   const summary = toPostSummary(post, coverMedia, { coverSizes: COVER_SIZES })
 
   return (
     <PostCard
       post={summary}
+      topicPresentation="compact"
+      label={label}
       sectionLabels={sectionLabels}
       coverSizes={COVER_SIZES}
       /*
@@ -39,7 +49,9 @@ const StoryCard = ({ post, sectionLabels = [] }: StoryCardProps) => {
        * cutting the artwork.
        */
       coverFit="contain"
-      coverTransitionName={postCoverTransitionName(summary.id) ?? undefined}
+      coverTransitionName={
+        coverTransition ? (postCoverTransitionName(summary.id) ?? undefined) : undefined
+      }
     />
   )
 }

@@ -17,7 +17,6 @@ import {
   BlogPostSummary,
   BlogSearchOptions,
   PublicAuthor,
-  PublicAuthorPostsPage,
   PublicPostRecord,
   PublicPostTag,
   OwnerPublicationView,
@@ -181,6 +180,24 @@ export class BlogService implements IBlogService {
     }
   }
 
+  /**
+   * The most-read list, or `[]` for anything else: a `latest` answer, a failure,
+   * or a thrown error. Home treats "no list" as "no block", so the source rule
+   * lives here rather than in the component.
+   */
+  async getMostReadPosts(
+    limit: number = 6,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<BlogPostSummary[]> {
+    try {
+      const result = await this.repository.getTrendingPosts(limit, options)
+      return result.success && result.data?.source === 'most_read' ? result.data.posts : []
+    } catch (error) {
+      console.error('Failed to fetch most-read posts:', error)
+      return []
+    }
+  }
+
   async getPopularTags(limit: number = 8): Promise<PublicPostTag[]> {
     const result = await this.repository.getPopularTags(limit)
     return this.unwrapResult(result, 'Failed to fetch popular tags')
@@ -244,11 +261,34 @@ export class BlogService implements IBlogService {
     return result.data
   }
 
+  /**
+   * One tag's published posts as summaries. Not routed through
+   * getPublishedArchivePosts: with tags that calls /search/posts and returns full
+   * records, and leaving it alone keeps the /blog chip filter unchanged.
+   */
+  async getPublishedTagPosts(
+    tag: string,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<BlogPostSummariesPage> {
+    const result = await this.repository.getPublishedPostSummaries({ tags: [tag], page, limit })
+
+    if (!result.success || !result.data) {
+      if (result.statusCode) {
+        throw new ApiError(result.error || 'Failed to fetch tag posts', result.statusCode)
+      }
+
+      throw new Error(result.error || 'Failed to fetch tag posts')
+    }
+
+    return result.data
+  }
+
   async getPublicAuthorPosts(
     authorId: string,
     page: number = 1,
     limit: number = 6,
-  ): Promise<PublicAuthorPostsPage> {
+  ): Promise<BlogPostSummariesPage> {
     const result = await this.repository.getPublicAuthorPosts(authorId, page, limit)
 
     if (!result.success || !result.data) {

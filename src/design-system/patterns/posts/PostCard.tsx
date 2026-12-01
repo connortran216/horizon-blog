@@ -68,6 +68,8 @@ export interface PostCardProps extends Omit<SurfaceProps, 'children' | 'depth' |
    * identical either way.
    */
   coverFit?: MediaFit
+  /** Home can prioritize the title and show one topic underneath it. */
+  topicPresentation?: 'default' | 'compact'
   /**
    * The cover's `view-transition-name`, shared with the reading page's own
    * cover so the two can morph into each other - see
@@ -87,6 +89,7 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
     titleAs = 'h3',
     coverSizes = '(min-width: 801px) 33vw, 100vw',
     coverFit,
+    topicPresentation = 'default',
     coverTransitionName,
     ...rest
   },
@@ -145,10 +148,12 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
       <Stack gap={4} flex="1" padding={bleeds ? componentTokens.card.padding : undefined}>
         {resolvedLabel ? <Eyebrow as="p">{resolvedLabel}</Eyebrow> : null}
 
-        {tags.visible.length > 0 ? (
+        {topicPresentation === 'default' && tags.visible.length > 0 ? (
           <Box display="flex" flexWrap="wrap" gap={space[2]} position="relative" zIndex={1}>
             {tags.visible.map((tag) => (
-              <Chip key={tag}>{tag}</Chip>
+              <Chip key={tag} href={post.tagHrefs?.[tag]}>
+                {tag}
+              </Chip>
             ))}
             {tags.overflowLabel ? (
               <Chip aria-label={tags.overflowSrLabel ?? undefined}>{tags.overflowLabel}</Chip>
@@ -172,6 +177,12 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
             {post.title}
           </ActionLink>
         </Heading>
+
+        {topicPresentation === 'compact' && tags.visible.length > 0 ? (
+          <Box position="relative" zIndex={1}>
+            <Chip href={post.tagHrefs?.[tags.visible[0]]}>{tags.visible[0]}</Chip>
+          </Box>
+        ) : null}
 
         {excerpt ? (
           <Text recipe="body" lineClamp={presentation.excerptLines}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { toPublicPostPath, type BlogPostSummary } from '../../core'
+import { toPublicPostPath, toPublicTagPath, type BlogPostSummary } from '../../core'
 import type { ResolvedMediaSource } from '../media/media.api'
 import {
   coverSourcesFrom,
@@ -128,6 +128,18 @@ describe('postCoverFrom', () => {
     )
   })
 
+  it('uses the original GIF as the cover src when there are no variants', () => {
+    const gif: ResolvedMediaSource = {
+      id: 'm6',
+      url: 'https://cdn.example.com/loop.gif',
+      variants: [],
+    }
+
+    const cover = postCoverFrom(gif, 'Indexes first')
+    expect(cover?.src).toBe('https://cdn.example.com/loop.gif')
+    expect(cover?.sources).toBeUndefined()
+  })
+
   it('is null when there is no artwork, so the absent state is reachable', () => {
     expect(postCoverFrom(undefined, 'Indexes first')).toBeNull()
     expect(postCoverFrom({ id: 'm3', url: '   ', variants: [] }, 'Indexes first')).toBeNull()
@@ -172,6 +184,38 @@ describe('toPostSummary', () => {
       position: 1,
       total: 3,
     })
+  })
+
+  it('links every tag to its tag page', () => {
+    const summary = toPostSummary(
+      { ...post, tags: ['database', 'khoa-học', 'c++', 'a/b'] },
+      undefined,
+    )
+
+    expect(summary.tagHrefs).toEqual({
+      database: '/tags/database',
+      'khoa-học': '/tags/khoa-h%E1%BB%8Dc',
+      'c++': '/tags/c%2B%2B',
+      'a/b': '/tags/a%2Fb',
+    })
+    for (const tag of summary.tags ?? []) {
+      expect(summary.tagHrefs?.[tag]).toBe(toPublicTagPath(tag))
+    }
+  })
+
+  it('skips blank tags and links the trimmed name', () => {
+    const summary = toPostSummary({ ...post, tags: [' react ', '', '  '] }, undefined)
+
+    expect(summary.tagHrefs).toEqual({ react: '/tags/react' })
+  })
+
+  it('links a tag by its key and gives a name with no key no link', () => {
+    const summary = toPostSummary(
+      { ...post, tags: ['React', '\u200b', 'a,b', '..', 'x'.repeat(51)] },
+      undefined,
+    )
+
+    expect(summary.tagHrefs).toEqual({ React: '/tags/react' })
   })
 
   it('drops the author where the surrounding page has already named them', () => {

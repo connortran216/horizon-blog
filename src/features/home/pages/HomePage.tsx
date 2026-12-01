@@ -1,14 +1,17 @@
 /**
  * Home.
  *
- * Four runs, in the order a first-time reader meets them: what the site is, the
- * Signature story, Series discovery, and the latest writing. The Signature is
- * the single most prominent piece of writing on the page and is deliberately a
- * different editorial object from the cards beneath it - not a larger one.
+ * Five runs, in the order a first-time reader meets them: what the site is, the
+ * Signature story, what readers are reading, the latest writing, and Series
+ * discovery. The Signature is the single most prominent piece of writing on the
+ * page and is deliberately a different editorial object from the cards beneath
+ * it - not a larger one.
  *
  * The latest list excludes the Signature, so nothing appears twice, and the
  * cards carry no "Lead blog" / "Recent blog" badges: the section above them
- * already says what they are.
+ * already says what they are. The most-read run is the one place a blog may
+ * repeat: it is the backend's ranking, shown as given, and it loads and hides
+ * itself so nothing here ever waits for it.
  */
 
 import { useEffect, useState } from 'react'
@@ -44,6 +47,7 @@ import { BlogPostSummary, getBlogService } from '../../../core'
 import { useAuth } from '../../../context/AuthContext'
 import { can } from '../../../core/authorization/authorization'
 import HeroArchivePreview from '../components/HeroArchivePreview'
+import MostReadSection from '../components/MostReadSection'
 import StoryCard from '../components/StoryCard'
 import SeriesShelf from '../../series/components/SeriesShelf'
 
@@ -59,7 +63,7 @@ const HERO_EMPHASIS = 'curious readers.'
 const HERO_ANCHOR_COUNT = 1 + HERO_HEADLINE.trim().split(/\s+/u).length
 /** A full-width field has room for more thoughts than a plate. */
 const HERO_DENSITY = 56
-/** Where "Latest writing" lands: the run of Signature, Series and recent blogs. */
+/** Where "Latest writing" lands: the run of Signature, recent blogs and Series. */
 const LATEST_ANCHOR_ID = 'home-writing'
 const LATEST_EYEBROW = 'Recent blogs'
 const LATEST_HEADING = 'Keep reading beyond the latest post'
@@ -74,10 +78,8 @@ const HomePage = () => {
   const canWrite = can(user?.authorization, 'content:manage:own')
   const policy = useMotionPolicy()
   /*
-   * The rest of the hero waits for the sentence. Not for the last word to land
-   * - that would leave the call to action a full second behind the headline -
-   * but for the writing to be most of the way through, so the lede arrives as
-   * the last words do.
+   * The lede and reading anchor follow the sentence. The primary action
+   * reveals independently on mount so decorative timing never delays navigation.
    */
   const afterHeadline = sentenceWrittenAt(HERO_ANCHOR_COUNT, synapseTiming(policy)) * 0.7
 
@@ -143,10 +145,9 @@ const HomePage = () => {
         content frame on top of it, and the field dissolves along its bottom
         edge and fades as the reader scrolls it away. The network writes the
         copy: the eyebrow and every word of the headline are anchors it sends
-        a signal to, in order, and each appears when its signal lands; the two
-        words the page most wants read get the rule. The lede, the calls to
-        action and the sign-off come in a beat apart once the sentence is
-        nearly written. The field is weather, not content: hidden from
+        a signal to, in order, and each appears when its signal lands; the emphasized
+        phrase gets the rule. The lede follows the sentence; the CTA reveals
+        immediately on mount. The field is weather, not content: hidden from
         assistive technology, never carrying text of its own, faint in a
         hand's width around the copy and full everywhere else.
       */}
@@ -159,8 +160,8 @@ const HomePage = () => {
           sm: `calc(100svh - ${layout.header.desktop})`,
         }}
       >
-        <ContentContainer py={{ base: 10, md: 12 }}>
-          <Stack gap={6} maxW={{ base: 'none', lg: '58%' }} {...{ [COPY_MARKER]: '' }}>
+        <ContentContainer py={{ base: 6, md: 12 }}>
+          <Stack gap={4} maxW={{ base: 'none', lg: '58%' }} {...{ [COPY_MARKER]: '' }}>
             <SignalTarget>
               <Eyebrow as="p">Horizon blog</Eyebrow>
             </SignalTarget>
@@ -174,8 +175,16 @@ const HomePage = () => {
                 Horizon is a quiet place to slow down, read something thoughtful, and publish work
                 that feels intentional. Less noise, more clarity.
               </Text>
+            </Stagger>
 
-              <Stack direction="row" gap={6} collapseAt="sm" alignItems="center" flexWrap="wrap">
+            <Reveal trigger="mount" duration="normal">
+              <Stack
+                direction="row"
+                gap={3}
+                collapseAt="sm"
+                alignItems={{ base: 'flex-start', sm: 'center' }}
+                flexWrap="wrap"
+              >
                 {/*
                   The page's one primary call to action, at button weight. It is
                   still a link - a destination, copyable, openable in a new tab -
@@ -193,11 +202,12 @@ const HomePage = () => {
                   {writeLabel}
                 </ActionLink>
               </Stack>
+            </Reveal>
 
+            <Stagger trigger="mount" initialDelay={afterHeadline} maxDelay={afterHeadline + 0.6}>
               <Text recipe="metadata" textTransform="uppercase" letterSpacing="wider">
                 Read with focus. Publish with intent. Keep the blog human.
               </Text>
-
               {/*
                 The quiet invitation to keep going. A real in-page link to the
                 writing below, so it works without any script; the arrow moves
@@ -278,9 +288,8 @@ const HomePage = () => {
               </EmptyState>
             )}
 
-            <Reveal duration="reveal">
-              <SeriesShelf />
-            </Reveal>
+            {/* Loads itself and renders nothing when there is no most-read list. */}
+            <MostReadSection />
 
             {!isLoading && !loadError && latestPosts.length > 0 ? (
               <Stack as="section" gap={6} aria-labelledby="home-latest-heading">
@@ -320,6 +329,10 @@ const HomePage = () => {
                 </Grid>
               </Stack>
             ) : null}
+
+            <Reveal duration="reveal">
+              <SeriesShelf />
+            </Reveal>
           </Stack>
         </Section>
       </ContentContainer>

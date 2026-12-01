@@ -1,4 +1,4 @@
-import { toCanonicalUrl, toPublicPostPath } from './urls.mjs';
+import { toCanonicalUrl, toPublicAuthorPath, toPublicPostPath, toPublicTagPath } from './urls.mjs';
 
 export const escapeHtml = (value) =>
   String(value ?? '')
@@ -39,8 +39,9 @@ const robotsContent = (indexing) => {
   return 'noindex,nofollow,noarchive';
 };
 
-const authorEntityId = (origin, slug) =>
-  `${toCanonicalUrl(origin, `/authors/${slug}`)}#person`;
+const siteAuthorPath = (config) => toPublicAuthorPath(config.authorUserId, config.authorName);
+
+const authorEntityId = (origin, authorPath) => `${toCanonicalUrl(origin, authorPath)}#person`;
 
 export const createPageMetadata = ({
   config,
@@ -88,15 +89,15 @@ export const createSiteSchemas = ({ config, origin }) => [
     name: config.siteName,
     description: config.siteDescription,
     inLanguage: config.language,
-    publisher: { '@id': authorEntityId(origin, config.authorSlug) },
+    publisher: { '@id': authorEntityId(origin, siteAuthorPath(config)) },
   },
   {
     '@context': 'https://schema.org',
     '@type': 'Person',
-    '@id': authorEntityId(origin, config.authorSlug),
+    '@id': authorEntityId(origin, siteAuthorPath(config)),
     name: config.authorName,
     alternateName: config.authorAlternateName,
-    url: toCanonicalUrl(origin, `/authors/${config.authorSlug}`),
+    url: toCanonicalUrl(origin, siteAuthorPath(config)),
     image: config.authorImageUrl,
     sameAs: config.authorSameAs,
   },
@@ -112,7 +113,7 @@ export const createBlogSchemas = ({ config, origin, posts = [] }) => [
     name: `${config.siteName} Blog`,
     description: config.siteDescription,
     inLanguage: config.language,
-    publisher: { '@id': authorEntityId(origin, config.authorSlug) },
+    publisher: { '@id': authorEntityId(origin, siteAuthorPath(config)) },
     blogPost: posts.map((post) => ({
       '@type': 'BlogPosting',
       headline: post.title,
@@ -121,9 +122,44 @@ export const createBlogSchemas = ({ config, origin, posts = [] }) => [
   },
 ];
 
+export const createTagSchemas = ({ config, origin, tag, total, posts = [] }) => {
+  const tagUrl = toCanonicalUrl(origin, toPublicTagPath(tag));
+  const name = `#${tag}`;
+
+  return [
+    ...createSiteSchemas({ config, origin }),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      '@id': `${tagUrl}#collection`,
+      url: tagUrl,
+      name,
+      description: `Blogs tagged ${tag} on ${config.siteName}.`,
+      inLanguage: config.language,
+      isPartOf: { '@id': `${origin}/blog#blog` },
+      numberOfItems: total,
+      hasPart: posts.map((post) => ({
+        '@type': 'BlogPosting',
+        headline: post.title,
+        url: toCanonicalUrl(origin, toPublicPostPath(post.id)),
+        datePublished: post.createdAt,
+      })),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+        { '@type': 'ListItem', position: 2, name: 'Blog', item: `${origin}/blog` },
+        { '@type': 'ListItem', position: 3, name, item: tagUrl },
+      ],
+    },
+  ];
+};
+
 export const createArticleSchemas = ({ config, origin, post }) => {
   const articleUrl = toCanonicalUrl(origin, toPublicPostPath(post.id));
-  const authorUrl = toCanonicalUrl(origin, `/authors/${post.author.slug}`);
+  const authorUrl = toCanonicalUrl(origin, post.author.path);
 
   return [
     {
@@ -142,15 +178,15 @@ export const createArticleSchemas = ({ config, origin, post }) => {
       inLanguage: config.language,
       author: {
         '@type': 'Person',
-        '@id': authorEntityId(origin, post.author.slug),
+        '@id': authorEntityId(origin, post.author.path),
         name: post.author.name,
         url: authorUrl,
       },
       publisher: {
         '@type': 'Person',
-        '@id': authorEntityId(origin, config.authorSlug),
+        '@id': authorEntityId(origin, siteAuthorPath(config)),
         name: config.authorName,
-        url: toCanonicalUrl(origin, `/authors/${config.authorSlug}`),
+        url: toCanonicalUrl(origin, siteAuthorPath(config)),
         image: config.authorImageUrl,
       },
       keywords: post.tags,
@@ -183,8 +219,8 @@ export const createArticleSchemas = ({ config, origin, post }) => {
 };
 
 export const createAuthorSchemas = ({ config, origin, author }) => {
-  const authorUrl = toCanonicalUrl(origin, `/authors/${author.slug}`);
-  const primaryAuthor = author.slug === config.authorSlug;
+  const authorUrl = toCanonicalUrl(origin, author.path);
+  const primaryAuthor = String(author.id) === String(config.authorUserId);
   return [
     {
       '@context': 'https://schema.org',

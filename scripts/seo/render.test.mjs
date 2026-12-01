@@ -8,6 +8,7 @@ import {
   renderHome,
   renderPrivateShell,
   renderStaticPage,
+  renderTag,
 } from './render.mjs';
 import { toPublicPostPath } from './urls.mjs';
 
@@ -22,7 +23,7 @@ const posts = [
     createdAt: '2026-05-31T15:35:12.405931Z',
     updatedAt: '2026-05-31T15:57:35.464126Z',
     status: 'published',
-    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran' },
+    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
     tags: ['api', 'system design'],
   },
 ];
@@ -35,7 +36,7 @@ describe('SEO semantic rendering', () => {
     for (const html of [home, archive]) {
       expect(html).toContain('<main data-seo-fallback="true">');
       expect(html).toContain(`href="${articlePath}"`);
-      expect(html).toContain('href="/authors/connor-tran"');
+      expect(html).toContain('href="/authors/connor-tran-aa1K2Lroie"');
       expect(html).toContain('API &lt;Performance&gt;');
       expect(html).not.toContain('<script>');
     }
@@ -53,7 +54,7 @@ describe('SEO semantic rendering', () => {
     expect(html).toContain('Connor Tran');
     expect(html).toContain('May 31, 2026');
     expect(html).toContain('1 min read');
-    expect(html).toContain('<li>system design</li>');
+    expect(html).toContain('<li><a href="/tags/system-design">system design</a></li>');
     expect(html).toContain('href="/blog"');
   });
 
@@ -62,6 +63,7 @@ describe('SEO semantic rendering', () => {
       id: 1,
       name: 'Connor <Tran>',
       slug: 'connor-tran',
+      path: '/authors/connor-tran-aa1K2Lroie',
       bio: 'Backend engineer & writer.',
       posts,
       page: 2,
@@ -73,14 +75,16 @@ describe('SEO semantic rendering', () => {
     expect(html).toContain('Backend engineer &amp; writer.');
     expect(html).toContain('3 published articles');
     expect(html).toContain(`href="${articlePath}"`);
-    expect(html).toContain('href="/authors/connor-tran"');
-    expect(html).toContain('href="/authors/connor-tran?page=3"');
+    expect(html).toContain('href="/authors/connor-tran-aa1K2Lroie"');
+    expect(html).toContain('href="/authors/connor-tran-aa1K2Lroie?page=3"');
   });
 
   it('renders static, private, and error fallback documents', () => {
     expect(renderStaticPage('about')).toContain('About Horizon');
     expect(renderStaticPage('contact')).toContain('canhtran210699@gmail.com');
     expect(renderStaticPage('cv')).toContain('Backend Engineer');
+    // Guards the About fallback for an unknown route key.
+    expect(renderStaticPage('write')).toContain('Write on Horizon');
     expect(renderPrivateShell()).toContain('JavaScript is required for this account page');
     expect(renderErrorPage(404)).toContain('Page not found');
     expect(renderErrorPage(503)).toContain('Temporarily unavailable');
@@ -156,5 +160,55 @@ describe('SEO semantic rendering', () => {
     expect(result).not.toContain('src="/assets/app.js"');
     expect(result).not.toContain('data-horizon-entry-loader');
     expect(result).not.toContain('data-horizon-fallback-style');
+  });
+
+  it('links article tags to tag pages', () => {
+    const tagged = [{ ...posts[0], tags: ['api', 'c++', 'khoa-học', '<b>'] }];
+    const html = [
+      renderHome({ posts: tagged }),
+      renderArchive({ posts: tagged, page: 1, total: 1, totalPages: 1 }),
+      renderArticle(tagged[0]),
+    ];
+
+    for (const markup of html) {
+      expect(markup).toContain('<li><a href="/tags/api">api</a></li>');
+      expect(markup).toContain('<li><a href="/tags/c%2B%2B">c++</a></li>');
+      expect(markup).toContain('<li><a href="/tags/khoa-h%E1%BB%8Dc">khoa-học</a></li>');
+      expect(markup).toContain('<li><a href="/tags/%3Cb%3E">&lt;b&gt;</a></li>');
+      expect(markup).not.toContain('<b>');
+    }
+  });
+
+  it('links article tags by their key and leaves a name with no key as plain text', () => {
+    const tagged = [{ ...posts[0], tags: ['React', '\u200b', 'a,b', '..'] }];
+
+    for (const markup of [renderHome({ posts: tagged }), renderArticle(tagged[0])]) {
+      expect(markup).toContain('<li><a href="/tags/react">React</a></li>');
+      expect(markup).toContain('<li>a,b</li>');
+      expect(markup).toContain('<li>..</li>');
+      expect(markup.match(/href="\/tags\//g)).toHaveLength(1);
+    }
+  });
+
+  it('renders a tag page with its count, posts, breadcrumb and pagination', () => {
+    const html = renderTag({ tag: 'c++', posts, page: 2, total: 25, totalPages: 3 });
+
+    expect(html).toContain('<main data-seo-fallback="true">');
+    expect(html).toContain('<h1>#c++</h1>');
+    expect(html).toContain('<p>Tag</p>');
+    expect(html).not.toMatch(/topic/i);
+    expect(html).toContain('25 published articles. Page 2 of 3.');
+    expect(html).toContain(`href="${articlePath}"`);
+    expect(html).toContain('<a href="/blog">Blog</a>');
+    expect(html).toContain('rel="prev" href="/tags/c%2B%2B"');
+    expect(html).toContain('rel="next" href="/tags/c%2B%2B?page=3"');
+  });
+
+  it('escapes the tag name in a tag page', () => {
+    const html = renderTag({ tag: '<script>', posts, page: 1, total: 1, totalPages: 1 });
+
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('<h1>#&lt;script&gt;</h1>');
+    expect(html).toContain('1 published article.');
   });
 });

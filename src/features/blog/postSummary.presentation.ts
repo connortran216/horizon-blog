@@ -13,7 +13,12 @@
  * this file testable without a DOM - the only kind of test this repository has.
  */
 
-import { toPublicPostPath, type BlogPostSummary } from '../../core'
+import {
+  resolvePublicTagKey,
+  toPublicPostPath,
+  toPublicTagPath,
+  type BlogPostSummary,
+} from '../../core'
 import { extractPreviewText } from '../../core'
 import type { ImageSource, PostCoverImage, PostSummary } from '../../design-system'
 import type { ResolvedMediaSource } from '../media/media.api'
@@ -117,6 +122,21 @@ export function postExcerptFrom(
 }
 
 /**
+ * Each tag that can be a tag page mapped to it, keyed by the trimmed name the cards
+ * print. The path is built from the tag's key; a name with no key gets no link.
+ */
+function tagHrefsFrom(tags: readonly string[]): Record<string, string> {
+  const hrefs: Record<string, string> = {}
+  for (const tag of tags) {
+    const name = tag.trim()
+    const key = resolvePublicTagKey(name)
+    if (name && key !== undefined) hrefs[name] = toPublicTagPath(key)
+  }
+
+  return hrefs
+}
+
+/**
  * One blog record as the post patterns need it.
  *
  * Two facts are deliberately allowed to be absent rather than guessed. A post
@@ -137,6 +157,7 @@ export function toPostSummary(
     excerpt: postExcerptFrom(post),
     cover: postCoverFrom(media, post.title, coverSizes),
     tags: post.tags ?? [],
+    tagHrefs: tagHrefsFrom(post.tags ?? []),
     metadata: {
       author: withAuthor
         ? { name: post.author.username, avatarUrl: post.author.avatar ?? null }

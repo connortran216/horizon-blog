@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { JSDOM } from 'jsdom'
 import { describe, expect, it } from 'vitest'
 import theme from '../../../theme/horizon'
+import { PostCard } from './PostCard'
 import { SignatureStory } from './SignatureStory'
 import { samplePostWithManyTags as post } from './fixtures'
 
@@ -16,7 +17,7 @@ const render = (node: JSX.Element) =>
     ).replace(/<style[^>]*>[\s\S]*?<\/style>/g, ''),
   ).window.document
 
-describe('Signature artwork', () => {
+describe('Home discovery', () => {
   it('makes Signature artwork a named link to the same article as its heading', () => {
     const doc = render(<SignatureStory post={post} />)
     const cover = doc.querySelector('img')?.closest('a')
@@ -24,6 +25,24 @@ describe('Signature artwork', () => {
     expect(cover?.getAttribute('aria-label')).toContain(post.title)
     expect(doc.querySelector('h2 a')?.textContent).toBe(post.title)
     expect(doc.querySelector('a a')).toBeNull()
+  })
+
+  it('puts one topic after the title in compact cards, without modifying post data', () => {
+    const doc = render(<PostCard post={post} topicPresentation="compact" />)
+    const article = doc.querySelector('article')!
+    const title = article.querySelector('h3')!
+    const after = title.nextElementSibling!
+    expect(after.textContent).toBe(post.tags![0])
+    expect(article.textContent).not.toContain('+')
+    for (const tag of post.tags!.slice(1)) expect(after.textContent).not.toContain(tag)
+    expect(post.tags!.length).toBeGreaterThan(1)
+  })
+
+  it('keeps the default card topic list before the title', () => {
+    const doc = render(<PostCard post={post} />)
+    const title = doc.querySelector('h3')!
+    expect(title.previousElementSibling?.textContent).toContain(post.tags![0])
+    expect(title.previousElementSibling?.textContent).toContain('+')
   })
 })
 

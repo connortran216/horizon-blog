@@ -10,7 +10,7 @@
 
 import { CREPE_CONFIG } from '../config/crepe.config'
 import { apiService } from '../core/services/api.service'
-import { getAllowedMediaTypeLabel, isAllowedMediaUpload } from '../features/media/media.upload'
+import { validatePostMediaFile } from '../features/media/media.upload'
 
 /**
  * Response structure from Go backend /images/upload endpoint
@@ -67,21 +67,8 @@ export class ImageUploadHandler {
    * @throws Error - If validation fails
    */
   private validateFile(file: File): void {
-    // Check file size
-    const maxBytes = CREPE_CONFIG.upload.maxFileSize * 1024 * 1024
-    if (file.size > maxBytes) {
-      throw new Error(
-        `File too large (${(file.size / 1024 / 1024).toFixed(1)}MB). Maximum size: ${CREPE_CONFIG.upload.maxFileSize}MB`,
-      )
-    }
-
-    // Check file type
-    if (!isAllowedMediaUpload(file)) {
-      const allowedTypesStr = CREPE_CONFIG.upload.allowedTypes
-        .map(getAllowedMediaTypeLabel)
-        .join(', ')
-      throw new Error(`Invalid file type (${file.type}). Allowed types: ${allowedTypesStr}`)
-    }
+    const refusal = validatePostMediaFile(file)
+    if (refusal) throw new Error(refusal)
   }
 }
 

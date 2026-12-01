@@ -53,6 +53,16 @@ export const longCopy = {
     'một khung hẹp, followed by more English so the line wraps at every width.',
 } as const
 
+/**
+ * A 120-character token with no break opportunity: a URL-like run (67), a long
+ * tag (37) and a long word (16). The "unbreakable" content setting puts it into
+ * every text slot, so a container that cannot hold it shows itself.
+ */
+export const unbreakableCopy =
+  'https://example.com/a/very/long/unbroken/path/with/no/spaces/at/all' +
+  '-a-very-long-tag-name-with-no-breaks-' +
+  'pneumonoultramic'
+
 export function selectImage(media: MediaChoice): string | null {
   if (media === 'missing') {
     return null
@@ -77,8 +87,37 @@ function withLongCopy(post: PostSummary): PostSummary {
   return { ...post, title: longCopy.title, excerpt: longCopy.excerpt }
 }
 
+function withUnbreakableCopy(post: PostSummary): PostSummary {
+  return {
+    ...post,
+    title: unbreakableCopy,
+    excerpt: unbreakableCopy,
+    tags: [unbreakableCopy, ...(post.tags ?? [])],
+  }
+}
+
+function withContentCopy(post: PostSummary, content: ContentChoice): PostSummary {
+  if (content === 'unbreakable') {
+    return withUnbreakableCopy(post)
+  }
+
+  return content === 'long' ? withLongCopy(post) : post
+}
+
+function withContentSeries(series: SeriesSummary, content: ContentChoice): SeriesSummary {
+  if (content === 'normal') {
+    return series
+  }
+
+  const copy = content === 'unbreakable' ? unbreakableCopy : longCopy.title
+  const description = content === 'unbreakable' ? unbreakableCopy : longCopy.excerpt
+
+  return { ...series, title: copy, description }
+}
+
 export function selectPost(content: ContentChoice, media: MediaChoice): PostSummary {
-  const base = content === 'long' ? withLongCopy(sampleLongPost) : samplePost
+  const base =
+    content === 'long' ? withLongCopy(sampleLongPost) : withContentCopy(samplePost, content)
 
   return withMedia(base, media)
 }
@@ -89,10 +128,9 @@ export function selectPost(content: ContentChoice, media: MediaChoice): PostSumm
  * that is uniform proves nothing about a grid.
  */
 export function selectPosts(content: ContentChoice, media: MediaChoice): readonly PostSummary[] {
-  const base =
-    content === 'long'
-      ? samplePosts.map((post, index) => (index === 0 ? withLongCopy(post) : post))
-      : samplePosts
+  const base = samplePosts.map((post, index) =>
+    index === 0 ? withContentCopy(post, content) : post,
+  )
 
   return base.map((post) => withMedia(post, media))
 }
@@ -110,10 +148,7 @@ function withSeriesMedia(series: SeriesSummary, media: MediaChoice): SeriesSumma
 }
 
 export function selectSeries(content: ContentChoice, media: MediaChoice): SeriesSummary {
-  const base =
-    content === 'long'
-      ? { ...sampleSeries, title: longCopy.title, description: longCopy.excerpt }
-      : sampleSeries
+  const base = withContentSeries(sampleSeries, content)
 
   return withSeriesMedia(base, media)
 }
@@ -122,14 +157,9 @@ export function selectSeriesShelf(
   content: ContentChoice,
   media: MediaChoice,
 ): readonly SeriesSummary[] {
-  const base =
-    content === 'long'
-      ? sampleSeriesShelf.map((series, index) =>
-          index === 0
-            ? { ...series, title: longCopy.title, description: longCopy.excerpt }
-            : series,
-        )
-      : sampleSeriesShelf
+  const base = sampleSeriesShelf.map((series, index) =>
+    index === 0 ? withContentSeries(series, content) : series,
+  )
 
   return base.map((series) => withSeriesMedia(series, media))
 }

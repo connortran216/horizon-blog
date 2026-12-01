@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiService } from '../../core/services/api.service'
-import { clearResolvedMediaCache, resolveMediaSources, resolveMediaUrls } from './media.api'
+import { ApiError, apiService } from '../../core/services/api.service'
+import {
+  clearResolvedMediaCache,
+  mapMediaApiError,
+  resolveMediaSources,
+  resolveMediaUrls,
+} from './media.api'
 
 describe('media resolver', () => {
   beforeEach(() => {
@@ -161,5 +166,46 @@ describe('media resolver', () => {
         expiresAt: '2030-01-01T00:00:00Z',
       },
     })
+  })
+})
+
+describe('mapMediaApiError', () => {
+  it('maps a backend 413 to its own text without the file size limit', () => {
+    const message = mapMediaApiError(new ApiError('too large', 413), 'fallback')
+    expect(message).toBe('This image is too large to add.')
+    expect(message).not.toContain('MB')
+  })
+
+  it('maps 415 to the type refusal naming formats', () => {
+    expect(mapMediaApiError(new ApiError('unsupported', 415), 'fallback')).toBe(
+      "This file type can't be added. Use JPEG, PNG, WebP or GIF.",
+    )
+  })
+})
+
+describe('GIF without variants', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('resolves a GIF item with empty variants to its original URL', async () => {
+    clearResolvedMediaCache()
+    vi.spyOn(apiService, 'post').mockResolvedValue({
+      items: [
+        {
+          id: 301,
+          url: 'https://media.test/loop.gif',
+          expires_at: '2030-01-01T00:00:00Z',
+          width: 480,
+          height: 270,
+          variants: [],
+        },
+      ],
+    })
+
+    const result = await resolveMediaSources(['301'])
+
+    expect(result['301'].url).toBe('https://media.test/loop.gif')
+    expect(result['301'].variants).toEqual([])
   })
 })

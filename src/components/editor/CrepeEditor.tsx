@@ -40,7 +40,7 @@ import {
   parseMediaIdsFromMarkdown,
   replaceMediaTokensWithUrls,
 } from '../../features/media/media.tokens'
-import { isAllowedMediaUpload } from '../../features/media/media.upload'
+import { validatePostMediaFile } from '../../features/media/media.upload'
 import { buildUniqueHeadingId, slugifyHeadingText } from '../../core/utils/heading.utils'
 import '@milkdown/crepe/theme/common/style.css'
 import './crepe-theme.css'
@@ -253,20 +253,6 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
     },
     [],
   )
-
-  const validateUploadFile = (file: File): void => {
-    const maxFileSizeBytes = CREPE_CONFIG.upload.maxFileSize * 1024 * 1024
-    if (file.size > maxFileSizeBytes) {
-      const fileSizeMb = (file.size / (1024 * 1024)).toFixed(1)
-      throw new Error(
-        `Image is ${fileSizeMb}MB. Maximum allowed size is ${CREPE_CONFIG.upload.maxFileSize}MB. Please compress the image and try again.`,
-      )
-    }
-
-    if (!isAllowedMediaUpload(file)) {
-      throw new Error('Unsupported media format. Allowed: JPEG, PNG, WebP, SVG')
-    }
-  }
 
   const handleMermaidPreviewClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     const target = event.target
@@ -487,7 +473,8 @@ export const CrepeEditor: React.FC<CrepeEditorProps> = ({
                 [CrepeFeature.ImageBlock]: {
                   onUpload: async (file: File) => {
                     try {
-                      validateUploadFile(file)
+                      const refusal = validatePostMediaFile(file)
+                      if (refusal) throw new Error(refusal)
 
                       let targetPostId = postIdRef.current
                       if (!targetPostId && ensurePostIdRef.current) {

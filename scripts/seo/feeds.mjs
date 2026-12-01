@@ -1,8 +1,15 @@
 import { buildExcerpt } from './content.mjs';
-import { toCanonicalUrl, toPublicPostPath, toPublicSeriesPath } from './urls.mjs';
+import {
+  AUTHOR_PAGE_SIZE,
+  BLOG_PAGE_SIZE,
+  TAG_SITEMAP_MIN_POSTS,
+  resolvePublicTagKey,
+  toCanonicalUrl,
+  toPublicPostPath,
+  toPublicSeriesPath,
+  toPublicTagPath,
+} from './urls.mjs';
 
-const BLOG_PAGE_SIZE = 9;
-const AUTHOR_PAGE_SIZE = 6;
 const SERIES_PAGE_SIZE = 9;
 
 const escapeXml = (value) =>
@@ -57,6 +64,7 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
     { location: toCanonicalUrl(origin, '/about') },
     { location: toCanonicalUrl(origin, '/cv') },
     { location: toCanonicalUrl(origin, '/contact') },
+    { location: toCanonicalUrl(origin, '/write') },
   ];
 
   addPaginatedUrls({
@@ -83,10 +91,21 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
   }
 
   const postsByAuthor = new Map();
+  const postsByTag = new Map();
   for (const post of published) {
-    const authorPosts = postsByAuthor.get(post.author.slug) || [];
-    authorPosts.push(post);
-    postsByAuthor.set(post.author.slug, authorPosts);
+    // Counted from the published posts already loaded, never from the tag list's
+    // `usage_count`, which can be a week stale and may include drafts.
+    // Grouped by key, the tag's canonical name, and only for names the gateway
+    // would serve: a name with a comma or past the backend's limit is a 404.
+    for (const tag of new Set((post.tags ?? []).map(resolvePublicTagKey).filter(Boolean))) {
+      const group = postsByTag.get(tag) ?? [];
+      group.push(post);
+      postsByTag.set(tag, group);
+    }
+
+    const group = postsByAuthor.get(String(post.author.id)) || { path: post.author.path, posts: [] };
+    group.posts.push(post);
+    postsByAuthor.set(String(post.author.id), group);
     urls.push({
       location: toCanonicalUrl(origin, toPublicPostPath(post.id)),
       lastModified: toIsoDate(post.updatedAt || post.createdAt),
@@ -96,15 +115,30 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
     });
   }
 
-  for (const [slug, authorPosts] of [...postsByAuthor.entries()].sort(([left], [right]) =>
-    left.localeCompare(right),
+  for (const { path, posts: authorPosts } of [...postsByAuthor.values()].sort((left, right) =>
+    left.path.localeCompare(right.path),
   )) {
     addPaginatedUrls({
       urls,
       origin,
-      basePath: `/authors/${slug}`,
+      basePath: path,
       posts: authorPosts,
       pageSize: AUTHOR_PAGE_SIZE,
+    });
+  }
+
+  // A tag below the threshold is a thin page: the gateway serves it noindex, so
+  // the sitemap leaves it out.
+  for (const [tag, tagPosts] of [...postsByTag.entries()].sort(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
+    if (tagPosts.length < TAG_SITEMAP_MIN_POSTS) continue;
+    addPaginatedUrls({
+      urls,
+      origin,
+      basePath: toPublicTagPath(tag),
+      posts: tagPosts,
+      pageSize: BLOG_PAGE_SIZE,
     });
   }
 

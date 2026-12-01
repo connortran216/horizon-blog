@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { createSeoConfig } from './config.mjs';
 import { renderRobots, renderRss, renderSitemap } from './feeds.mjs';
-import { toPublicPostPath } from './urls.mjs';
+import {
+  AUTHOR_PAGE_SIZE,
+  BLOG_PAGE_SIZE,
+  TAG_SITEMAP_MIN_POSTS,
+  toPublicPostPath,
+  toPublicTagPath,
+} from './urls.mjs';
 
 const config = createSeoConfig({});
 const origin = config.siteUrl;
@@ -14,7 +20,7 @@ const posts = [
     createdAt: '2026-06-10T10:00:00Z',
     updatedAt: '2026-06-11T10:00:00Z',
     status: 'published',
-    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran' },
+    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
     tags: ['api', 'reliability'],
   },
   {
@@ -25,7 +31,7 @@ const posts = [
     createdAt: '2026-05-01T10:00:00Z',
     updatedAt: '2026-05-01T10:00:00Z',
     status: 'published',
-    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran' },
+    author: { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
     tags: [],
   },
 ];
@@ -55,7 +61,7 @@ Sitemap: https://blog.connortran.io.vn/sitemap.xml
 
     expect(sitemap).toMatch(/^<\?xml version="1.0" encoding="UTF-8"\?>/);
     expect(sitemap).toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"');
-    for (const path of ['/', '/blog', '/about', '/cv', '/contact', '/authors/connor-tran']) {
+    for (const path of ['/', '/blog', '/about', '/cv', '/contact', '/write', '/authors/connor-tran-aa1K2Lroie']) {
       expect(sitemap).toContain(`<loc>${origin}${path}</loc>`);
     }
     expect(sitemap).toContain(`<loc>${origin}${toPublicPostPath(2)}</loc>`);
@@ -83,23 +89,148 @@ Sitemap: https://blog.connortran.io.vn/sitemap.xml
           : `2026-06-${String((index % 9) + 1).padStart(2, '0')}T10:00:00Z`,
       author:
         index < 13
-          ? { id: 1, name: 'Connor Tran', slug: 'connor-tran' }
-          : { id: 2, name: 'Ada Lovelace', slug: 'ada-lovelace' },
+          ? { id: 1, name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' }
+          : { id: 2, name: 'Ada Lovelace', slug: 'ada-lovelace', path: '/authors/ada-lovelace-aKEBcbbuWx' },
     }));
 
     const sitemap = renderSitemap({ origin, posts: paginatedPosts });
 
     expect(sitemap).toContain(`<loc>${origin}/blog?page=2</loc>`);
     expect(sitemap).toContain(`<loc>${origin}/blog?page=3</loc>`);
-    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran?page=2</loc>`);
-    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran?page=3</loc>`);
-    expect(sitemap).not.toContain(`${origin}/authors/ada-lovelace?page=2`);
+    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran-aa1K2Lroie?page=2</loc>`);
+    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran-aa1K2Lroie?page=3</loc>`);
+    expect(sitemap).not.toContain(`${origin}/authors/ada-lovelace-aKEBcbbuWx?page=2`);
     expect(sitemap).toContain(
       `<loc>${origin}/blog?page=2</loc>\n    <lastmod>2026-06-30T10:00:00.000Z</lastmod>`,
     );
     expect(sitemap).toContain(
-      `<loc>${origin}/authors/connor-tran?page=3</loc>\n    <lastmod>2026-06-30T10:00:00.000Z</lastmod>`,
+      `<loc>${origin}/authors/connor-tran-aa1K2Lroie?page=3</loc>\n    <lastmod>2026-06-30T10:00:00.000Z</lastmod>`,
     );
+  });
+
+  it('paginates an author by the page size the gateway serves', () => {
+    const authored = (count) =>
+      Array.from({ length: count }, (_, index) => ({ ...posts[0], id: index + 1, tags: [] }));
+    const authorPath = '/authors/connor-tran-aa1K2Lroie';
+
+    const exactlyOnePage = renderSitemap({ origin, posts: authored(AUTHOR_PAGE_SIZE) });
+    const oneOver = renderSitemap({ origin, posts: authored(AUTHOR_PAGE_SIZE + 1) });
+
+    expect(exactlyOnePage).not.toContain(`${origin}${authorPath}?page=2`);
+    expect(oneOver).toContain(`<loc>${origin}${authorPath}?page=2</loc>`);
+    expect(oneOver).not.toContain(`${origin}${authorPath}?page=3`);
+  });
+
+  it('lists only tags with at least 3 published posts', () => {
+    const tagged = (id, tags, overrides = {}) => ({ ...posts[0], id, tags, ...overrides });
+    const sitemap = renderSitemap({
+      origin,
+      posts: [
+        tagged(1, ['api', 'rare', 'c++']),
+        tagged(2, ['api', 'rare', 'c++']),
+        tagged(3, ['api', 'khoa-học', 'c++']),
+        // Drafts never count, and a tag repeated inside one post counts once.
+        tagged(4, ['rare', 'khoa-học'], { status: 'draft' }),
+        tagged(5, ['khoa-học', 'khoa-học', 'khoa-học']),
+      ],
+    });
+
+    expect(TAG_SITEMAP_MIN_POSTS).toBe(3);
+    expect(sitemap).toContain(`<loc>${origin}/tags/api</loc>`);
+    expect(sitemap).toContain(`<loc>${origin}/tags/c%2B%2B</loc>`);
+    expect(sitemap).not.toContain(`${origin}/tags/rare`);
+    expect(sitemap).not.toContain(`${origin}${toPublicTagPath('khoa-học')}`);
+  });
+
+  it('counts spellings of one tag as one tag, listed under its key', () => {
+    const tagged = (id, tags) => ({ ...posts[0], id, tags });
+    const sitemap = renderSitemap({
+      origin,
+      posts: [
+        tagged(1, ['react']),
+        tagged(2, ['react']),
+        tagged(3, ['React']),
+        tagged(4, ['A B', 'a  b']),
+        tagged(5, [' a b ']),
+        tagged(6, ['a-b']),
+        tagged(7, ['x,y', 'x,y']),
+        tagged(8, ['x,y']),
+        tagged(9, ['x,y']),
+      ],
+    });
+
+    expect(sitemap).toContain(`<loc>${origin}/tags/react</loc>`);
+    expect(sitemap).not.toContain('/tags/React');
+    expect(sitemap).toContain(`<loc>${origin}/tags/a-b</loc>`);
+    expect(sitemap).not.toContain('/tags/a%20b');
+    // A tag the gateway would 404 is not listed.
+    expect(sitemap).not.toContain('x%2Cy');
+  });
+
+  it('lists a tag at exactly the threshold and not one post below', () => {
+    const forTag = (count) =>
+      renderSitemap({
+        origin,
+        posts: Array.from({ length: count }, (_, index) => ({
+          ...posts[0],
+          id: index + 1,
+          tags: ['edge'],
+        })),
+      });
+
+    expect(forTag(TAG_SITEMAP_MIN_POSTS - 1)).not.toContain('/tags/edge');
+    expect(forTag(TAG_SITEMAP_MIN_POSTS)).toContain(`<loc>${origin}/tags/edge</loc>`);
+  });
+
+  it('paginates a large tag like /blog', () => {
+    const sitemap = renderSitemap({
+      origin,
+      posts: Array.from({ length: BLOG_PAGE_SIZE * 2 + 1 }, (_, index) => ({
+        ...posts[0],
+        id: index + 1,
+        tags: ['big'],
+      })),
+    });
+
+    expect(sitemap).toContain(`<loc>${origin}/tags/big</loc>`);
+    expect(sitemap).toContain(`<loc>${origin}/tags/big?page=2</loc>`);
+    expect(sitemap).toContain(`<loc>${origin}/tags/big?page=3</loc>`);
+    expect(sitemap).not.toContain(`${origin}/tags/big?page=4`);
+  });
+
+  it('escapes a tag URL in sitemap XML', () => {
+    const sitemap = renderSitemap({
+      origin,
+      posts: Array.from({ length: 3 }, (_, index) => ({
+        ...posts[0],
+        id: index + 1,
+        tags: ['a&b'],
+      })),
+    });
+
+    expect(sitemap).toContain(`<loc>${origin}/tags/a%26b</loc>`);
+  });
+
+  it('lists same-name authors as two canonical author URLs', () => {
+    const sameName = [
+      { ...posts[0], id: 11, author: { ...posts[0].author, id: 1 } },
+      {
+        ...posts[0],
+        id: 12,
+        author: {
+          id: 2,
+          name: 'Connor Tran',
+          slug: 'connor-tran',
+          path: '/authors/connor-tran-aKEBcbbuWx',
+        },
+      },
+    ];
+
+    const sitemap = renderSitemap({ origin, posts: sameName });
+
+    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran-aa1K2Lroie</loc>`);
+    expect(sitemap).toContain(`<loc>${origin}/authors/connor-tran-aKEBcbbuWx</loc>`);
+    expect(sitemap).not.toContain(`<loc>${origin}/authors/connor-tran</loc>`);
   });
 
   it('renders newest-first RSS entries with stable canonical links and escaped text', () => {

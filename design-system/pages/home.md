@@ -20,7 +20,18 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
 
 - the first screen is the synapse field itself, edge to edge, with the message on it
 - the Signature below it is the real blog preview; the hero itself carries no post
-- place the compact Series shelf after the unchanged hero and before Recent Blogs
+- order below the hero: Signature, Most read, Recent blogs, Series
+- Most read sits between the Signature and Recent blogs, is fed by the backend's most-read list, and
+  is hidden entirely when it is absent: a `latest` answer, an empty list, a failed or malformed
+  request, or one slower than 3 seconds leave no heading, no gap, no error and no retry. The
+  3-second budget covers the whole request (headers and body together, from the moment it starts),
+  not just time-to-headers. A late answer never makes it appear afterwards.
+- Most read is inserted without reserved space; the resulting shift of the content below the
+  Signature is accepted by design.
+- Most read shows its blogs in the order the backend sent, with a position-only rank label
+  ("No. 1"); a view count is never shown. A blog may repeat the Signature or a recent blog here, and
+  these cards carry no cover view-transition name for that reason.
+- place the compact Series shelf after Recent Blogs
 - hide the entire Series shelf when the discovery request is empty or unavailable
 - below the hero, blog previews should tighten into a cleaner reading rhythm
 
@@ -36,6 +47,7 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
 ## Core Components
 
 - `HeroArchivePreview`
+- `MostReadSection` (self-loading; reuses `StoryCard` with the `label` and `coverTransition` props)
 - `SeriesShelf`
 - `StoryCard`
 - optional `StatChip` only when it adds real context
@@ -49,8 +61,8 @@ Home speaks the _Dawn_ language (`MASTER.md` > Motion > Dawn):
 - scrolling fades the field away and reveals the runs below as they enter; "Latest writing ↓" is a
   real in-page link to them
 - the field writes the copy: the eyebrow (`SignalTarget`) and each headline word (`Typeset`) appear
-  as a signal lands on them, "curious readers." carries the drawn rule, and the lede and calls to
-  action follow a beat apart (`Stagger`)
+  as a signal lands on them, "curious readers." carries the drawn rule; the lede follows via `Stagger`, while the CTA
+  row reveals on mount with `normal` duration and no headline-dependent delay
 - the Signature cover carries the `PointerLight`
 - ambient fallback-cover motion is allowed
 - avoid feature-card stacks and novelty effects competing with content
@@ -68,9 +80,17 @@ Home speaks the _Dawn_ language (`MASTER.md` > Motion > Dawn):
 - do not sell the product like a notebook/archive platform
 - avoid generic product-value blocks that repeat the same idea
 
-## Signature and Series on Home
+- On small screens, keep the primary CTA above the fold at 320x640 with default text size; allow natural scrolling at enlarged text sizes.
+- UI/UX polish preserves existing copy, headings, labels and sign-off verbatim unless the owner explicitly requests content edits.
 
-- Signature uses a compact title and fits the complete cover into the existing 16:10 frame.
-- The cover, title, and reading action link to the same article.
-- Series cards retain author metadata, hide update dates, and show a decorative spine.
-- Home Series controls sit above the rail with a position counter. A progress line follows scrolling.
+## Discovery polish
+
+- Home Signature uses a smaller existing title recipe and top alignment; the full title stays intact.
+- Signature artwork links to the article, with the same cover transition as its title and action.
+- Home cards show one topic below the title. Other PostCard consumers retain their normal topic layout.
+- Home Series controls sit above the rail. Compact shelves retain overlay controls; native scroll, drag and keyboard behavior stay unchanged.
+- The Series retry keeps its original label and wraps within the available width.
+
+- Home Signature preserves complete cover artwork with `contain` in the existing 16:10 frame.
+- Home Series cards retain author metadata, hide Updated dates, and use a quiet decorative spine.
+- Home Series shows current position / total and a scroll progress line below the rail.

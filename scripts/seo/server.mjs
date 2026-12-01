@@ -13,6 +13,7 @@ import {
   createBlogSchemas,
   createPageMetadata,
   createSiteSchemas,
+  createTagSchemas,
   renderHead,
 } from './metadata.mjs';
 import {
@@ -26,8 +27,19 @@ import {
   renderSeries,
   renderSeriesIndex,
   renderStaticPage,
+  renderTag,
 } from './render.mjs';
-import { classifyRoute, getRequestOrigin, getSafeAssetPath } from './urls.mjs';
+import {
+  AUTHOR_PAGE_SIZE,
+  BLOG_PAGE_SIZE,
+  TAG_SITEMAP_MIN_POSTS,
+  authorCanonicalRedirect,
+  classifyRoute,
+  getRequestOrigin,
+  getSafeAssetPath,
+  tagResultBelongsToTag,
+  toPublicTagPath,
+} from './urls.mjs';
 
 const moduleDir = fileURLToPath(new URL('.', import.meta.url));
 const defaultRootDir = resolve(moduleDir, '../..');
@@ -95,6 +107,12 @@ const STATIC_METADATA = {
     title: 'Contact Connor Tran',
     description:
       'Contact Connor Tran about backend engineering, software architecture, writing, or Horizon.',
+  },
+  // Page copy lives in src/features/write/write.copy.ts; keep this description in step by hand.
+  write: {
+    title: 'Write on Horizon',
+    description:
+      'Write long-form blogs and series on Horizon, see who reads them, and draft with your own AI agent.',
   },
   cv: {
     title: 'Connor Tran - Backend Engineer CV',
@@ -251,7 +269,7 @@ export const createSeoServer = ({
       } else if (policy.kind === 'archive') {
         const result = await backend.listPublishedPostSummaries({
           page: policy.page,
-          limit: 9,
+          limit: BLOG_PAGE_SIZE,
         });
         const totalPages = Math.max(1, Math.ceil(result.total / result.limit));
         if (policy.page > totalPages) {
@@ -336,10 +354,21 @@ export const createSeoServer = ({
           jsonLd: createArticleSchemas({ config, origin, post }),
         };
       } else if (policy.kind === 'author') {
-        const author = await backend.getAuthorBySlug(policy.slug, {
+        const author = await backend.resolveAuthor(policy, {
           page: policy.page,
-          limit: 6,
+          limit: AUTHOR_PAGE_SIZE,
         });
+        const canonicalAuthorUrl = authorCanonicalRedirect(
+          policy.segment,
+          author.id,
+          author.name,
+          policy.search,
+        );
+        if (canonicalAuthorUrl) {
+          redirectResponse(request, response, canonicalAuthorUrl, config, 301);
+          return;
+        }
+        const duplicateAuthorUrl = policy.indexing === 'noindex-follow';
         author.posts = withDescriptions(author.posts);
         const totalPages = Math.max(1, Math.ceil(author.total / author.limit));
         bodyHtml = renderAuthor(author);
@@ -349,21 +378,65 @@ export const createSeoServer = ({
               ? `${author.name} - Author - Page ${policy.page}`
               : `${author.name} - Author`,
           description: author.bio || `Published writing by ${author.name} on Horizon.`,
-          canonicalPath: policy.canonicalPath,
+          canonicalPath: duplicateAuthorUrl ? author.path : pagePath(author.path, policy.page),
           indexing: policy.indexing,
           type: 'profile',
           previousUrl:
-            policy.page > 1
-              ? pagePath(`/authors/${author.slug}`, Math.max(1, policy.page - 1))
-              : undefined,
-          nextUrl:
-            policy.page < totalPages
-              ? pagePath(`/authors/${author.slug}`, policy.page + 1)
-              : undefined,
+            policy.page > 1 ? pagePath(author.path, Math.max(1, policy.page - 1)) : undefined,
+          nextUrl: policy.page < totalPages ? pagePath(author.path, policy.page + 1) : undefined,
           jsonLd: [
             ...createSiteSchemas({ config, origin }),
             ...createAuthorSchemas({ config, origin, author }),
           ],
+        };
+      } else if (policy.kind === 'tag') {
+        const result = await backend.listTagPostSummaries(policy.tag, {
+          page: policy.page,
+          limit: BLOG_PAGE_SIZE,
+        });
+        // The summaries `total` decides, never the tag list's `usage_count`, which
+        // can be a week stale. A tag with no published post is not a page.
+        const totalPages = Math.ceil(result.total / BLOG_PAGE_SIZE);
+        // The backend ignores a tag it cannot resolve and returns the whole archive.
+        if (
+          result.total === 0 ||
+          policy.page > totalPages ||
+          !tagResultBelongsToTag(policy.tag, result.posts)
+        ) {
+          throw new BackendError('Tag page not found', { status: 404, transient: false });
+        }
+        const tagPath = toPublicTagPath(policy.tag);
+        const posts = withDescriptions(result.posts);
+        bodyHtml = renderTag({
+          tag: policy.tag,
+          posts,
+          page: policy.page,
+          total: result.total,
+          totalPages,
+        });
+        metadataInput = {
+          title:
+            policy.page > 1
+              ? `#${policy.tag} - Tag - Page ${policy.page}`
+              : `#${policy.tag} - Tag`,
+          description: `${result.total} blog${result.total === 1 ? '' : 's'} tagged ${policy.tag} on Horizon.`,
+          canonicalPath: policy.canonicalPath,
+          // A thin tag stays out of the index; the sitemap lists the same threshold.
+          indexing:
+            policy.indexing === 'index-follow' && result.total < TAG_SITEMAP_MIN_POSTS
+              ? 'noindex-follow'
+              : policy.indexing,
+          type: 'website',
+          previousUrl:
+            policy.page > 1 ? pagePath(tagPath, Math.max(1, policy.page - 1)) : undefined,
+          nextUrl: policy.page < totalPages ? pagePath(tagPath, policy.page + 1) : undefined,
+          jsonLd: createTagSchemas({
+            config,
+            origin,
+            tag: policy.tag,
+            total: result.total,
+            posts,
+          }),
         };
       } else if (policy.kind === 'static') {
         const page = STATIC_METADATA[policy.route];
@@ -611,7 +684,7 @@ export const createSeoServer = ({
       }
 
       const policy = classifyRoute(url);
-      if (policy.kind === 'legacy-article') {
+      if (policy.kind === 'legacy-article' || policy.kind === 'tag-redirect') {
         redirectResponse(request, response, policy.canonicalPath, config, 301);
         return;
       }

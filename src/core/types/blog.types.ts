@@ -128,13 +128,6 @@ export interface PublicAuthor {
   avatar_url?: string | null
 }
 
-export interface PublicAuthorPostsPage {
-  posts: PublicPostRecord[]
-  page: number
-  limit: number
-  total: number
-}
-
 export interface PublicPostsPage {
   posts: PublicPostRecord[]
   page: number
@@ -154,19 +147,20 @@ export interface RelatedPostItem {
   score: number
 }
 
+/** Which list `/posts/trending` answered with: ranked by reads, or just the latest. */
+export type TrendingSource = 'most_read' | 'latest'
+
+export interface TrendingPosts {
+  posts: BlogPostSummary[]
+  source: TrendingSource
+}
+
 export interface BlogArchiveOptions {
   q?: string
   tags?: string[]
+  userId?: number | string
   page: number
   limit: number
-}
-
-export interface PublicAuthorArchive {
-  user: PublicAuthor
-  posts: PublicPostRecord[]
-  page: number
-  limit: number
-  total: number
 }
 
 // Blog author interface (extends base Author)

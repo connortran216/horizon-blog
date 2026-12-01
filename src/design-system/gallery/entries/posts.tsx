@@ -25,6 +25,7 @@ import {
   sampleAuthor,
   sampleAuthorWithoutAvatar,
   sampleFilterTags,
+  samplePostWithLinkedTags,
   sampleSortOptions,
 } from '../../patterns/posts/fixtures'
 import { useGallery } from '../GalleryContext'
@@ -82,6 +83,10 @@ function PostCardEntry({ state }: { readonly state: string }) {
 
   if (state === 'many topics') {
     return <PostCard post={samplePostWithManyTags} />
+  }
+
+  if (state === 'linked topics') {
+    return <PostCard post={samplePostWithLinkedTags} />
   }
 
   /* `coverFit="contain"`: artwork whose composition must not be cut. */

@@ -1,5 +1,17 @@
 import { buildExcerpt } from './content.mjs';
-import { slugify } from './urls.mjs';
+import {
+  legacyAuthorSlug,
+  normalizeTagKey,
+  slugifyAuthorName,
+  tagResultBelongsToTag,
+  toPublicAuthorPath,
+} from './urls.mjs';
+
+/**
+ * The most entries the cache keeps. Tag pages are keyed by a name the visitor
+ * chose, so without a cap the cache would grow with every name a crawler tries.
+ */
+export const CACHE_MAX_ENTRIES = 500;
 
 export class BackendError extends Error {
   constructor(message, { status = 503, transient = true, cause } = {}) {
@@ -35,6 +47,14 @@ const canResolveImage = (imageUrl, config) => {
   }
 };
 
+const toAuthorPath = (authorId, authorName) => {
+  try {
+    return toPublicAuthorPath(authorId, authorName);
+  } catch {
+    throw new BackendError('Published post author not found', { status: 404, transient: false });
+  }
+};
+
 const normalizePost = (record, config) => {
   if (!record || record.status !== 'published' || !record.title || !record.id) {
     throw new BackendError('Published post not found', { status: 404, transient: false });
@@ -60,7 +80,8 @@ const normalizePost = (record, config) => {
     author: {
       id: authorId,
       name: authorName,
-      slug: slugify(authorName),
+      slug: slugifyAuthorName(authorName),
+      path: toAuthorPath(authorId, authorName),
       avatarUrl: normalizeOptionalText(sourceAuthor?.avatar_url),
     },
     tags: Array.isArray(record.tags)
@@ -102,7 +123,8 @@ const normalizePostSummary = (record, config) => {
     author: {
       id: authorId,
       name: authorName,
-      slug: slugify(authorName),
+      slug: slugifyAuthorName(authorName),
+      path: toAuthorPath(authorId, authorName),
       avatarUrl: normalizeOptionalText(sourceAuthor?.avatar_url),
     },
     tags: Array.isArray(record.tags)
@@ -188,20 +210,40 @@ const extractFirstImageUrl = (markdown) => {
   return htmlMatch?.[1];
 };
 
-const createCache = ({ ttlMs, staleTtlMs, now }) => {
+/**
+ * A listing page the backend answered with no posts although the listing has some,
+ * or beyond its last page. Such pages are unbounded in number (`?page=99999`), so
+ * they are not worth a cache slot.
+ */
+const isPastTheEnd = ({ posts, page, limit, total }) =>
+  total > 0 && (posts.length === 0 || (limit > 0 && page > Math.ceil(total / limit)));
+
+export const createCache = ({ ttlMs, staleTtlMs, now, maxEntries = CACHE_MAX_ENTRIES }) => {
   const values = new Map();
   const pending = new Map();
 
-  const load = async (key, loader) => {
+  // `cacheable` lets a caller keep a value out of the cache (a page past the end of
+  // a listing) while still returning it and still sharing the in-flight load.
+  const load = async (key, loader, { cacheable = () => true } = {}) => {
     const cached = values.get(key);
     const age = cached ? now() - cached.timestamp : Infinity;
-    if (cached && age < ttlMs) return cached.value;
+    if (cached && age < ttlMs) {
+      // A fresh hit moves to the back of the eviction order, so a hot entry (home,
+      // archive) is not evicted by a flood of distinct keys.
+      values.delete(key);
+      values.set(key, cached);
+      return cached.value;
+    }
     if (pending.has(key)) return pending.get(key);
 
     const promise = Promise.resolve()
       .then(loader)
       .then((value) => {
+        if (!cacheable(value)) return value;
+        // Deleted first so a refreshed key moves to the back of the eviction order.
+        values.delete(key);
         values.set(key, { value, timestamp: now() });
+        while (values.size > maxEntries) values.delete(values.keys().next().value);
         return value;
       })
       .catch((error) => {
@@ -327,6 +369,69 @@ export const createBackendClient = (
         limit: Number(payload?.limit || limit),
         total: Number(payload?.total ?? posts.length),
       };
+    }, { cacheable: (result) => !isPastTheEnd(result) });
+
+  const listAuthorPostSummaries = (id, { page = 1, limit = 6 } = {}) =>
+    cache.load(`author-summaries:${id}:${page}:${limit}`, async () => {
+      const query = new URLSearchParams({
+        user_id: String(id),
+        page: String(page),
+        limit: String(limit),
+        status: 'published',
+      });
+      const payload = await requestJson(`/posts/summaries?${query}`);
+      const records = Array.isArray(payload?.data) ? payload.data : [];
+      const posts = records.flatMap((record) => {
+        try {
+          return [normalizePostSummary(record, config)];
+        } catch (error) {
+          if (error instanceof BackendError && error.status === 404) return [];
+          throw error;
+        }
+      });
+
+      return {
+        posts,
+        page: Number(payload?.page || page),
+        limit: Number(payload?.limit || limit),
+        total: Number(payload?.total ?? posts.length),
+      };
+    }, { cacheable: (result) => !isPastTheEnd(result) });
+
+  const listTagPostSummaries = (tag, { page = 1, limit = 9 } = {}) =>
+    cache.load(`tag-summaries:${tag}:${page}:${limit}`, async () => {
+      const query = new URLSearchParams({
+        tags: String(tag),
+        page: String(page),
+        limit: String(limit),
+        status: 'published',
+      });
+      const payload = await requestJson(`/posts/summaries?${query}`);
+      const records = Array.isArray(payload?.data) ? payload.data : [];
+      const posts = records.flatMap((record) => {
+        try {
+          return [normalizePostSummary(record, config)];
+        } catch (error) {
+          if (error instanceof BackendError && error.status === 404) return [];
+          throw error;
+        }
+      });
+
+      // The backend ignores a tag it cannot resolve and returns the whole archive.
+      // Throwing leaves nothing in the cache for a name a visitor made up.
+      const result = {
+        posts,
+        page: Number(payload?.page || page),
+        limit: Number(payload?.limit || limit),
+        total: Number(payload?.total ?? posts.length),
+      };
+      // A page past the tag's last page is not a page either, and there are as many
+      // of them as a visitor cares to ask for.
+      if (!tagResultBelongsToTag(normalizeTagKey(tag), posts) || isPastTheEnd(result)) {
+        throw new BackendError('Tag page not found', { status: 404, transient: false });
+      }
+
+      return result;
     });
 
   const listAllPublishedPosts = ({ limit = 100 } = {}) =>
@@ -379,38 +484,81 @@ export const createBackendClient = (
       return normalizeSeries(payload?.data ?? payload);
     });
 
-  const getAuthorBySlug = (slug, { page = 1, limit = 6 } = {}) =>
-    cache.load(`author:${slug}:${page}:${limit}`, async () => {
-      const allPosts = await listAllPublishedPosts();
-      const matchingPost = allPosts.find((item) => item.author.slug === slug);
-      if (!matchingPost) {
+  const getAuthorProfile = (id) =>
+    cache.load(`author-profile:${id}`, async () => {
+      try {
+        const payload = await requestJson(`/users/${encodeURIComponent(id)}/public-profile`);
+        return payload?.data ?? payload;
+      } catch (error) {
+        if (
+          error instanceof BackendError &&
+          !error.transient &&
+          (error.status === 400 || error.status === 404)
+        ) {
+          throw new BackendError('Author not found', { status: 404, transient: false });
+        }
+        throw error;
+      }
+    });
+
+  const isAuthorNotFound = (error) => error instanceof BackendError && error.status === 404;
+
+  // An author's id from the requested route. A decoded id is only a candidate: a
+  // legacy slug whose last word happens to decode is resolved as a slug when the
+  // backend has no such user.
+  const resolveAuthorId = async (route) => {
+    if (route.form === 'legacy-id') return route.id;
+    if (route.form === 'code') {
+      try {
+        await getAuthorProfile(route.id);
+        return route.id;
+      } catch (error) {
+        if (!isAuthorNotFound(error)) throw error;
+      }
+    }
+
+    const slug = route.form === 'code' ? route.fallbackSlug : route.slug;
+    const allPosts = await listAllPublishedPosts();
+    const matchingPost = allPosts.find(
+      (item) => item.author.slug === slug || legacyAuthorSlug(item.author.name) === slug,
+    );
+    if (!matchingPost) {
+      throw new BackendError('Author not found', { status: 404, transient: false });
+    }
+    return String(matchingPost.author.id);
+  };
+
+  const getAuthorById = (id, { page = 1, limit = 6 } = {}) =>
+    cache.load(`author:${id}:${page}:${limit}`, async () => {
+      const profile = await getAuthorProfile(id);
+      const authorPosts = await listAuthorPostSummaries(id, { page, limit });
+      const name = normalizeOptionalText(profile?.name) || authorPosts.posts[0]?.author.name;
+      if (!name) {
         throw new BackendError('Author not found', { status: 404, transient: false });
       }
 
-      const authorId = matchingPost.author.id;
-      const profilePayload = await requestJson(
-        `/users/${encodeURIComponent(authorId)}/public-profile`,
-      );
-      const profile = profilePayload?.data ?? profilePayload;
-      const authorPosts = allPosts.filter((item) => String(item.author.id) === String(authorId));
-      const total = authorPosts.length;
+      const total = authorPosts.total;
       const pageCount = Math.max(1, Math.ceil(total / limit));
       if (page > pageCount) {
         throw new BackendError('Author page not found', { status: 404, transient: false });
       }
 
       return {
-        id: authorId,
-        name: normalizeOptionalText(profile?.name) || matchingPost.author.name,
-        slug,
+        id: String(id),
+        name,
+        slug: slugifyAuthorName(name),
+        path: toPublicAuthorPath(id, name),
         bio: normalizeOptionalText(profile?.bio),
         avatarUrl: normalizeOptionalText(profile?.avatar_url),
-        posts: authorPosts.slice((page - 1) * limit, page * limit),
+        posts: authorPosts.posts,
         page,
         limit,
         total,
       };
     });
+
+  const resolveAuthor = async (route, options) =>
+    getAuthorById(await resolveAuthorId(route), options);
 
   const resolvePostImageSource = (id) =>
     cache.load(`image:${id}`, async () => {
@@ -457,10 +605,13 @@ export const createBackendClient = (
     listPublishedPosts,
     listPublishedPostSummaries,
     listAllPublishedPosts,
+    listAuthorPostSummaries,
+    listTagPostSummaries,
     listPublicSeries,
     listAllPublicSeries,
     getPublicSeries,
-    getAuthorBySlug,
+    getAuthorById,
+    resolveAuthor,
     resolvePostImageSource,
   };
 };

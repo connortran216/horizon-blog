@@ -1,6 +1,11 @@
 import { getReadingTime, renderMarkdown } from './content.mjs';
 import { escapeHtml } from './metadata.mjs';
-import { toPublicPostPath, toPublicSeriesPath } from './urls.mjs';
+import {
+  resolvePublicTagKey,
+  toPublicPostPath,
+  toPublicSeriesPath,
+  toPublicTagPath,
+} from './urls.mjs';
 
 const formatDate = (value) => {
   if (!value) return undefined;
@@ -14,6 +19,16 @@ const formatDate = (value) => {
   }).format(date);
 };
 
+// A tag links to its page by its key; a name with no key is plain text.
+const renderTagItem = (tag) => {
+  const key = resolvePublicTagKey(tag);
+  return key === undefined
+    ? `<li>${escapeHtml(tag)}</li>`
+    : `<li><a href="${escapeHtml(toPublicTagPath(key))}">${escapeHtml(tag)}</a></li>`;
+};
+
+const renderTagList = (tags) => (tags.length ? `<ul>${tags.map(renderTagItem).join('')}</ul>` : '');
+
 const renderPostList = (posts) => {
   if (!posts.length) return '<p>No published articles are available yet.</p>';
 
@@ -25,8 +40,8 @@ ${posts
     <article>
       <h2><a href="${toPublicPostPath(post.id)}">${escapeHtml(post.title)}</a></h2>
       ${post.description ? `<p>${escapeHtml(post.description)}</p>` : ''}
-      <p>By <a href="/authors/${escapeHtml(post.author.slug)}">${escapeHtml(post.author.name)}</a>${date ? ` on <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(date)}</time>` : ''}</p>
-      ${post.tags.length ? `<ul>${post.tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul>` : ''}
+      <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a>${date ? ` on <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(date)}</time>` : ''}</p>
+      ${renderTagList(post.tags)}
     </article>
   </li>`;
     })
@@ -137,9 +152,9 @@ export const renderArticle = (post) => {
 <article>
   <header>
     <h1>${escapeHtml(post.title)}</h1>
-    <p>By <a href="/authors/${escapeHtml(post.author.slug)}">${escapeHtml(post.author.name)}</a></p>
+    <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a></p>
     <p>${publishedDate ? `Published <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(publishedDate)}</time>. ` : ''}${modifiedDate && modifiedDate !== publishedDate ? `Updated <time datetime="${escapeHtml(post.updatedAt)}">${escapeHtml(modifiedDate)}</time>. ` : ''}${escapeHtml(readingTime)} min read.</p>
-    ${post.tags.length ? `<ul>${post.tags.map((tag) => `<li>${escapeHtml(tag)}</li>`).join('')}</ul>` : ''}
+    ${renderTagList(post.tags)}
   </header>
   <div>
 ${renderMarkdown(post.contentMarkdown)}
@@ -160,9 +175,22 @@ export const renderAuthor = (author) => {
   <h2 id="author-writing">Published writing</h2>
   ${renderPostList(author.posts)}
 </section>
-${renderPagination(`/authors/${author.slug}`, author.page, pageCount)}
+${renderPagination(author.path, author.page, pageCount)}
 <p><a href="/blog">Browse the complete Horizon archive</a></p>`);
 };
+
+export const renderTag = ({ tag, posts, page, total, totalPages }) =>
+  fallbackMain(`<nav aria-label="Breadcrumb">
+  <a href="/">Home</a> / <a href="/blog">Blog</a> / <span aria-current="page">#${escapeHtml(tag)}</span>
+</nav>
+<header>
+  <p>Tag</p>
+  <h1>#${escapeHtml(tag)}</h1>
+  <p>${escapeHtml(total)} published article${total === 1 ? '' : 's'}. Page ${escapeHtml(page)} of ${escapeHtml(Math.max(totalPages, 1))}.</p>
+</header>
+${renderPostList(posts)}
+${renderPagination(toPublicTagPath(tag), page, totalPages)}
+<p><a href="/blog">Browse the complete Horizon archive</a></p>`);
 
 const STATIC_PAGES = {
   about: {
@@ -176,6 +204,12 @@ const STATIC_PAGES = {
     body: 'Reach out directly about writing, backend engineering, software architecture, or Horizon.',
     links:
       '<p>Email <a href="mailto:canhtran210699@gmail.com">canhtran210699@gmail.com</a> or browse the <a href="/blog">latest articles</a>.</p>',
+  },
+  write: {
+    title: 'Write on Horizon',
+    body: 'Write long-form blogs and series on Horizon, see who reads them, and draft with your own AI agent.',
+    links:
+      '<p><a href="/register">Create an account</a> or <a href="/blog">read the blog</a>.</p>',
   },
   cv: {
     title: 'Connor Tran - Backend Engineer',

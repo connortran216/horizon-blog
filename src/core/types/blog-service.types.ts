@@ -10,11 +10,11 @@ import {
   BlogPostSummary,
   BlogSearchOptions,
   PublicAuthor,
-  PublicAuthorPostsPage,
   PublicPostTag,
   PublicPostRecord,
   PublicPostSummaryRecord,
   OwnerPublicationView,
+  TrendingSource,
 } from './blog.types'
 
 /**
@@ -51,15 +51,14 @@ export interface ApiRelatedPostsResponse {
   limit: number
 }
 
-export interface ApiPublicAuthorProfileResponse {
-  data: PublicAuthor
+export interface ApiTrendingPostsResponse {
+  data: ApiPostSummary[]
+  limit: number
+  source: TrendingSource
 }
 
-export interface ApiPublicAuthorPostsResponse {
-  data: ApiBlogPost[]
-  page: number
-  limit: number
-  total: number
+export interface ApiPublicAuthorProfileResponse {
+  data: PublicAuthor
 }
 
 /**
@@ -75,9 +74,12 @@ export interface IBlogService {
   // Data operations (delegated to repositories)
   getPublishedPosts(options?: BlogSearchOptions): Promise<BlogPostSummary[]>
   getPublishedArchivePosts(options: BlogArchiveOptions): Promise<BlogPostSummariesPage>
+  getPublishedTagPosts(tag: string, page?: number, limit?: number): Promise<BlogPostSummariesPage>
   getPostById(id: string): Promise<BlogPost | null>
   getPublicPostDetail(id: string): Promise<PublicPostRecord>
   getRelatedPosts(id: string, limit?: number): Promise<BlogPostSummary[]>
+  /** The most-read list, or `[]` when the backend answered with anything else. Never throws. */
+  getMostReadPosts(limit?: number, options?: { signal?: AbortSignal }): Promise<BlogPostSummary[]>
   getPopularTags(limit?: number): Promise<PublicPostTag[]>
   resolveAuthorIdBySlug(slug: string): Promise<string>
   getPublicAuthorProfile(authorId: string): Promise<PublicAuthor>
@@ -85,7 +87,7 @@ export interface IBlogService {
     authorId: string,
     page?: number,
     limit?: number,
-  ): Promise<PublicAuthorPostsPage>
+  ): Promise<BlogPostSummariesPage>
   searchPosts(query: string): Promise<BlogPostSummary[]>
   getCurrentUserPostsPage(
     status: 'draft' | 'published',

@@ -43,7 +43,7 @@ const REDUCED_MOTION_CSS = `
 
 const VIEWPORTS = reviewWidths
 const MOTIONS: readonly MotionChoice[] = ['normal', 'reduced']
-const CONTENTS: readonly ContentChoice[] = ['normal', 'long']
+const CONTENTS: readonly ContentChoice[] = ['normal', 'long', 'unbreakable']
 const MEDIAS: readonly MediaChoice[] = ['present', 'missing', 'broken']
 const STATES: readonly StateChoice[] = ['all', 'ready', 'loading', 'empty', 'error']
 

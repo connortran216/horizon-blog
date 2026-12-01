@@ -1,34 +1,16 @@
 /**
  * The author archive's map onto the design system's post contract.
  *
- * The archive is served full post records rather than summaries, so the excerpt
- * has to be derived from the markdown and there is no cover field at all. Both
- * of those are decisions, not details, and they live here so the page can stay
- * composition.
+ * The archive is served post summaries, so the excerpt is the one the API
+ * derived - the same rule the `/blog` cards use - and there is no cover field at
+ * all. Both of those are decisions, not details, and they live here so the page
+ * can stay composition.
  */
 
-import { buildExcerptFromMarkdown, toPublicPostPath } from '../../core'
+import { toPublicPostPath, type BlogPostSummary } from '../../core'
 import type { PostSummary } from '../../design-system'
-import type { BlogArchivePost } from '../blog/blog.types'
+import { postExcerptFrom } from '../blog/postSummary.presentation'
 import type { AuthorArchiveUser } from './authors.types'
-
-/** Excerpt length the archive list clamps to before the row does. */
-const EXCERPT_LENGTH = 180
-
-/**
- * The first paragraph of the post, or `null`.
- *
- * `buildExcerptFromMarkdown` takes a fallback string and the shared helper in
- * `blog.utils` passes "Fresh thoughts are on the way." An empty post has not
- * promised anything, so the fallback here is empty and the row simply shows no
- * excerpt - `DESIGN.md` forbids invented content, and a sentence nobody wrote
- * is invented content.
- */
-export function authorPostExcerpt(post: Pick<BlogArchivePost, 'content_markdown'>): string | null {
-  const excerpt = buildExcerptFromMarkdown(post.content_markdown ?? '', EXCERPT_LENGTH, '').trim()
-
-  return excerpt.length > 0 ? excerpt : null
-}
 
 /**
  * One archived post as a row.
@@ -38,22 +20,23 @@ export function authorPostExcerpt(post: Pick<BlogArchivePost, 'content_markdown'
  * metadata saying something the reader already knows.
  *
  * The date is the update date, which is what this list has always shown - a
- * record with no `published_at` is still a post the reader can open, and the
+ * post with no `publishedAt` is still a post the reader can open, and the
  * design system labels an update date as one rather than passing it off as a
- * publication date.
+ * publication date. A post with no excerpt shows none: `DESIGN.md` forbids
+ * invented content.
  */
-export function toAuthorPostSummary(post: BlogArchivePost): PostSummary {
+export function toAuthorPostSummary(post: BlogPostSummary): PostSummary {
   return {
     id: String(post.id),
     href: toPublicPostPath(post.id),
     title: post.title,
-    excerpt: authorPostExcerpt(post),
+    excerpt: postExcerptFrom(post),
     cover: null,
-    tags: (post.tags ?? []).map((tag) => tag.name),
+    tags: post.tags ?? [],
     metadata: {
       author: null,
-      publishedAt: post.published_at ?? null,
-      updatedAt: post.updated_at,
+      publishedAt: post.publishedAt ?? null,
+      updatedAt: post.updatedAt,
     },
   }
 }

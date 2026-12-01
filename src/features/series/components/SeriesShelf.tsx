@@ -101,7 +101,14 @@ const SeriesShelf = ({ compact = false }: SeriesShelfProps) => {
           </Grid>
         ) : error ? (
           <ErrorState failedAction="load the Series shelf" detail={error} align="start">
-            <RetryAction failedAction="load the Series shelf" onRetry={retry} />
+            <RetryAction
+              failedAction="load the Series shelf"
+              onRetry={retry}
+              maxW="100%"
+              whiteSpace="normal"
+              height="auto"
+              py={2}
+            />
           </ErrorState>
         ) : (
           <SeriesRail

@@ -5,6 +5,7 @@ import {
   createAuthorSchemas,
   createPageMetadata,
   createSiteSchemas,
+  createTagSchemas,
   renderHead,
   serializeJsonLd,
 } from './metadata.mjs';
@@ -83,7 +84,7 @@ describe('SEO metadata', () => {
         createdAt: '2026-05-31T15:35:12.405931Z',
         updatedAt: '2026-05-31T15:57:35.464126Z',
         hasImage: true,
-        author: { name: 'Connor Tran', slug: 'connor-tran' },
+        author: { name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
         tags: ['api'],
       },
     });
@@ -94,6 +95,7 @@ describe('SEO metadata', () => {
         id: 1,
         name: 'Connor Tran',
         slug: 'connor-tran',
+        path: '/authors/connor-tran-aa1K2Lroie',
         bio: 'Backend engineer and writer.',
         total: 1,
         posts: [
@@ -108,7 +110,7 @@ describe('SEO metadata', () => {
 
     expect(siteSchemas.map((schema) => schema['@type'])).toEqual(['WebSite', 'Person']);
     expect(siteSchemas[1]).toMatchObject({
-      '@id': 'https://blog.connortran.io.vn/authors/connor-tran#person',
+      '@id': 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie#person',
       name: 'Connor Tran',
       alternateName: 'Tran Tuan Canh',
       image: 'https://minio.connortran.io.vn/horizon-blog-public-bucket/connortran-avatar.jpg',
@@ -127,15 +129,15 @@ describe('SEO metadata', () => {
       image: 'https://blog.connortran.io.vn/seo/post-image/76',
       author: {
         '@type': 'Person',
-        '@id': 'https://blog.connortran.io.vn/authors/connor-tran#person',
+        '@id': 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie#person',
         name: 'Connor Tran',
-        url: 'https://blog.connortran.io.vn/authors/connor-tran',
+        url: 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie',
       },
       publisher: {
         '@type': 'Person',
-        '@id': 'https://blog.connortran.io.vn/authors/connor-tran#person',
+        '@id': 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie#person',
         name: 'Connor Tran',
-        url: 'https://blog.connortran.io.vn/authors/connor-tran',
+        url: 'https://blog.connortran.io.vn/authors/connor-tran-aa1K2Lroie',
         image:
           'https://minio.connortran.io.vn/horizon-blog-public-bucket/connortran-avatar.jpg',
       },
@@ -176,7 +178,7 @@ describe('SEO metadata', () => {
         createdAt: '2026-06-01T00:00:00Z',
         updatedAt: '2026-06-01T00:00:00Z',
         hasImage: false,
-        author: { name: 'Connor Tran', slug: 'connor-tran' },
+        author: { name: 'Connor Tran', slug: 'connor-tran', path: '/authors/connor-tran-aa1K2Lroie' },
         tags: [],
       },
     });
@@ -198,5 +200,45 @@ describe('SEO metadata', () => {
 
     expect(head).not.toContain('rel="canonical"');
     expect(head).toContain('content="noindex,nofollow,noarchive"');
+  });
+
+  it('builds CollectionPage and BreadcrumbList for a tag', () => {
+    const schemas = createTagSchemas({
+      config,
+      origin,
+      tag: 'c++',
+      total: 12,
+      page: 2,
+      posts: [
+        { id: 76, title: 'Measure APIs', createdAt: '2026-05-31T15:35:12.405931Z' },
+        { id: 77, title: 'Then optimise', createdAt: '2026-06-01T10:00:00Z' },
+      ],
+    });
+
+    expect(schemas.map((schema) => schema['@type'])).toEqual([
+      'WebSite',
+      'Person',
+      'CollectionPage',
+      'BreadcrumbList',
+    ]);
+
+    const collection = schemas[2];
+    expect(collection).toMatchObject({
+      '@id': `${origin}/tags/c%2B%2B#collection`,
+      url: `${origin}/tags/c%2B%2B`,
+      name: '#c++',
+      numberOfItems: 12,
+      isPartOf: { '@id': `${origin}/blog#blog` },
+    });
+    expect(collection.hasPart).toEqual([
+      expect.objectContaining({ headline: 'Measure APIs', url: `${origin}${articlePath}` }),
+      expect.objectContaining({ headline: 'Then optimise' }),
+    ]);
+
+    expect(schemas[3].itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: `${origin}/blog` },
+      { '@type': 'ListItem', position: 3, name: '#c++', item: `${origin}/tags/c%2B%2B` },
+    ]);
   });
 });

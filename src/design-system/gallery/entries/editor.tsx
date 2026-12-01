@@ -39,6 +39,7 @@ import {
   sampleSeriesId,
   sampleSeriesSaved,
   sampleTags,
+  sampleUploadHint,
   sampleUploadLimits,
 } from '../../patterns/editor/fixtures'
 import { useGallery } from '../GalleryContext'
@@ -149,7 +150,7 @@ function MediaControlEntry({ state }: { readonly state: string }) {
       onRemove={noop}
       onRetry={noop}
       label="Sample cover image"
-      hint="JPEG, PNG or WebP, up to five megabytes."
+      hint={sampleUploadHint}
       isUploading={state === 'uploading'}
       error={state === 'upload failed' ? 'That sample upload was rejected.' : undefined}
       deniedAction={state === 'denied' ? 'change this sample cover' : undefined}

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createBackendClient, BackendError } from './backend.mjs';
+import { createBackendClient, createCache, BackendError } from './backend.mjs';
 import { createSeoConfig } from './config.mjs';
+import { parseAuthorRouteSegment } from './urls.mjs';
 
 const jsonResponse = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -173,6 +174,143 @@ describe('SEO backend adapter', () => {
     );
   });
 
+  it('loads one tag from summaries filtered by tags', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse({
+        data: [postSummary({ tags: [{ name: 'c++' }] })],
+        page: 2,
+        limit: 9,
+        total: 12,
+      }),
+    );
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.listTagPostSummaries('c++', { page: 2, limit: 9 })).resolves.toMatchObject({
+      page: 2,
+      limit: 9,
+      total: 12,
+      posts: [{ id: 76, tags: ['c++'] }],
+    });
+
+    const requested = new URL(fetchImpl.mock.calls[0][0]);
+    expect(requested.pathname).toBe('/posts/summaries');
+    expect(requested.searchParams.get('tags')).toBe('c++');
+    expect(requested.searchParams.get('page')).toBe('2');
+    expect(requested.searchParams.get('limit')).toBe('9');
+    expect(requested.searchParams.get('status')).toBe('published');
+  });
+
+  it('sends a tag that needs encoding as one intact query value', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url) => {
+      const tag = new URL(url).searchParams.get('tags');
+      return jsonResponse({
+        data: [postSummary({ tags: [{ name: tag }] })],
+        page: 1,
+        limit: 9,
+        total: 1,
+      });
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (const tag of ['khoa-học', 'c#', 'a/b', '100%', 'a&b=c']) {
+      await backend.listTagPostSummaries(tag, { page: 1, limit: 9 });
+      const requested = new URL(fetchImpl.mock.calls.at(-1)[0]);
+      expect(requested.searchParams.get('tags')).toBe(tag);
+      expect([...requested.searchParams.keys()]).toEqual(['tags', 'page', 'limit', 'status']);
+    }
+  });
+
+  it('keeps two tags apart in the cache', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url) => {
+      const tag = new URL(url).searchParams.get('tags');
+      return jsonResponse({
+        data: [postSummary({ tags: [{ name: tag }] })],
+        page: 1,
+        limit: 9,
+        total: 1,
+      });
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await backend.listTagPostSummaries('react', { page: 1, limit: 9 });
+    await backend.listTagPostSummaries('vue', { page: 1, limit: 9 });
+    await backend.listTagPostSummaries('react', { page: 1, limit: 9 });
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses, and does not cache, a result whose posts do not carry the tag', async () => {
+    // What the real backend returns for a tag it cannot resolve: the whole archive.
+    const fetchImpl = vi.fn().mockImplementation(async () =>
+      jsonResponse({ data: [postSummary()], page: 1, limit: 9, total: 40 }),
+    );
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(backend.listTagPostSummaries('made-up', { page: 1, limit: 9 })).rejects.toMatchObject({
+        status: 404,
+        transient: false,
+      });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not cache an archive page past the end', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 4, limit: 9, total: 20 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(backend.listPublishedPostSummaries({ page: 4, limit: 9 })).resolves.toMatchObject({
+        posts: [],
+        total: 20,
+      });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('still caches an archive page that is in range', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [postSummary()], page: 1, limit: 9, total: 1 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await backend.listPublishedPostSummaries({ page: 1, limit: 9 });
+    await backend.listPublishedPostSummaries({ page: 1, limit: 9 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses, and does not cache, a tag page past the end', async () => {
+    // An empty page of a real tag, and a page number beyond the last page.
+    for (const body of [
+      { data: [], page: 5, limit: 9, total: 12 },
+      { data: [postSummary({ tags: [{ name: 'react' }] })], page: 5, limit: 9, total: 12 },
+    ]) {
+      const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(body));
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await expect(backend.listTagPostSummaries('react', { page: 5, limit: 9 })).rejects.toMatchObject({
+          status: 404,
+          transient: false,
+        });
+      }
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('refuses a result with no posts for the tag', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.listTagPostSummaries('react', { page: 1, limit: 9 })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
   it('loads public Series summaries and enriched detail', async () => {
     const fetchImpl = vi.fn(async (url) => {
       if (url.includes('/series?')) {
@@ -246,34 +384,203 @@ describe('SEO backend adapter', () => {
     });
   });
 
-  it('resolves direct author slugs from public ownership and paginates posts', async () => {
-    const fetchImpl = vi.fn(async (url) => {
-      if (url.includes('/users/1/public-profile')) {
+  const authorFetch = ({ profiles, posts }) =>
+    vi.fn(async (url) => {
+      const profile = url.match(/\/users\/([^/]+)\/public-profile/);
+      if (profile) {
+        const data = profiles[profile[1]];
+        if (data === 'bad-request') return jsonResponse({ error: 'Invalid user ID' }, 400);
+        if (!data) return jsonResponse({ error: 'not found' }, 404);
+        return jsonResponse({ data });
+      }
+      if (url.includes('/posts/summaries')) {
+        const params = new URL(url).searchParams;
+        const limit = Number(params.get('limit'));
+        const page = Number(params.get('page'));
+        const owned = posts.filter((item) => String(item.owner.id) === params.get('user_id'));
         return jsonResponse({
-          data: { id: 1, name: 'Connor Tran', bio: 'Backend engineer and writer.' },
+          data: owned.slice((page - 1) * limit, page * limit),
+          page,
+          limit,
+          total: owned.length,
         });
       }
-      return jsonResponse({
-        data: [post({ id: 2 }), post({ id: 1 })],
-        page: 1,
-        limit: 100,
-        total: 2,
-      });
+      return jsonResponse({ data: posts, page: 1, limit: 100, total: posts.length });
+    });
+
+  const connor = { id: 1, name: 'Connor Tran', bio: 'Backend engineer and writer.' };
+  const route = (segment) => parseAuthorRouteSegment(segment);
+
+  it('resolves an author by code and paginates posts', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [post({ id: 2 }), post({ id: 1 })],
     });
     const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
 
     await expect(
-      backend.getAuthorBySlug('connor-tran', { page: 2, limit: 1 }),
+      backend.resolveAuthor(route('connor-tran-aa1K2Lroie'), { page: 2, limit: 1 }),
     ).resolves.toMatchObject({
-      id: 1,
+      id: '1',
       name: 'Connor Tran',
       slug: 'connor-tran',
+      path: '/authors/connor-tran-aa1K2Lroie',
       bio: 'Backend engineer and writer.',
       page: 2,
       limit: 1,
       total: 2,
-      posts: [{ id: 1 }],
+      posts: [{ id: 1, author: { path: '/authors/connor-tran-aa1K2Lroie' } }],
     });
+  });
+
+  it('resolves a legacy slug and a legacy numeric id to the same author', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [post({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.resolveAuthor(route('connor-tran'))).resolves.toMatchObject({
+      id: '1',
+      path: '/authors/connor-tran-aa1K2Lroie',
+    });
+    await expect(backend.resolveAuthor(route('1'))).resolves.toMatchObject({ id: '1' });
+  });
+
+  it('resolves an accented legacy slug in both spellings', async () => {
+    const accented = { id: 2, name: 'Cảnh Trần' };
+    const fetchImpl = authorFetch({
+      profiles: { 2: accented },
+      posts: [post({ id: 5, owner: accented })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.resolveAuthor(route('canh-tran'))).resolves.toMatchObject({ id: '2' });
+    await expect(backend.resolveAuthor(route('cnh-trn'))).resolves.toMatchObject({ id: '2' });
+  });
+
+  it('reads a legacy slug whose last word decodes out of range as a slug, with no profile request', async () => {
+    const peter = { id: 5, name: 'Peter Abrahamsen' };
+    const fetchImpl = authorFetch({
+      profiles: { 5: peter },
+      posts: [post({ id: 9, owner: peter })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.resolveAuthor(route('peter-abrahamsen'))).resolves.toMatchObject({
+      id: '5',
+      path: expect.stringMatching(/^\/authors\/peter-abrahamsen-a[0-9A-Za-z]{9}$/),
+    });
+    const profileCalls = fetchImpl.mock.calls.filter(([url]) => url.includes('/public-profile'));
+    expect(profileCalls.map(([url]) => url)).not.toContainEqual(
+      expect.stringContaining('62897548942388'),
+    );
+  });
+
+  it('has no author route for a numeric id above the database range', () => {
+    expect(route('3000000000')).toBeUndefined();
+    expect(route('2147483647')).toMatchObject({ form: 'legacy-id', id: '2147483647' });
+  });
+
+  it('does not cache a past-the-end author listing page', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [postSummary({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(backend.listAuthorPostSummaries('1', { page: 7, limit: 6 })).resolves.toMatchObject({
+        posts: [],
+        total: 1,
+      });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    await backend.listAuthorPostSummaries('1', { page: 1, limit: 6 });
+    await backend.listAuthorPostSummaries('1', { page: 1, limit: 6 });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('answers 404, not a backend error, for an unknown author code', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: 'bad-request' },
+      posts: [post({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.resolveAuthor(route('nobody-aa1K2Lroie'))).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('loads author posts from summaries filtered by user_id', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [
+        postSummary({ id: 2, excerpt: 'Second excerpt.' }),
+        postSummary({ id: 1 }),
+        postSummary({ id: 3, owner: { id: 2, name: 'Someone Else' } }),
+      ],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const author = await backend.resolveAuthor(route('connor-tran-aa1K2Lroie'), {
+      page: 1,
+      limit: 6,
+    });
+
+    expect(author).toMatchObject({
+      total: 2,
+      posts: [{ id: 2, description: 'Second excerpt.' }, { id: 1 }],
+    });
+    const requested = fetchImpl.mock.calls.map(([url]) => {
+      const { pathname, search } = new URL(url);
+      return `${pathname}${search}`;
+    });
+    expect(requested).toContain('/posts/summaries?user_id=1&page=1&limit=6&status=published');
+  });
+
+  it('does not fetch /posts for a coded author page', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [postSummary({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await backend.resolveAuthor(route('connor-tran-aa1K2Lroie'));
+
+    const requested = fetchImpl.mock.calls.map(([url]) => new URL(url).pathname);
+    expect(requested).not.toContain('/posts');
+    expect(requested).toContain('/posts/summaries');
+  });
+
+  it('404s an author page past the last page', async () => {
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor },
+      posts: [postSummary({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(
+      backend.resolveAuthor(route('connor-tran-aa1K2Lroie'), { page: 2, limit: 6 }),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('separates two authors with the same name', async () => {
+    const second = { id: 2, name: 'Connor Tran' };
+    const fetchImpl = authorFetch({
+      profiles: { 1: connor, 2: second },
+      posts: [post({ id: 3, owner: second }), post({ id: 1 })],
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const first = await backend.resolveAuthor(route('connor-tran-aa1K2Lroie'));
+    const other = await backend.resolveAuthor(route('connor-tran-aKEBcbbuWx'));
+
+    expect(first).toMatchObject({ id: '1', total: 1, posts: [{ id: 1 }] });
+    expect(other).toMatchObject({ id: '2', total: 1, posts: [{ id: 3 }] });
+    expect(first.path).not.toBe(other.path);
   });
 
   it('resolves protected image tokens but never returns a disallowed host', async () => {
@@ -318,5 +625,74 @@ describe('SEO backend adapter', () => {
     await expect(backend.getPublishedPost('76')).resolves.toMatchObject({ id: 76 });
     now = 1100;
     await expect(backend.getPublishedPost('76')).resolves.toMatchObject({ id: 76 });
+  });
+});
+
+describe('createCache', () => {
+  const cache = (maxEntries) =>
+    createCache({ ttlMs: 60_000, staleTtlMs: 120_000, now: () => 0, maxEntries });
+
+  it('evicts the oldest entry once it holds more than its maximum', async () => {
+    const small = cache(3);
+    const loader = vi.fn(async () => 'value');
+
+    for (const key of ['a', 'b', 'c', 'd']) await small.load(key, loader);
+    expect(loader).toHaveBeenCalledTimes(4);
+
+    await small.load('d', loader);
+    await small.load('c', loader);
+    await small.load('b', loader);
+    expect(loader).toHaveBeenCalledTimes(4);
+
+    await small.load('a', loader);
+    expect(loader).toHaveBeenCalledTimes(5);
+  });
+
+  it('keeps an entry that is read fresh from being the next one evicted', async () => {
+    const small = cache(3);
+    const loader = vi.fn(async () => 'value');
+
+    for (const key of ['home', 'a', 'b']) await small.load(key, loader);
+    await small.load('home', loader);
+    await small.load('d', loader);
+    expect(loader).toHaveBeenCalledTimes(4);
+
+    await small.load('home', loader);
+    expect(loader).toHaveBeenCalledTimes(4);
+
+    await small.load('a', loader);
+    expect(loader).toHaveBeenCalledTimes(5);
+  });
+
+  it('does not store a value its caller marks as not cacheable, and still shares the in-flight load', async () => {
+    const small = cache(3);
+    let release;
+    const loader = vi.fn(() => new Promise((resolve) => (release = () => resolve('empty'))));
+
+    const first = small.load('k', loader, { cacheable: () => false });
+    const second = small.load('k', loader, { cacheable: () => false });
+    await Promise.resolve();
+    release();
+    await expect(Promise.all([first, second])).resolves.toEqual(['empty', 'empty']);
+    expect(loader).toHaveBeenCalledTimes(1);
+
+    const again = small.load('k', loader, { cacheable: () => false });
+    await Promise.resolve();
+    release();
+    await again;
+    expect(loader).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds at most 500 entries by default', async () => {
+    const big = createCache({ ttlMs: 60_000, staleTtlMs: 120_000, now: () => 0 });
+    const loader = vi.fn(async () => 'value');
+
+    for (let index = 0; index < 501; index += 1) await big.load(`key-${index}`, loader);
+    await big.load('key-500', loader);
+    await big.load('key-1', loader);
+    expect(loader).toHaveBeenCalledTimes(501);
+
+    await big.load('key-0', loader);
+    expect(loader).toHaveBeenCalledTimes(502);
   });
 });

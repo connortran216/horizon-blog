@@ -11,12 +11,12 @@ import {
   BlogPostSummary,
   BlogSearchOptions,
   PublicAuthor,
-  PublicAuthorPostsPage,
   PublicPostTag,
   PublicPostsPage,
   PublicPostRecord,
   RelatedPostItem,
   OwnerPublicationView,
+  TrendingPosts,
 } from './blog.types'
 
 /**
@@ -79,7 +79,7 @@ export interface IBlogRepository {
     authorId: string,
     page?: number,
     limit?: number,
-  ): Promise<RepositoryResult<PublicAuthorPostsPage>>
+  ): Promise<RepositoryResult<BlogPostSummariesPage>>
 
   // Search operations
   searchPosts(
@@ -89,6 +89,10 @@ export interface IBlogRepository {
   searchPostRecords(options: BlogArchiveOptions): Promise<RepositoryResult<PublicPostsPage>>
   getPopularTags(limit?: number): Promise<RepositoryResult<PublicPostTag[]>>
   getRelatedPosts(postId: string, limit?: number): Promise<RepositoryResult<RelatedPostItem[]>>
+  getTrendingPosts(
+    limit?: number,
+    options?: { signal?: AbortSignal },
+  ): Promise<RepositoryResult<TrendingPosts>>
 
   // Utility operations
   clearCache(): Promise<void>

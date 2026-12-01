@@ -17,11 +17,11 @@ import {
   BlogPostSummary,
   BlogSearchOptions,
   PublicAuthor,
-  PublicAuthorPostsPage,
   PublicPostTag,
   PublicPostsPage,
   PublicPostRecord,
   RelatedPostItem,
+  TrendingPosts,
   OwnerPublicationView,
 } from '../types/blog.types'
 import {
@@ -29,10 +29,10 @@ import {
   ApiListPostSummariesResponse,
   ApiListPostsResponse,
   ApiPublicAuthorProfileResponse,
-  ApiPublicAuthorPostsResponse,
   ApiRelatedPostsResponse,
+  ApiTrendingPostsResponse,
 } from '../types/blog-service.types'
-import { ApiError, apiService } from '../services/api.service'
+import { ApiError, ApiTimeoutError, apiService } from '../services/api.service'
 import { ApiRequestOptions } from '../types/auth.types'
 import {
   extractFirstImageFromMarkdown,
@@ -59,6 +59,19 @@ const PUBLIC_OPTIONAL_AUTH: ApiRequestOptions = {
   authMode: 'optional',
   allowGuestFallback: true,
 }
+
+/**
+ * Budget for the WHOLE most-read request: connect, headers and the body read
+ * together, measured from the moment the call starts. Past this the request is
+ * aborted and the block is simply absent for that page view: it is a nicety,
+ * and a slow answer must never be allowed to appear late. (ApiService's own
+ * deadline stops at the headers, so `getTrendingPosts` also passes a signal
+ * that stays armed until the body has been read.)
+ *
+ * The block is inserted without reserved space, so it shifts the content below
+ * the Signature when it lands. That shift is accepted by design.
+ */
+const TRENDING_TIMEOUT_MS = 3000
 
 /**
  * API Blog Repository Implementation
@@ -164,17 +177,6 @@ export class ApiBlogRepository implements IBlogRepository {
       ...profile,
       bio: profile.bio || undefined,
       avatar_url: profile.avatar_url || undefined,
-    }
-  }
-
-  private normalizePublicAuthorPosts(
-    response: ApiPublicAuthorPostsResponse,
-  ): PublicAuthorPostsPage {
-    return {
-      posts: response.data.map((post) => this.normalizePublicPost(post)),
-      page: response.page,
-      limit: response.limit,
-      total: response.total,
     }
   }
 
@@ -311,6 +313,8 @@ export class ApiBlogRepository implements IBlogRepository {
           page: options.page,
           limit: options.limit,
           status: 'published',
+          ...(options.userId !== undefined ? { user_id: options.userId } : {}),
+          ...(options.tags?.length ? { tags: options.tags.join(',') } : {}),
         },
         PUBLIC_OPTIONAL_AUTH,
       )
@@ -496,6 +500,68 @@ export class ApiBlogRepository implements IBlogRepository {
         error: error instanceof Error ? error.message : 'Failed to fetch related posts',
         statusCode: this.getStatusCode(error),
       }
+    }
+  }
+
+  async getTrendingPosts(
+    limit: number = 6,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<RepositoryResult<TrendingPosts>> {
+    const budget = new AbortController()
+    const timer = setTimeout(() => {
+      budget.abort(
+        new DOMException(`Request timed out after ${TRENDING_TIMEOUT_MS}ms`, 'TimeoutError'),
+      )
+    }, TRENDING_TIMEOUT_MS)
+    const signal = options.signal ? AbortSignal.any([budget.signal, options.signal]) : budget.signal
+
+    try {
+      const cacheKey = this.generateCacheKey('trending', { limit })
+      const cached = this.getFromCache(cacheKey) as TrendingPosts | null
+
+      if (cached) {
+        return { success: true, data: cached }
+      }
+
+      const response = await apiService.get<ApiTrendingPostsResponse>(
+        '/posts/trending',
+        { limit },
+        { ...PUBLIC_OPTIONAL_AUTH, timeoutMs: TRENDING_TIMEOUT_MS, signal },
+      )
+
+      if (response.source !== 'most_read' && response.source !== 'latest') {
+        throw new Error('Unexpected trending source')
+      }
+
+      // Order is the ranking; nothing here may sort, de-duplicate or add a count.
+      const trending: TrendingPosts = {
+        posts: response.data.map(mapApiPostSummaryToBlogSummary),
+        source: response.source,
+      }
+
+      this.setCache(cacheKey, trending)
+      this.lastUpdate = new Date()
+
+      return { success: true, data: trending }
+    } catch (error: unknown) {
+      // Expected, per-visit outcomes stay quiet: a slow or cancelled request,
+      // and a 404 while the endpoint is not deployed yet.
+      const expected =
+        signal.aborted ||
+        error instanceof ApiTimeoutError ||
+        (error instanceof DOMException &&
+          (error.name === 'TimeoutError' || error.name === 'AbortError')) ||
+        (error instanceof ApiError && error.status === 404)
+      if (!expected) {
+        console.error('Failed to fetch trending posts:', error)
+      }
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch trending posts',
+        statusCode: this.getStatusCode(error),
+      }
+    } finally {
+      clearTimeout(timer)
     }
   }
 
@@ -819,63 +885,14 @@ export class ApiBlogRepository implements IBlogRepository {
   }
 
   /**
-   * Get paginated public posts for a specific author.
+   * Get paginated published post summaries for a specific author.
    */
   async getPublicAuthorPosts(
     authorId: string,
     page: number = 1,
     limit: number = 6,
-  ): Promise<RepositoryResult<PublicAuthorPostsPage>> {
-    try {
-      const cacheKey = this.generateCacheKey('public-author-posts', { authorId, page, limit })
-      const cached = this.getFromCache(cacheKey) as PublicAuthorPostsPage | null
-
-      if (cached) {
-        return {
-          success: true,
-          data: cached,
-          metadata: {
-            page: cached.page,
-            limit: cached.limit,
-            total: cached.total,
-            hasNext: cached.page * cached.limit < cached.total,
-            hasPrev: cached.page > 1,
-          },
-        }
-      }
-
-      const response = await apiService.get<ApiPublicAuthorPostsResponse>(
-        `/users/${authorId}/posts`,
-        {
-          page,
-          limit,
-        },
-        PUBLIC_OPTIONAL_AUTH,
-      )
-      const postsPage = this.normalizePublicAuthorPosts(response)
-
-      this.setCache(cacheKey, postsPage)
-      this.lastUpdate = new Date()
-
-      return {
-        success: true,
-        data: postsPage,
-        metadata: {
-          page: postsPage.page,
-          limit: postsPage.limit,
-          total: postsPage.total,
-          hasNext: postsPage.page * postsPage.limit < postsPage.total,
-          hasPrev: postsPage.page > 1,
-        },
-      }
-    } catch (error: unknown) {
-      console.error(`Failed to fetch public posts for author ${authorId}:`, error)
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to retrieve public author posts',
-        statusCode: this.getStatusCode(error),
-      }
-    }
+  ): Promise<RepositoryResult<BlogPostSummariesPage>> {
+    return this.getPublishedPostSummaries({ userId: authorId, page, limit })
   }
 
   /**

@@ -135,7 +135,7 @@ export function MediaControl({
 
       {/*
        * Every state says something. The failure states carry an icon as well,
-       * because "Image is larger than 5MB" and "Image added" must not differ
+       * because "Image is larger than the limit" and "Image added" must not differ
        * only by the colour of the text around them.
        */}
       <Flex

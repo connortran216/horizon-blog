@@ -67,3 +67,18 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 - use `Series` and `Part X of Y`; never `learning path` or `collection`
 - public cards do not need `published` labels
 - the page should feel like a blog index, not a generic archive tool
+
+## Tag landing (`/tags/:tag`)
+
+A tag's page reuses the archive list rather than adding a pattern.
+
+- the header is the same Dawn header as the archive at the same volume: the eyebrow "Topic", the tag as
+  the display heading (`#tag`), and a count line ("N blogs")
+- the results are `BlogResultsList`: the featured story, the card grid and the pager, exactly as on
+  `/blog`; the topic pages of E1 reuse it too
+- an unknown or empty tag shows the standard empty state with a link back to `/blog`; the gateway
+  answers 404 for it
+- tags link to their page wherever a post shows them as tags (the post header, cards, Featured and
+  Signature stories), through `Chip` with an `href`, which renders a real anchor; the "+N more"
+  overflow chip stays a plain label
+- the filter chips on `/blog` filter in place and stay buttons; they never become links

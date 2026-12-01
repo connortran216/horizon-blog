@@ -32,6 +32,7 @@ import {
 import { useAuth } from '../../../context/AuthContext'
 import { getPasswordPolicyError } from '../../../core/utils/passwordPolicy'
 import { buildGoogleSsoStartUrl } from '../utils/googleSso'
+import { rememberReturnDestination } from '../utils/returnDestination'
 
 const RegisterPage = () => {
   const [formData, setFormData] = useState({
@@ -136,6 +137,7 @@ const RegisterPage = () => {
           isClosable: true,
         })
 
+        rememberReturnDestination(locationState?.from)
         navigate('/verify-email', {
           replace: true,
           state: {
