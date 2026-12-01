@@ -183,33 +183,19 @@ describe('useOnboardingFlow', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
-  it('Finish adds the browser language when step 2 was skipped', async () => {
-    window.localStorage.setItem(LANGUAGE_PRIORITY_STORAGE_KEY, 'vi')
+  it('Finish never carries a language order when step 2 was skipped', async () => {
     await mount()
     await run(() => flow.skipStep())
     await run(() => flow.skipStep())
     await run(() => flow.finish())
 
     expect(updateCurrentProfile).toHaveBeenCalledWith({
-      preferred_language: 'vi',
       theme: 'light',
       complete_onboarding: true,
     })
   })
 
-  it('closing sends complete_onboarding with the browser language when not both', async () => {
-    window.localStorage.setItem(LANGUAGE_PRIORITY_STORAGE_KEY, 'en')
-    await mount()
-    await run(() => flow.skipAll())
-
-    expect(updateCurrentProfile).toHaveBeenCalledWith({
-      preferred_language: 'en',
-      complete_onboarding: true,
-    })
-    expect(onDone).toHaveBeenCalledTimes(1)
-  })
-
-  it('closing sends only the flag when the browser language is both', async () => {
+  it('closing sends only the flag', async () => {
     await mount()
     await run(() => flow.skipAll())
 

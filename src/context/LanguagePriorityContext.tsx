@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { useAuth } from './AuthContext'
 import {
   LANGUAGE_PRIORITY_STORAGE_KEY,
   parseLanguagePriority,
@@ -25,11 +26,22 @@ interface LanguagePriorityContextValue {
 const LanguagePriorityContext = createContext<LanguagePriorityContextValue | undefined>(undefined)
 
 /**
- * Browser-only language order preference. Guests and signed-in readers share it; other tabs follow
- * through the `storage` event. A failed write keeps the choice for the session in state.
+ * The signed-in reader's language order, kept in the browser so a reload has it before the account
+ * loads; other tabs follow through the `storage` event. A failed write keeps the choice for the
+ * session in state.
+ *
+ * Guests have no language order: they always read `both` (newest first, every language), and a
+ * value left in storage by an earlier session is reset once auth has settled on "no user".
  */
-export const LanguagePriorityProvider = ({ children }: { children: ReactNode }) => {
-  const [priority, setPriorityState] = useState<LanguagePriority>(() => readLanguagePriority())
+export const LanguagePriorityProvider = ({
+  children,
+  isGuest = false,
+}: {
+  children: ReactNode
+  /** True once auth has settled on "no user". */
+  isGuest?: boolean
+}) => {
+  const [stored, setPriorityState] = useState<LanguagePriority>(() => readLanguagePriority())
 
   const setPriority = useCallback((next: LanguagePriority) => {
     writeLanguagePriority(next)
@@ -50,10 +62,26 @@ export const LanguagePriorityProvider = ({ children }: { children: ReactNode }) 
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
+  useEffect(() => {
+    if (isGuest && stored !== 'both') setPriority('both')
+  }, [isGuest, stored, setPriority])
+
+  const priority: LanguagePriority = isGuest ? 'both' : stored
   const value = useMemo(() => ({ priority, setPriority }), [priority, setPriority])
 
   return (
     <LanguagePriorityContext.Provider value={value}>{children}</LanguagePriorityContext.Provider>
+  )
+}
+
+/** The app's provider: reads the session and treats a settled "no user" as a guest. */
+export const SessionLanguagePriorityProvider = ({ children }: { children: ReactNode }) => {
+  const { user, isLoading } = useAuth()
+
+  return (
+    <LanguagePriorityProvider isGuest={!isLoading && user === null}>
+      {children}
+    </LanguagePriorityProvider>
   )
 }
 

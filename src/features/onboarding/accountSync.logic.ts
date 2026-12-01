@@ -48,32 +48,20 @@ export const valuesToApplyOnSignIn = ({
 }
 
 export interface CompletionPayloadInput {
-  browserLanguage: LanguagePriority
-  /** True when step 2 already saved the language order on the account. */
-  step2Saved: boolean
   theme?: AccountTheme
 }
 
 export interface CompletionPayload {
   completeOnboarding: true
-  preferredLanguage?: 'en' | 'vi'
   theme?: AccountTheme
 }
 
 /**
- * The request that finishes or skips onboarding. The browser's language rides along when it is not
- * `both` and step 2 did not save it, so a skip does not reset a guest's choice at the next sign-in.
- * A theme is only sent when the reader picked one.
+ * The request that finishes or skips onboarding. The language order is only ever saved by step 2;
+ * a theme is only sent when the reader picked one.
  */
-export const completionPayload = ({
-  browserLanguage,
-  step2Saved,
-  theme,
-}: CompletionPayloadInput): CompletionPayload => {
+export const completionPayload = ({ theme }: CompletionPayloadInput): CompletionPayload => {
   const payload: CompletionPayload = { completeOnboarding: true }
-  if (!step2Saved && (browserLanguage === 'en' || browserLanguage === 'vi')) {
-    payload.preferredLanguage = browserLanguage
-  }
   if (theme === 'light' || theme === 'dark') payload.theme = theme
   return payload
 }

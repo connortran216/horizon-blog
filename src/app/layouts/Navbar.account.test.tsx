@@ -9,13 +9,12 @@ import theme from '../../theme/horizon'
 import Navbar from './Navbar'
 
 const chooseTheme = vi.fn()
-const chooseLanguageOrder = vi.fn()
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 1, username: 'reader' }, logout: vi.fn() }),
 }))
 vi.mock('../../context/AccountPreferencesContext', () => ({
-  useAccountPreferences: () => ({ chooseTheme, chooseLanguageOrder }),
+  useAccountPreferences: () => ({ chooseTheme }),
 }))
 
 let root: Root
@@ -24,7 +23,6 @@ let container: HTMLDivElement
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   chooseTheme.mockReset()
-  chooseLanguageOrder.mockReset()
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -55,13 +53,8 @@ describe('Navbar account preferences', () => {
     expect(chooseTheme).toHaveBeenCalledWith('dark')
   })
 
-  it('chooses the language order through the account preference from the account menu', () => {
-    const english = Array.from(
-      container.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
-    ).find((item) => item.textContent === 'English first')!
-
-    act(() => english.click())
-
-    expect(chooseLanguageOrder).toHaveBeenCalledWith('en')
+  it('keeps the language order out of the account menu', () => {
+    expect(container.querySelectorAll('[role="menuitemradio"]')).toHaveLength(0)
+    expect(container.textContent).not.toContain('Language order')
   })
 })

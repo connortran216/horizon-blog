@@ -29,9 +29,5 @@ export const languageOptionLabel = (priority: LanguagePriority): string => {
   return 'Both languages'
 }
 
-/** Short label shown beside the header icon from `xl`. */
-export const languageOptionShortLabel = (priority: LanguagePriority): string =>
-  priority === 'both' ? 'Both' : languageOptionLabel(priority)
-
 export const languageName = (language: PostLanguage): string =>
   language === 'en' ? 'English' : 'Vietnamese'

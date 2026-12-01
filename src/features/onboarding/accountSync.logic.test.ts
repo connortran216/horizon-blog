@@ -42,28 +42,14 @@ describe('valuesToApplyOnSignIn', () => {
 })
 
 describe('completionPayload', () => {
-  it('adds the browser language to a skip only when it is not both', () => {
-    expect(completionPayload({ browserLanguage: 'vi', step2Saved: false })).toEqual({
-      completeOnboarding: true,
-      preferredLanguage: 'vi',
-    })
-    expect(completionPayload({ browserLanguage: 'both', step2Saved: false })).toEqual({
-      completeOnboarding: true,
-    })
+  it('never carries a language order: only step 2 saves one', () => {
+    expect(completionPayload({})).toEqual({ completeOnboarding: true })
   })
 
-  it('adds the browser language to Finish when step 2 was skipped', () => {
-    expect(completionPayload({ browserLanguage: 'en', step2Saved: false, theme: 'dark' })).toEqual({
+  it('sends the theme the reader picked', () => {
+    expect(completionPayload({ theme: 'dark' })).toEqual({
       completeOnboarding: true,
-      preferredLanguage: 'en',
       theme: 'dark',
-    })
-  })
-
-  it('leaves the language out once step 2 saved it', () => {
-    expect(completionPayload({ browserLanguage: 'en', step2Saved: true, theme: 'light' })).toEqual({
-      completeOnboarding: true,
-      theme: 'light',
     })
   })
 })

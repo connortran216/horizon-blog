@@ -106,7 +106,6 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<OnboardingFieldErrors>({})
-  const [step2Saved, setStep2Saved] = useState(false)
   // The account values as last known, so a step sends only what changed.
   const [account, setAccount] = useState<UserProfile | null>(null)
   // One request at a time: Escape or a double click while a save is out must not start another.
@@ -266,7 +265,6 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
     }
 
     setPriority(language)
-    setStep2Saved(true)
     return true
   }
 
@@ -289,11 +287,7 @@ export const useOnboardingFlow = ({ onDone }: { onDone: () => void }): Onboardin
   }
 
   const complete = (withTheme: boolean) => {
-    const payload = completionPayload({
-      browserLanguage: priority,
-      step2Saved,
-      theme: withTheme ? theme : undefined,
-    })
+    const payload = completionPayload({ theme: withTheme ? theme : undefined })
     return run(
       () => getProfileService().updatePreferences(payload),
       (failure) => setError(saveErrorMessage(failure)),

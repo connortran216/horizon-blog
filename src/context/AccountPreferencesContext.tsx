@@ -14,7 +14,6 @@ import { useLanguagePriority } from './LanguagePriorityContext'
 import { getProfileService } from '../core/di/container'
 import { ApiError } from '../core/services/api.service'
 import type { PreferencesUpdateInput } from '../core/types/profile-service.types'
-import type { LanguagePriority } from '../core/utils/language-priority'
 import {
   shouldApplyOnSignIn,
   valuesToApplyOnSignIn,
@@ -22,8 +21,6 @@ import {
 } from '../features/onboarding/accountSync.logic'
 
 interface AccountPreferencesValue {
-  /** Sets the browser's language order and, when signed in, writes that one field to the account. */
-  chooseLanguageOrder: (priority: LanguagePriority) => void
   /** Sets the colour mode and, when signed in, writes that one field to the account. */
   chooseTheme: (mode: AccountTheme) => void
 }
@@ -34,14 +31,15 @@ const AccountPreferencesContext = createContext<AccountPreferencesValue | undefi
  * Keeps the browser's language order and colour mode in step with the signed-in account.
  *
  * Account values are applied once per sign-in, on the first user object of an id that carries the
- * profile fields, and only when the reader has onboarded. Header and profile choices go through
- * `chooseLanguageOrder` / `chooseTheme`: the browser first, then one PATCH when signed in. A failed
- * PATCH keeps the browser value and says so in a toast. Storage events are handled by
- * `LanguagePriorityProvider` and never reach the account.
+ * profile fields, and only when the reader has onboarded. The header's theme choice goes through
+ * `chooseTheme`: the browser first, then one PATCH when signed in. A failed PATCH keeps the browser
+ * value and says so in a toast. The language order is changed from the profile's reading
+ * preferences, which saves it itself; storage events are handled by `LanguagePriorityProvider` and
+ * never reach the account.
  */
 export const AccountPreferencesProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth()
-  const { priority: currentPriority, setPriority } = useLanguagePriority()
+  const { setPriority } = useLanguagePriority()
   const { colorMode, setColorMode } = useColorMode()
   const toast = useToast()
   const appliedForId = useRef<number | null>(null)
@@ -93,15 +91,6 @@ export const AccountPreferencesProvider = ({ children }: { children: ReactNode }
     [toast],
   )
 
-  const chooseLanguageOrder = useCallback(
-    (priority: LanguagePriority) => {
-      if (priority === currentPriority) return
-      setPriority(priority)
-      if (signedIn) writeToAccount({ preferredLanguage: priority })
-    },
-    [currentPriority, setPriority, signedIn, writeToAccount],
-  )
-
   const chooseTheme = useCallback(
     (mode: AccountTheme) => {
       if (mode === colorMode) return
@@ -111,10 +100,7 @@ export const AccountPreferencesProvider = ({ children }: { children: ReactNode }
     [colorMode, setColorMode, signedIn, writeToAccount],
   )
 
-  const value = useMemo(
-    () => ({ chooseLanguageOrder, chooseTheme }),
-    [chooseLanguageOrder, chooseTheme],
-  )
+  const value = useMemo(() => ({ chooseTheme }), [chooseTheme])
 
   return (
     <AccountPreferencesContext.Provider value={value}>
@@ -128,11 +114,7 @@ export const AccountPreferencesProvider = ({ children }: { children: ReactNode }
  */
 export const useAccountPreferences = (): AccountPreferencesValue => {
   const context = useContext(AccountPreferencesContext)
-  const { setPriority } = useLanguagePriority()
   const { setColorMode } = useColorMode()
 
-  return useMemo(
-    () => context ?? { chooseLanguageOrder: setPriority, chooseTheme: setColorMode },
-    [context, setPriority, setColorMode],
-  )
+  return useMemo(() => context ?? { chooseTheme: setColorMode }, [context, setColorMode])
 }
