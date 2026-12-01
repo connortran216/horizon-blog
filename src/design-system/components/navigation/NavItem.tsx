@@ -57,7 +57,19 @@ export type NavItemProps = NavItemBase &
  * one bar that travels - and the item draws none of its own.
  */
 export const NavItem = forwardRef<HTMLElement, NavItemProps>(function NavItem(
-  { to, href, isCurrent = false, isDisabled = false, icon, children, onClick, ...rest },
+  {
+    to,
+    href,
+    isCurrent = false,
+    isDisabled = false,
+    icon,
+    children,
+    onClick,
+    // Defaulted here, not in `shared`: a caller passing `display={undefined}` (a link with no
+    // responsive rule) would otherwise overwrite the item's own box through `...rest`.
+    display = 'inline-flex',
+    ...rest
+  },
   ref,
 ) {
   const element = navItemElement({ to, href })
@@ -78,7 +90,7 @@ export const NavItem = forwardRef<HTMLElement, NavItemProps>(function NavItem(
 
   const shared: BoxProps = {
     position: 'relative',
-    display: 'inline-flex',
+    display,
     alignItems: 'center',
     gap: sizing.gap,
     minH: sizing.minH,
