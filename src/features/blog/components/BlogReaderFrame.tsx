@@ -31,7 +31,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Box } from '@chakra-ui/react'
+import { Box, Link, VisuallyHidden } from '@chakra-ui/react'
 import { FiArrowLeft } from 'react-icons/fi'
 
 import {
@@ -56,8 +56,11 @@ import {
   type ImageSource,
   type ReaderHeading,
 } from '../../../design-system'
+import { originalSourceFrom } from '../../../core/utils/original-source.mjs'
 import { componentTokens, space, transitionFor } from '../../../theme/tokens'
 import { ErrorBoundary } from '../../../core/components/ErrorBoundary'
+import { normalizeTopicRef } from '../../../core/utils/blog-mapping.utils'
+import { toPublicTopicPath } from '../../../core/utils/public-topic-path.mjs'
 import { resolvePublicTagKey, toPublicTagPath } from '../../../core/utils/public-tag-path.mjs'
 import { BlogArchivePost } from '../blog.types'
 import { getPostAuthorAvatar, getPostAuthorName } from '../blog.utils'
@@ -117,10 +120,12 @@ interface BlogReaderFrameProps {
   isMissing?: boolean
   authorArchivePath?: string | null
   /**
-   * The article's cover, when one was found. `/posts/:id` carries no
-   * dedicated cover field - only `content_markdown` - so the page derives
-   * this from the same markdown the article renders, one level up, and hands
-   * it down already resolved; this frame only draws it.
+   * The article's cover, when one was found. The reading page keeps lifting
+   * the first image of the body as its cover, whatever `cover_media_id` the
+   * post carries: the chosen cover is for cards, the publish preview and the
+   * social image. The page derives this from the same markdown the article
+   * renders, one level up, and hands it down already resolved; this frame
+   * only draws it.
    */
   /**
    * The lifted cover. `sources` are its resized variants when the feature
@@ -146,11 +151,15 @@ interface BlogReaderFrameProps {
   /** The headings the table of contents lists. Empty hides it entirely. */
   headings?: readonly ReaderHeading[]
   titleSection?: ReactNode
+  /** An action about the author (Follow), after "View archive" in the opening metadata. */
+  authorAction?: ReactNode
   /** A note about this reading view, beside the opening metadata. */
   helperSection?: ReactNode
   /** Where this blog sits in its Series. After the prose, per `DESIGN.md`. */
   seriesSection?: ReactNode
   interactionSection?: ReactNode
+  /** The author block, after the reactions and before the comments. */
+  authorSection?: ReactNode
   discussionSection?: ReactNode
   relatedSection?: ReactNode
   onReadingProgressChange?: (progressPercent: number) => void
@@ -173,9 +182,11 @@ const BlogReaderFrame = ({
   showReadingProgress = false,
   headings = NO_HEADINGS,
   titleSection,
+  authorAction,
   helperSection,
   seriesSection,
   interactionSection,
+  authorSection,
   discussionSection,
   relatedSection,
   onReadingProgressChange,
@@ -262,9 +273,12 @@ const BlogReaderFrame = ({
     )
   }
 
+  const topic = normalizeTopicRef(post.topic)
   const authorName = getPostAuthorName(post)
   const authorAvatar = getPostAuthorAvatar(post)
   const tags = post.tags?.filter((tag) => tag.name.trim()) || []
+  // Writer-supplied and stored as sent: shown only when it is a plain http(s) address.
+  const source = originalSourceFrom(post.original_url)
   const created = formatPostDate(post.created_at)
   const updated = post.created_at === post.updated_at ? null : formatPostDate(post.updated_at)
 
@@ -285,6 +299,7 @@ const BlogReaderFrame = ({
 
       <Section as="div">
         <ReaderFrame
+          lang={post.language ?? undefined}
           headings={headings}
           activeHeadingId={activeHeading}
           contentRef={contentRef}
@@ -299,12 +314,30 @@ const BlogReaderFrame = ({
                 {backLabel}
               </Button>
 
-              {titleSection || (
-                <Heading as="h1" recipe="pageTitle">
-                  {post.title}
-                </Heading>
-              )}
+              {topic ? (
+                <Box>
+                  <ActionLink
+                    to={toPublicTopicPath(topic.slug)}
+                    underline="hover"
+                    color="action.primary"
+                    aria-label={`Topic: ${topic.name}`}
+                    textStyle="meta"
+                    textTransform="uppercase"
+                    letterSpacing="wider"
+                    fontWeight="semibold"
+                  >
+                    {topic.name}
+                  </ActionLink>
+                </Box>
+              ) : null}
             </Stack>
+          }
+          title={
+            titleSection || (
+              <Heading as="h1" recipe="pageTitle">
+                {post.title}
+              </Heading>
+            )
           }
           metadata={
             <Stack gap={4}>
@@ -359,6 +392,12 @@ const BlogReaderFrame = ({
                     </ActionLink>
                   </>
                 ) : null}
+
+                {authorAction ? (
+                  <Box flexBasis={{ base: '100%', sm: 'auto' }} minW={0}>
+                    {authorAction}
+                  </Box>
+                ) : null}
               </Metadata>
 
               {tags.length > 0 ? (
@@ -383,6 +422,28 @@ const BlogReaderFrame = ({
                     )
                   })}
                 </Box>
+              ) : null}
+
+              {source ? (
+                /*
+                 * An ordinary Chakra `Link`, not `ActionLink`: `ActionLink` sets its own
+                 * `rel="noopener noreferrer"` on an external address and takes no `rel`, and this
+                 * one must also say `nofollow` - the address is self-declared by the writer, so
+                 * the site does not vouch for it. Recorded as a design-system gap in the ledger.
+                 */
+                <Text recipe="metadata">
+                  First published at{' '}
+                  <Link
+                    href={source.href}
+                    target="_blank"
+                    rel="nofollow noopener noreferrer"
+                    color={componentTokens.reader.link}
+                    transition={transitionFor('color', 'fast')}
+                  >
+                    {source.host}
+                    <VisuallyHidden> (opens in a new tab)</VisuallyHidden>
+                  </Link>
+                </Text>
               ) : null}
 
               {helperSection}
@@ -425,6 +486,7 @@ const BlogReaderFrame = ({
           }
           seriesContext={seriesSection}
           feedback={interactionSection}
+          authorBlock={authorSection}
           discussion={discussionSection}
           related={relatedSection}
         >

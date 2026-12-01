@@ -3,11 +3,14 @@ import {
   AUTHOR_PAGE_SIZE,
   BLOG_PAGE_SIZE,
   TAG_SITEMAP_MIN_POSTS,
+  TOPIC_SITEMAP_MIN_POSTS,
+  isTopicSlug,
   resolvePublicTagKey,
   toCanonicalUrl,
   toPublicPostPath,
   toPublicSeriesPath,
   toPublicTagPath,
+  toPublicTopicPath,
 } from './urls.mjs';
 
 const SERIES_PAGE_SIZE = 9;
@@ -57,7 +60,7 @@ Allow: /
 Sitemap: ${toCanonicalUrl(origin, '/sitemap.xml')}
 `;
 
-export const renderSitemap = ({ origin, posts, series = [] }) => {
+export const renderSitemap = ({ origin, posts, series = [], topics = [] }) => {
   const published = posts.filter((post) => post.status === 'published');
   const urls = [
     { location: toCanonicalUrl(origin, '/') },
@@ -92,7 +95,14 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
 
   const postsByAuthor = new Map();
   const postsByTag = new Map();
+  const postsByTopic = new Map();
   for (const post of published) {
+    if (post.topic?.slug) {
+      const group = postsByTopic.get(post.topic.slug) ?? [];
+      group.push(post);
+      postsByTopic.set(post.topic.slug, group);
+    }
+
     // Counted from the published posts already loaded, never from the tag list's
     // `usage_count`, which can be a week stale and may include drafts.
     // Grouped by key, the tag's canonical name, and only for names the gateway
@@ -142,6 +152,23 @@ export const renderSitemap = ({ origin, posts, series = [] }) => {
     });
   }
 
+  // `topics` is the visible list (hidden topics are never returned), and the counts
+  // come from the published posts already loaded, so one request to `/topics` is the
+  // sitemap's whole cost. A visible topic with no post is an empty page the gateway
+  // serves noindex, and a post whose topic is not in the list adds nothing.
+  for (const { slug } of [...topics].sort((left, right) => left.slug.localeCompare(right.slug))) {
+    if (!isTopicSlug(slug)) continue;
+    const topicPosts = postsByTopic.get(slug) ?? [];
+    if (topicPosts.length < TOPIC_SITEMAP_MIN_POSTS) continue;
+    addPaginatedUrls({
+      urls,
+      origin,
+      basePath: toPublicTopicPath(slug),
+      posts: topicPosts,
+      pageSize: BLOG_PAGE_SIZE,
+    });
+  }
+
   const unique = new Map(urls.map((entry) => [entry.location, entry]));
   const body = [...unique.values()]
     .map(
@@ -157,9 +184,14 @@ ${body}
 `;
 };
 
-export const renderRss = ({ origin, posts, config }) => {
+const LANGUAGE_NAMES = { en: 'English', vi: 'Vietnamese' };
+
+export const renderRss = ({ origin, posts, config, language: requestedLanguage }) => {
+  // Only a known language selects a language feed; anything else is the default feed.
+  const language = Object.hasOwn(LANGUAGE_NAMES, requestedLanguage) ? requestedLanguage : undefined;
+  // The backend filters by language already; this keeps the feed right if it ever does not.
   const published = posts
-    .filter((post) => post.status === 'published')
+    .filter((post) => post.status === 'published' && (!language || post.language === language))
     .toSorted(
       (left, right) =>
         new Date(right.createdAt || 0).getTime() - new Date(left.createdAt || 0).getTime(),
@@ -175,21 +207,30 @@ export const renderRss = ({ origin, posts, config }) => {
       <link>${escapeXml(url)}</link>
       <guid isPermaLink="true">${escapeXml(url)}</guid>
       <description>${escapeXml(buildExcerpt(post.contentMarkdown, 300))}</description>
-      <dc:creator>${escapeXml(post.author.name)}</dc:creator>${pubDate ? `\n      <pubDate>${escapeXml(pubDate)}</pubDate>` : ''}${post.tags.map((tag) => `\n      <category>${escapeXml(tag)}</category>`).join('')}
+      <dc:creator>${escapeXml(post.author.name)}</dc:creator>${LANGUAGE_NAMES[post.language] ? `\n      <dc:language>${escapeXml(post.language)}</dc:language>` : ''}${pubDate ? `\n      <pubDate>${escapeXml(pubDate)}</pubDate>` : ''}${post.tags.map((tag) => `\n      <category>${escapeXml(tag)}</category>`).join('')}
     </item>`;
     })
     .join('\n');
 
   const lastBuildDate = toRssDate(published[0]?.updatedAt || published[0]?.createdAt);
-  const feedUrl = toCanonicalUrl(origin, config.feedPath);
+  const feedUrl = toCanonicalUrl(
+    origin,
+    language ? `${config.feedPath}?lang=${language}` : config.feedPath,
+  );
+  const title = language
+    ? `${config.siteName} Blog - ${LANGUAGE_NAMES[language]}`
+    : `${config.siteName} Blog`;
+  const description = language
+    ? `${config.siteDescription} ${LANGUAGE_NAMES[language]} blogs only.`
+    : config.siteDescription;
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
   <channel>
-    <title>${escapeXml(`${config.siteName} Blog`)}</title>
+    <title>${escapeXml(title)}</title>
     <link>${escapeXml(toCanonicalUrl(origin, '/blog'))}</link>
-    <description>${escapeXml(config.siteDescription)}</description>
-    <language>${escapeXml(config.language)}</language>
+    <description>${escapeXml(description)}</description>
+    <language>${escapeXml(language || config.language)}</language>
     <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />${lastBuildDate ? `\n    <lastBuildDate>${escapeXml(lastBuildDate)}</lastBuildDate>` : ''}
 ${items}
   </channel>

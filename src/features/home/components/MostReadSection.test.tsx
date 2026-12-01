@@ -7,6 +7,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { BlogPostSummary } from '../../../core'
+import { LanguagePriorityProvider } from '../../../context/LanguagePriorityContext'
+import { LANGUAGE_PRIORITY_STORAGE_KEY } from '../../../core/utils/language-priority'
 import theme from '../../../theme/horizon'
 import MostReadSection from './MostReadSection'
 
@@ -178,5 +180,29 @@ describe('MostReadSection', () => {
     expect(error).not.toHaveBeenCalled()
     error.mockRestore()
     root = createRoot(container)
+  })
+
+  it('never sends a language preference', async () => {
+    window.localStorage.setItem(LANGUAGE_PRIORITY_STORAGE_KEY, 'vi')
+    getMostReadPosts.mockResolvedValue(posts(3))
+
+    await act(async () => {
+      root.render(
+        <ChakraProvider theme={theme}>
+          <LanguagePriorityProvider>
+            <MemoryRouter>
+              <MostReadSection />
+            </MemoryRouter>
+          </LanguagePriorityProvider>
+        </ChakraProvider>,
+      )
+    })
+
+    expect(getMostReadPosts).toHaveBeenCalled()
+    for (const args of getMostReadPosts.mock.calls) {
+      expect(args.filter((arg) => typeof arg === 'string')).toEqual([])
+      expect(Object.keys((args[1] ?? {}) as object)).not.toContain('languagePriority')
+    }
+    window.localStorage.clear()
   })
 })

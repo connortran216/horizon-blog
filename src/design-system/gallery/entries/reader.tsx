@@ -9,6 +9,7 @@ import {
   CodeBlock,
   CommentThread,
   DiagramFrame,
+  Eyebrow,
   Heading,
   PostMetadata,
   Prose,
@@ -77,13 +78,37 @@ function SampleArticle() {
   )
 }
 
+/** The "with language" state declares `vi`, so its title and body are Vietnamese. */
+const VIETNAMESE_TITLE = 'Sample post: vì sao hàng đợi phân tán cần được đo đạc từ ngày đầu'
+
+function VietnameseArticle() {
+  return (
+    <>
+      <Heading recipe="sectionTitle" as="h2" id="sample-what-happens-first">
+        Điều gì xảy ra đầu tiên
+      </Heading>
+      <Text recipe="prose">
+        Đây là đoạn văn mẫu viết bằng tiếng Việt, chỉ để kiểm tra khung đọc khi bài viết khai báo
+        ngôn ngữ riêng, trong khi phần giao diện xung quanh vẫn là tiếng Anh.
+      </Text>
+    </>
+  )
+}
+
+/*
+ * `readerSlotFor('follow')` is `metadata`: the author's Follow button sits beside the byline in the
+ * opening metadata. It is a feature-owned control (`FollowButton`, needing the session and the
+ * follow store), so this frame shows the metadata slot without it.
+ */
 function ReaderFrameEntry({ state }: { readonly state: string }) {
   const gallery = useGallery()
   const contentRef = useRef<HTMLDivElement>(null)
+  const isVietnamese = state === 'with language'
 
   return (
     <ReaderFrame
       contentRef={contentRef}
+      lang={isVietnamese ? 'vi' : undefined}
       headings={sampleHeadings}
       activeHeadingId="sample-the-name-lookup"
       onNavigateHeading={noop}
@@ -91,7 +116,10 @@ function ReaderFrameEntry({ state }: { readonly state: string }) {
       isMissing={state === 'missing'}
       error={state === 'failed' ? 'The sample article could not be loaded.' : null}
       onRetry={noop}
-      identity={<Heading recipe="pageTitle">{gallery.post.title}</Heading>}
+      identity={<Text recipe="metadata">Back to the archive</Text>}
+      title={
+        <Heading recipe="pageTitle">{isVietnamese ? VIETNAMESE_TITLE : gallery.post.title}</Heading>
+      }
       metadata={<PostMetadata metadata={gallery.post.metadata} withAuthorAvatar />}
       cover={
         gallery.post.cover ? (
@@ -115,8 +143,17 @@ function ReaderFrameEntry({ state }: { readonly state: string }) {
           share={{ url: sampleShare.url, title: sampleShare.title }}
         />
       }
+      authorBlock={
+        <Box as="section" aria-labelledby="sample-author-block">
+          <Eyebrow as="p">Written by</Eyebrow>
+          <Heading id="sample-author-block" as="h2" recipe="cardTitle">
+            {gallery.post.metadata.author?.name ?? 'Sample author'}
+          </Heading>
+          <Text recipe="body">The end-of-post author block fills this slot.</Text>
+        </Box>
+      }
     >
-      <SampleArticle />
+      {isVietnamese ? <VietnameseArticle /> : <SampleArticle />}
     </ReaderFrame>
   )
 }

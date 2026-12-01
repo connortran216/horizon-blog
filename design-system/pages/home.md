@@ -20,7 +20,21 @@ It should introduce Horizon as a personal blog, establish tone quickly, and move
 
 - the first screen is the synapse field itself, edge to edge, with the message on it
 - the Signature below it is the real blog preview; the hero itself carries no post
-- order below the hero: Signature, Most read, Recent blogs, Series
+- order below the hero: Signature, Browse by topic, Most read, Recent blogs, Series
+- Browse by topic is a row of link chips, one per topic that has at least one blog (the count sits in
+  each chip), in the backend's order, each leading to its topic page. It loads itself and renders
+  nothing - no heading, no gap - while loading, on any failure (a 429 included), and when no topic
+  has a blog; nothing else on the page waits for it. It enters with `Reveal` and `Stagger` and simply
+  appears under reduced motion. It is not a navigation landmark.
+- the latest list follows the reader's language order (header "Language order": Both languages,
+  English first, Vietnamese first). The backend orders it and Home never re-sorts: when the answer
+  echoes English or Vietnamese first, a labelled "More blogs" divider sits before the first blog in
+  another language (top of Recent blogs, or between two grids when it falls inside), and when no blog
+  is in the preferred language a one-line status notice above the Signature says so. Most read is
+  never reordered. A failed latest request shows the error state with a retry.
+- a signed-in reader sees the Latest / For you / Following tabs at the top of the writing run, above the Signature (`?feed=for-you|following`, Latest has no param; guests and the loading state see none, and a guest's `feed` is removed with replace). On For you or Following the Signature and the grid are filled from that feed (page 1, 10 blogs) in the same composition and with the same divider placement, under the eyebrow "Your feed" and the heading "More for you" or "More from writers you follow"; a personalised For you draws no divider. "See all blogs" leads to `/blog?feed=<tab>`. An unpersonalised For you shows the "Choose topics" notice above the Signature; Following with no follows or no new blogs replaces the Signature with an empty state and "Browse blogs". A 401 shows the same "Sign in again to see this list." prompt in place of the Signature, and the tabs and the Signature sit in one labelled `tabpanel`. Browse by topic, Most read and the Series shelf do not change
+- every card says its language ("English" or "Vietnamese") in the metadata line after the reading
+  time; a blog with no detected language shows nothing there
 - Most read sits between the Signature and Recent blogs, is fed by the backend's most-read list, and
   is hidden entirely when it is absent: a `latest` answer, an empty list, a failed or malformed
   request, or one slower than 3 seconds leave no heading, no gap, no error and no retry. The

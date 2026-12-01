@@ -46,6 +46,7 @@ export const analyticsOverviewApiFixture: AuthorAnalyticsApiOverviewResponse = {
     insights: [],
     data_fresh_through: '2026-06-04T09:20:00Z',
     unique_readers_approximate: true,
+    followers: { total: 34, new_in_range: 5 },
   },
 }
 

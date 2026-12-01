@@ -30,6 +30,10 @@ const profile: UserProfile = {
   website: 'https://example.com',
   location: 'Vietnam',
   avatarUrl: 'https://media.example/avatar.jpg',
+  preferredLanguage: 'both',
+  theme: null,
+  onboardedAt: '2026-11-30T10:00:00Z',
+  topicsOfInterest: [],
   authorization: { role: 'author', permissions: ['content:manage:own'] },
 }
 
@@ -46,6 +50,7 @@ function render(overrides: Partial<Parameters<typeof ProfileHeaderCard>[0]> = {}
           articleCount={4}
           draftCount={2}
           onOpenProfileEditor={vi.fn()}
+          onOpenReadingPreferences={vi.fn()}
           onOpenAvatarPreview={vi.fn()}
           onSelectAvatarFile={vi.fn()}
           {...overrides}
@@ -79,6 +84,36 @@ describe('the author workspace header', () => {
     expect(editStart).toBeGreaterThan(-1)
     expect(editButton).toContain('data-profile-action="edit"')
     expect(editButton).not.toContain('data-profile-action="primary"')
+  })
+
+  it('offers Reading preferences to the owner beside Edit profile', () => {
+    expect(markup).toContain('Reading preferences')
+    expect(markup).toContain('data-profile-action="reading-preferences"')
+    expect(markup.indexOf('Edit profile')).toBeLessThan(markup.indexOf('Reading preferences'))
+  })
+
+  it('links to AI agent connections beside the other identity actions', () => {
+    const linked = render({ aiAgentsPath: '/profile/connor/ai-agents' })
+
+    expect(linked).toContain('href="/profile/connor/ai-agents"')
+    expect(linked).toContain('AI agent connections')
+    expect(linked.indexOf('Reading preferences')).toBeLessThan(
+      linked.indexOf('AI agent connections'),
+    )
+    expect(markup).not.toContain('AI agent connections')
+  })
+
+  it('offers Import a post to a writer, beside Write a blog, and not to a member', () => {
+    expect(markup).toContain('href="/blog-editor/import"')
+    expect(markup).toContain('Import a post')
+    expect(markup.indexOf('Write a blog')).toBeLessThan(markup.indexOf('Import a post'))
+
+    const member = render({
+      profile: { ...profile, authorization: { role: 'member', permissions: [] } },
+    })
+
+    expect(member).not.toContain('/blog-editor/import')
+    expect(member).not.toContain('Import a post')
   })
 
   it('offers the write control only to a profile the server says may write', () => {

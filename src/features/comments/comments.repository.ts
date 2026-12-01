@@ -137,6 +137,7 @@ export class ApiCommentsRepository implements CommentsRepositoryPort {
           success: false,
           error: error.message,
           statusCode: error.status,
+          ...(error.retryAfterMs === undefined ? {} : { retryAfterMs: error.retryAfterMs }),
         }
       }
 

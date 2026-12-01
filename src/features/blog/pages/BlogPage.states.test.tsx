@@ -6,6 +6,11 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BlogPostSummary } from '../../../core'
 import theme from '../../../theme/horizon'
 
+/* The page asks who is signed in for the feed tabs; these tests are about the archive, as a guest. */
+vi.mock('../../../context/AuthContext', () => ({
+  useAuth: () => ({ status: 'unauthenticated' }),
+}))
+
 const post = (id: string, title: string): BlogPostSummary => ({
   id,
   title,
@@ -34,6 +39,16 @@ const archive = {
   total: 0,
   activeTags: [] as string[],
   hasActiveFilters: false,
+  topic: undefined as string | undefined,
+  language: undefined as 'en' | 'vi' | undefined,
+  sort: 'latest' as const,
+  appliedSort: undefined as 'latest' | 'most_read' | undefined,
+  sortApplies: true,
+  languageDivider: { kind: 'none' as const },
+  setTopic: vi.fn(),
+  setLanguage: vi.fn(),
+  setSort: vi.fn(),
+  removeFacet: vi.fn(),
   setPage: vi.fn(),
   toggleTag: vi.fn(),
   clearQuery: vi.fn(),
@@ -87,18 +102,18 @@ describe('BlogPage async states', () => {
 
     const markup = render()
 
-    expect(markup).toContain('Try a broader phrase, or clear the topic filters.')
+    expect(markup).toContain('Try a broader phrase, or clear the filters.')
     expect(markup).toContain('Clear all filters')
     expect(markup).not.toContain('We could not load the blog archive.')
   })
 
-  it('replaces the topic chips with a retry when only the topic list failed', () => {
-    state.current = { ...archive, tagsError: 'The topic list could not load right now.' }
+  it('replaces the tag chips with a retry when only the tag list failed', () => {
+    state.current = { ...archive, tagsError: 'The tag list could not load right now.' }
 
     const markup = render()
 
-    expect(markup).toContain('We could not load the topic list.')
-    expect(markup).toContain('Try to load the topic list again')
+    expect(markup).toContain('We could not load the tag list.')
+    expect(markup).toContain('Try to load the tag list again')
   })
 
   it('shows no stale result count while a page is loading', () => {
@@ -123,5 +138,19 @@ describe('BlogPage async states', () => {
     expect(markup).toContain('data-blog-result-kind="featured"')
     expect(markup).toContain('data-blog-result="42"')
     expect(markup).toContain('data-blog-result-kind="card"')
+  })
+
+  it('keeps the filter bar usable when the topic list fails', () => {
+    // `usePublicTopics` answers [] while loading and after a failure alike.
+    state.current = { ...archive, posts: [post('41', 'Featured sample')], total: 1 }
+
+    const markup = render()
+
+    expect(markup).toContain('Any topic')
+    expect(markup).toContain('Any language')
+    expect(markup).toContain('English only')
+    expect(markup).toContain('Most read')
+    expect(markup).not.toContain('We could not load the topic list')
+    expect(markup).toContain('data-blog-result="41"')
   })
 })

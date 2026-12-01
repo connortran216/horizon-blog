@@ -5,6 +5,7 @@ import {
   AUTHOR_PAGE_SIZE,
   BLOG_PAGE_SIZE,
   TAG_SITEMAP_MIN_POSTS,
+  TOPIC_SITEMAP_MIN_POSTS,
   toPublicPostPath,
   toPublicTagPath,
 } from './urls.mjs';
@@ -248,5 +249,170 @@ Sitemap: https://blog.connortran.io.vn/sitemap.xml
     expect(rss).toContain('<category>api</category>');
     expect(rss).not.toContain('X-Amz-');
     expect(rss).not.toContain('/analytics');
+  });
+});
+
+describe('SEO sitemap topics', () => {
+  const topicPosts = (count, topic, offset = 0) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...posts[0],
+      id: 100 + offset + index,
+      tags: [],
+      topic,
+    }));
+  const engineering = { slug: 'engineering', name: 'Engineering' };
+  const locations = (xml) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+
+  it('lists visible topics with at least one published post', () => {
+    const sitemap = renderSitemap({
+      origin,
+      posts: [...topicPosts(1, engineering), ...topicPosts(2, { slug: 'ai', name: 'AI' }, 10)],
+      topics: [
+        { slug: 'engineering', name: 'Engineering', postCount: 1 },
+        { slug: 'ai', name: 'AI', postCount: 2 },
+      ],
+    });
+
+    expect(TOPIC_SITEMAP_MIN_POSTS).toBe(1);
+    expect(locations(sitemap)).toContain(`${origin}/topics/engineering`);
+    expect(locations(sitemap)).toContain(`${origin}/topics/ai`);
+    // Sorted by slug, ahead of nothing else changing.
+    expect(locations(sitemap).indexOf(`${origin}/topics/ai`)).toBeLessThan(
+      locations(sitemap).indexOf(`${origin}/topics/engineering`),
+    );
+  });
+
+  it('leaves out a topic that is not in the visible list', () => {
+    // A hidden topic's posts still carry it, but the API never lists it.
+    const sitemap = renderSitemap({
+      origin,
+      posts: [...topicPosts(3, engineering), ...topicPosts(3, { slug: 'secret', name: 'Secret' }, 10)],
+      topics: [{ slug: 'engineering', name: 'Engineering', postCount: 3 }],
+    });
+
+    expect(sitemap).toContain(`${origin}/topics/engineering`);
+    expect(sitemap).not.toContain('/topics/secret');
+  });
+
+  it('leaves out a visible topic with no published posts', () => {
+    const draft = { ...topicPosts(1, { slug: 'ai', name: 'AI' })[0], status: 'draft' };
+    const sitemap = renderSitemap({
+      origin,
+      posts: [...topicPosts(1, engineering), draft],
+      topics: [
+        { slug: 'engineering', name: 'Engineering', postCount: 1 },
+        { slug: 'ai', name: 'AI', postCount: 0 },
+        { slug: 'life', name: 'Life', postCount: 0 },
+      ],
+    });
+
+    expect(sitemap).not.toContain('/topics/ai');
+    expect(sitemap).not.toContain('/topics/life');
+  });
+
+  it('paginates a large topic like /blog', () => {
+    const count = BLOG_PAGE_SIZE * 2 + 1;
+    const sitemap = renderSitemap({
+      origin,
+      posts: topicPosts(count, engineering),
+      topics: [{ slug: 'engineering', name: 'Engineering', postCount: count }],
+    });
+    const topicLocations = locations(sitemap).filter((loc) => loc.includes('/topics/'));
+
+    expect(topicLocations).toEqual([
+      `${origin}/topics/engineering`,
+      `${origin}/topics/engineering?page=2`,
+      `${origin}/topics/engineering?page=3`,
+    ]);
+  });
+
+  it('renders no topic entry without a topic list or for posts with no topic', () => {
+    const sitemap = renderSitemap({ origin, posts: topicPosts(2, null) });
+
+    expect(sitemap).not.toContain('/topics/');
+    expect(renderSitemap({ origin, posts: topicPosts(2, engineering) })).not.toContain('/topics/');
+  });
+});
+
+describe('RSS by language', () => {
+  const langPosts = [
+    { ...posts[0], id: 12, title: 'Bai viet <moi>', language: 'vi' },
+    { ...posts[0], id: 11, title: 'English post', language: 'en' },
+    { ...posts[1], id: 10, title: 'Unclassified post', language: null },
+    { ...posts[1], id: 9, title: 'Older Vietnamese', language: 'vi' },
+  ];
+  const itemTitles = (rss) => [...rss.matchAll(/<item>\s*<title>([^<]*)<\/title>/g)].map((m) => m[1]);
+
+  it('renders a Vietnamese feed with only Vietnamese posts', () => {
+    const rss = renderRss({ origin, posts: langPosts, config, language: 'vi' });
+
+    expect(itemTitles(rss)).toEqual(['Bai viet &lt;moi&gt;', 'Older Vietnamese']);
+  });
+
+  it('drops posts of another or unknown language even if the backend sent them', () => {
+    const english = renderRss({ origin, posts: langPosts, config, language: 'en' });
+
+    expect(itemTitles(english)).toEqual(['English post']);
+    expect(english).not.toContain('Unclassified post');
+    expect(english).not.toContain('Bai viet');
+    expect(english).not.toContain('Older Vietnamese');
+  });
+
+  it('falls back to the default feed for a language it does not know', () => {
+    const base = renderRss({ origin, posts: langPosts, config });
+
+    for (const language of ['fr', 'EN', '', null, 'constructor', '<b>']) {
+      const rss = renderRss({ origin, posts: langPosts, config, language });
+
+      expect(rss).toBe(base);
+      expect(rss).not.toMatch(/undefined|null|constructor|&lt;b&gt;/);
+    }
+  });
+
+  it('renders an empty language feed as a valid channel', () => {
+    const rss = renderRss({ origin, posts: [langPosts[1]], config, language: 'vi' });
+
+    expect(itemTitles(rss)).toEqual([]);
+    expect(rss).toContain('<channel>');
+    expect(rss).toContain('</channel>');
+    expect(rss).toContain('<language>vi</language>');
+    expect(rss).not.toContain('<item>');
+    expect(rss).not.toContain('<lastBuildDate>');
+  });
+
+  it('declares the channel language, title and self link', () => {
+    const vi = renderRss({ origin, posts: langPosts, config, language: 'vi' });
+    const en = renderRss({ origin, posts: langPosts, config, language: 'en' });
+
+    expect(vi).toContain('<title>Horizon Blog - Vietnamese</title>');
+    expect(vi).toContain(`<description>${config.siteDescription} Vietnamese blogs only.</description>`);
+    expect(vi).toContain('<language>vi</language>');
+    expect(vi).toContain(`<atom:link href="${origin}/feed.xml?lang=vi" rel="self"`);
+    expect(en).toContain('<title>Horizon Blog - English</title>');
+    expect(en).toContain(`<description>${config.siteDescription} English blogs only.</description>`);
+    expect(en).toContain('<language>en</language>');
+    expect(en).toContain(`<atom:link href="${origin}/feed.xml?lang=en" rel="self"`);
+  });
+
+  it('adds dc:language to items with a known language, in every feed', () => {
+    const full = renderRss({ origin, posts: langPosts, config });
+    const items = full.split('<item>').slice(1);
+
+    expect(items).toHaveLength(4);
+    expect(items[0]).toContain('<dc:language>vi</dc:language>');
+    expect(items[1]).toContain('<dc:language>en</dc:language>');
+    expect(items[2]).not.toContain('dc:language');
+    expect(items[3]).toContain('<dc:language>vi</dc:language>');
+    expect(full).not.toMatch(/null|unknown|undefined/);
+  });
+
+  it('keeps the full feed channel unchanged and lists unclassified posts in it', () => {
+    const full = renderRss({ origin, posts: langPosts, config });
+
+    expect(full).toContain('<title>Horizon Blog</title>');
+    expect(full).toContain(`<description>${config.siteDescription}</description>`);
+    expect(full).toContain('<language>en</language>');
+    expect(full).toContain(`<atom:link href="${origin}/feed.xml" rel="self"`);
+    expect(itemTitles(full)).toContain('Unclassified post');
   });
 });

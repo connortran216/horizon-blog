@@ -18,13 +18,18 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'))
 const AuthorArchive = lazy(() => import('./pages/AuthorArchive'))
 const Tag = lazy(() => import('./pages/Tag'))
+const Topic = lazy(() => import('./pages/Topic'))
 const BlogEditor = lazy(() => import('./pages/BlogEditor'))
+const ImportPost = lazy(() => import('./pages/ImportPost'))
 const PublishBlog = lazy(() => import('./pages/PublishBlog'))
+const Published = lazy(() => import('./pages/Published'))
 const Profile = lazy(() => import('./pages/Profile'))
 const BlogDetail = lazy(() => import('./pages/BlogDetail'))
 const ProfileBlogDetail = lazy(() => import('./pages/ProfileBlogDetail'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const BlogAnalytics = lazy(() => import('./pages/BlogAnalytics'))
+const Notifications = lazy(() => import('./pages/Notifications'))
+const McpConnections = lazy(() => import('./pages/McpConnections'))
 const Series = lazy(() => import('./pages/Series'))
 const SeriesIndex = lazy(() => import('./pages/SeriesIndex'))
 const ManageSeries = lazy(() => import('./pages/ManageSeries'))
@@ -32,6 +37,7 @@ const NotFound = lazy(() => import('./features/errors/pages/NotFoundPage'))
 const AccessManagement = lazy(
   () => import('./features/access-management/pages/AccessManagementPage'),
 )
+const TopicAdmin = lazy(() => import('./pages/TopicAdmin'))
 
 const Routes = () => {
   return (
@@ -52,6 +58,7 @@ const Routes = () => {
         <Route path="/series/:slug" element={<Series />} />
         <Route path="/authors/:authorName" element={<AuthorArchive />} />
         <Route path="/tags/:tag" element={<Tag />} />
+        <Route path="/topics/:topic" element={<Topic />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/about" element={<About />} />
         <Route path="/write" element={<Write />} />
@@ -72,10 +79,26 @@ const Routes = () => {
           }
         />
         <Route
+          path="/blog-editor/import"
+          element={
+            <ProtectedRoute requiredPermission="content:manage:own">
+              <ImportPost />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/blog-editor/publish"
           element={
             <ProtectedRoute requiredPermission="content:manage:own">
               <PublishBlog />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/blog-editor/published"
+          element={
+            <ProtectedRoute requiredPermission="content:manage:own">
+              <Published />
             </ProtectedRoute>
           }
         />
@@ -99,6 +122,14 @@ const Routes = () => {
           element={
             <ProtectedRoute>
               <Profile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile/:username/ai-agents"
+          element={
+            <ProtectedRoute>
+              <McpConnections />
             </ProtectedRoute>
           }
         />
@@ -127,10 +158,26 @@ const Routes = () => {
           }
         />
         <Route
+          path="/notifications"
+          element={
+            <ProtectedRoute>
+              <Notifications />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/admin/access"
           element={
             <ProtectedRoute requiredPermission="roles:assign">
               <AccessManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/topics"
+          element={
+            <ProtectedRoute requiredPermission="taxonomy:manage">
+              <TopicAdmin />
             </ProtectedRoute>
           }
         />

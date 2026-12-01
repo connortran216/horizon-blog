@@ -21,7 +21,7 @@
  * slot; it is not told the permission and cannot infer one.
  */
 
-import { FiArrowRight, FiEdit3, FiMaximize2 } from 'react-icons/fi'
+import { FiArrowRight, FiCpu, FiDownload, FiEdit3, FiMaximize2, FiSliders } from 'react-icons/fi'
 
 import {
   ActionLink,
@@ -52,6 +52,10 @@ interface ProfileHeaderCardProps {
   /** The owner's Series. Omitted - no grant, or not loaded - the count is not stated. */
   seriesCount?: number
   onOpenProfileEditor: () => void
+  /** Opens the reading preferences dialog (topics, language order, theme). */
+  onOpenReadingPreferences: () => void
+  /** The owner's AI agent connections page; the link is offered when this is given. */
+  aiAgentsPath?: string
   onOpenAvatarPreview: () => void
   onSelectAvatarFile: (file: File) => void
 }
@@ -68,8 +72,10 @@ const ProfileHeaderCard = ({
   draftCount,
   seriesCount,
   onOpenProfileEditor,
+  onOpenReadingPreferences,
   onOpenAvatarPreview,
   onSelectAvatarFile,
+  aiAgentsPath,
 }: ProfileHeaderCardProps) => {
   const canWrite = can(profile?.authorization, 'content:manage:own')
 
@@ -148,28 +154,61 @@ const ProfileHeaderCard = ({
         </Stack>
       }
       identityAction={
-        <Button
-          tone="link"
-          size="md"
-          iconStart={<FiEdit3 aria-hidden="true" />}
-          isDisabled={profileLoading}
-          onClick={onOpenProfileEditor}
-          alignSelf="flex-start"
-          data-profile-action="edit"
-        >
-          Edit profile
-        </Button>
+        <Stack direction="row" gap={4} flexWrap="wrap">
+          <Button
+            tone="link"
+            size="md"
+            iconStart={<FiEdit3 aria-hidden="true" />}
+            isDisabled={profileLoading}
+            onClick={onOpenProfileEditor}
+            alignSelf="flex-start"
+            data-profile-action="edit"
+          >
+            Edit profile
+          </Button>
+          <Button
+            tone="link"
+            size="md"
+            iconStart={<FiSliders aria-hidden="true" />}
+            isDisabled={profileLoading}
+            onClick={onOpenReadingPreferences}
+            alignSelf="flex-start"
+            data-profile-action="reading-preferences"
+          >
+            Reading preferences
+          </Button>
+          {aiAgentsPath ? (
+            <ActionLink
+              to={aiAgentsPath}
+              standalone
+              iconStart={<FiCpu aria-hidden="true" />}
+              data-profile-action="ai-agents"
+            >
+              AI agent connections
+            </ActionLink>
+          ) : null}
+        </Stack>
       }
       actions={
         canWrite ? (
-          <ActionLink
-            to="/blog-editor"
-            weight="primary"
-            iconStart={<FiEdit3 aria-hidden="true" />}
-            iconEnd={<FiArrowRight aria-hidden="true" />}
-          >
-            Write a blog
-          </ActionLink>
+          <Stack direction="row" gap={4} flexWrap="wrap" collapseAt={undefined} align="center">
+            <ActionLink
+              to="/blog-editor"
+              weight="primary"
+              iconStart={<FiEdit3 aria-hidden="true" />}
+              iconEnd={<FiArrowRight aria-hidden="true" />}
+            >
+              Write a blog
+            </ActionLink>
+            <ActionLink
+              to="/blog-editor/import"
+              standalone
+              iconStart={<FiDownload aria-hidden="true" />}
+              data-profile-action="import"
+            >
+              Import a post
+            </ActionLink>
+          </Stack>
         ) : null
       }
     />

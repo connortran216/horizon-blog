@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { toPublicPostPath, toPublicTagPath, type BlogPostSummary } from '../../core'
+import {
+  toPublicPostPath,
+  toPublicTagPath,
+  toPublicTopicPath,
+  type BlogPostSummary,
+} from '../../core'
 import type { ResolvedMediaSource } from '../media/media.api'
 import {
   coverSourcesFrom,
@@ -230,5 +235,41 @@ describe('toPostSummary', () => {
 
   it('carries no Series reference for a standalone post', () => {
     expect(toPostSummary({ ...post, series: null }, undefined).metadata.series).toBeNull()
+  })
+
+  it('maps the topic to its page', () => {
+    const summary = toPostSummary(
+      { ...post, topic: { id: 3, slug: 'engineering', name: 'Engineering' } },
+      undefined,
+    )
+
+    expect(summary.topic).toEqual({ name: 'Engineering', href: toPublicTopicPath('engineering') })
+  })
+
+  it('maps a null topic to null', () => {
+    expect(toPostSummary({ ...post, topic: null }, undefined).topic).toBeNull()
+    expect(toPostSummary(post, undefined).topic).toBeNull()
+  })
+
+  it('leaves the topic out when withTopic is false', () => {
+    const summary = toPostSummary(
+      { ...post, topic: { id: 3, slug: 'engineering', name: 'Engineering' } },
+      undefined,
+      { withTopic: false },
+    )
+
+    expect(summary.topic).toBeNull()
+  })
+})
+
+describe('toPostSummary language', () => {
+  it('maps the language into the metadata', () => {
+    expect(toPostSummary({ ...post, language: 'vi' }, undefined).metadata.language).toBe('vi')
+    expect(toPostSummary({ ...post, language: 'en' }, undefined).metadata.language).toBe('en')
+  })
+
+  it('maps a missing or null language to null', () => {
+    expect(toPostSummary({ ...post, language: null }, undefined).metadata.language).toBeNull()
+    expect(toPostSummary({ ...post, language: undefined }, undefined).metadata.language).toBeNull()
   })
 })

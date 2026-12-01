@@ -186,7 +186,7 @@ describe('visibleTags', () => {
     expect(result.visible).toEqual(['a', 'b'])
     expect(result.overflowCount).toBe(3)
     expect(result.overflowLabel).toBe('+3 more')
-    expect(result.overflowSrLabel).toBe('3 more topics')
+    expect(result.overflowSrLabel).toBe('3 more tags')
   })
 
   it('says nothing about overflow when nothing overflowed', () => {
@@ -198,7 +198,7 @@ describe('visibleTags', () => {
   })
 
   it('pluralises the overflow announcement', () => {
-    expect(visibleTags(many, 4).overflowSrLabel).toBe('1 more topic')
+    expect(visibleTags(many, 4).overflowSrLabel).toBe('1 more tag')
   })
 
   it('drops blank tags rather than rendering an empty chip', () => {
@@ -227,5 +227,38 @@ describe('postCoverTransitionName', () => {
     expect(postCoverTransitionName(undefined)).toBeNull()
     expect(postCoverTransitionName(null)).toBeNull()
     expect(postCoverTransitionName('   ')).toBeNull()
+  })
+})
+
+describe('postMetadataItems language', () => {
+  it('puts the language after the reading time', () => {
+    const items = postMetadataItems({
+      author: { name: 'Sample Author' },
+      publishedAt: '2026-08-14T09:00:00.000Z',
+      readingMinutes: 9,
+      language: 'vi',
+      series: { slug: 'sample', title: 'Sample Series', position: 2, total: 5 },
+    })
+
+    expect(items.map((item) => item.kind)).toEqual([
+      'author',
+      'date',
+      'readingTime',
+      'language',
+      'series',
+    ])
+    expect(items.find((item) => item.kind === 'language')?.label).toBe('Vietnamese')
+  })
+
+  it('drops the language when it is null', () => {
+    for (const language of [null, undefined]) {
+      expect(postMetadataItems({ readingMinutes: 3, language })).toHaveLength(1)
+    }
+  })
+
+  it('speaks the language with a prefix', () => {
+    const [item] = postMetadataItems({ language: 'en' })
+
+    expect(item).toMatchObject({ kind: 'language', label: 'English', srPrefix: 'Language' })
   })
 })

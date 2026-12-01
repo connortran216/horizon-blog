@@ -7,6 +7,7 @@ import type { Ctx } from '@milkdown/ctx'
 import type { NodeType } from '@milkdown/prose/model'
 import { TextSelection } from '@milkdown/prose/state'
 import type { EditorView } from '@milkdown/prose/view'
+import { CODE_PREVIEW_LABEL, codePreviewToggleText, type CodePreviewRenderer } from './codePreview'
 import type { Mermaid as MermaidInstance, MermaidConfig } from 'mermaid'
 
 const MERMAID_LANGUAGE = 'mermaid'
@@ -73,6 +74,8 @@ export interface MermaidPreviewRendererOptions {
 
 export interface MermaidCrepeFeatureConfigOptions extends MermaidPreviewRendererOptions {
   defaultTemplate: string
+  /** The composed renderer (Mermaid plus embeds) for Crepe's single preview slot. */
+  renderPreview: CodePreviewRenderer
 }
 
 export const MERMAID_ICON = `
@@ -427,21 +430,17 @@ export const createMermaidFeatureConfigs = ({
   defaultTemplate,
   previewLoadingText,
   readOnly,
-  theme,
+  renderPreview,
 }: MermaidCrepeFeatureConfigOptions) => {
   const insertDefaultMermaidBlock = (ctx: Ctx): void => {
     insertMermaidBlock(ctx, { defaultTemplate })
   }
   const codeMirrorConfig: CodeMirrorFeatureConfig = {
-    renderPreview: createMermaidPreviewRenderer({
-      previewLoadingText,
-      readOnly,
-      theme,
-    }),
-    previewLabel: 'Diagram',
+    renderPreview,
+    previewLabel: CODE_PREVIEW_LABEL,
     previewLoading: previewLoadingText,
     previewOnlyByDefault: readOnly,
-    previewToggleText: (previewOnlyMode) => (previewOnlyMode ? 'Show code' : 'Show diagram'),
+    previewToggleText: codePreviewToggleText,
   }
   const blockEditConfig: BlockEditFeatureConfig = {
     buildMenu: (builder) => {

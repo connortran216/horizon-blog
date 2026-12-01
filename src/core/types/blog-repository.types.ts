@@ -18,6 +18,8 @@ import {
   OwnerPublicationView,
   TrendingPosts,
 } from './blog.types'
+import type { PublicTopic, PublicTopicDetail } from './topic.types'
+import type { LanguagePriority } from '../utils/language-priority'
 
 /**
  * Repository result wrapper
@@ -27,6 +29,8 @@ export interface RepositoryResult<T> {
   data?: T
   error?: string
   statusCode?: number
+  /** The server's `Retry-After` delay in milliseconds on a failure that sent one (429). */
+  retryAfterMs?: number
   metadata?: {
     page?: number
     limit?: number
@@ -75,6 +79,8 @@ export interface IBlogRepository {
   ): Promise<RepositoryResult<BlogPostSummary[]>>
   getCurrentUserPostById(id: string): Promise<RepositoryResult<PublicPostRecord>>
   getPublicAuthorProfile(authorId: string): Promise<RepositoryResult<PublicAuthor>>
+  invalidateCurrentUserPost(postId: string): void
+  invalidatePublicAuthorProfile(authorId: string): void
   getPublicAuthorPosts(
     authorId: string,
     page?: number,
@@ -88,7 +94,13 @@ export interface IBlogRepository {
   ): Promise<RepositoryResult<BlogPostSummary[]>>
   searchPostRecords(options: BlogArchiveOptions): Promise<RepositoryResult<PublicPostsPage>>
   getPopularTags(limit?: number): Promise<RepositoryResult<PublicPostTag[]>>
-  getRelatedPosts(postId: string, limit?: number): Promise<RepositoryResult<RelatedPostItem[]>>
+  getPublicTopic(slug: string): Promise<RepositoryResult<PublicTopicDetail>>
+  getPublicTopics(options?: { fresh?: boolean }): Promise<RepositoryResult<PublicTopic[]>>
+  getRelatedPosts(
+    postId: string,
+    limit?: number,
+    languagePriority?: LanguagePriority,
+  ): Promise<RepositoryResult<RelatedPostItem[]>>
   getTrendingPosts(
     limit?: number,
     options?: { signal?: AbortSignal },

@@ -27,7 +27,7 @@ describe('Home discovery', () => {
     expect(doc.querySelector('a a')).toBeNull()
   })
 
-  it('puts one topic after the title in compact cards, without modifying post data', () => {
+  it('puts one tag after the title in compact cards, without modifying post data', () => {
     const doc = render(<PostCard post={post} topicPresentation="compact" />)
     const article = doc.querySelector('article')!
     const title = article.querySelector('h3')!
@@ -38,7 +38,7 @@ describe('Home discovery', () => {
     expect(post.tags!.length).toBeGreaterThan(1)
   })
 
-  it('keeps the default card topic list before the title', () => {
+  it('keeps the default card tag list before the title', () => {
     const doc = render(<PostCard post={post} />)
     const title = doc.querySelector('h3')!
     expect(title.previousElementSibling?.textContent).toContain(post.tags![0])

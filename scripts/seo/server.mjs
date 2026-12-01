@@ -14,6 +14,7 @@ import {
   createPageMetadata,
   createSiteSchemas,
   createTagSchemas,
+  createTopicSchemas,
   renderHead,
 } from './metadata.mjs';
 import {
@@ -28,18 +29,45 @@ import {
   renderSeriesIndex,
   renderStaticPage,
   renderTag,
+  renderTopic,
 } from './render.mjs';
 import {
   AUTHOR_PAGE_SIZE,
   BLOG_PAGE_SIZE,
+  OG_LOCALE_BY_LANGUAGE,
   TAG_SITEMAP_MIN_POSTS,
+  TOPIC_SITEMAP_MIN_POSTS,
   authorCanonicalRedirect,
   classifyRoute,
   getRequestOrigin,
   getSafeAssetPath,
   tagResultBelongsToTag,
   toPublicTagPath,
+  toPublicTopicPath,
+  topicResultBelongsToTopic,
 } from './urls.mjs';
+
+const TOPIC_DESCRIPTION_MAX = 160;
+
+// An original address on this site's own host would point the canonical back at Horizon, possibly
+// at a legacy URL that itself redirects here: a loop. Only another host is a real original.
+const isOwnHost = (address, ...siteUrls) => {
+  try {
+    const host = new URL(address).hostname.toLowerCase();
+    return siteUrls.some((siteUrl) => new URL(siteUrl).hostname.toLowerCase() === host);
+  } catch {
+    return false;
+  }
+};
+
+// The topic's description cut at a word boundary within the meta limit.
+const topicMetaDescription = (description) => {
+  const text = buildExcerpt(description, Number.MAX_SAFE_INTEGER);
+  if (text.length <= TOPIC_DESCRIPTION_MAX) return text;
+  const cut = text.slice(0, TOPIC_DESCRIPTION_MAX - 3);
+  const boundary = cut.lastIndexOf(' ');
+  return `${(boundary > 0 ? cut.slice(0, boundary) : cut).trimEnd()}...`;
+};
 
 const moduleDir = fileURLToPath(new URL('.', import.meta.url));
 const defaultRootDir = resolve(moduleDir, '../..');
@@ -124,7 +152,7 @@ const STATIC_METADATA = {
 const securityHeaders = (config) => ({
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
-  'content-security-policy': `default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ${config.backendHosts.join(' ')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`,
+  'content-security-policy': `default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' ${config.backendHosts.join(' ')}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com`,
 });
 
 const isFile = async (path) => {
@@ -344,6 +372,10 @@ export const createSeoServer = ({
           title: post.title,
           description: post.description,
           canonicalPath: policy.canonicalPath,
+          canonicalOverride:
+            post.originalUrl && !isOwnHost(post.originalUrl, origin, config.siteUrl)
+              ? post.originalUrl
+              : undefined,
           indexing: policy.indexing,
           type: 'article',
           imageUrl: `${origin}/seo/post-image/${post.id}`,
@@ -351,6 +383,7 @@ export const createSeoServer = ({
           modifiedTime: post.updatedAt,
           author: post.author.name,
           tags: post.tags,
+          locale: OG_LOCALE_BY_LANGUAGE[post.language],
           jsonLd: createArticleSchemas({ config, origin, post }),
         };
       } else if (policy.kind === 'author') {
@@ -434,6 +467,68 @@ export const createSeoServer = ({
             config,
             origin,
             tag: policy.tag,
+            total: result.total,
+            posts,
+          }),
+        };
+      } else if (policy.kind === 'topic') {
+        // Two cached backend calls, in parallel. The topic call decides what the
+        // page is: a result is the topic's only when that call succeeded for this
+        // slug, and its failure (404 or 503) wins over the list's.
+        const [topicResult, listResult] = await Promise.allSettled([
+          backend.getPublicTopic(policy.slug),
+          backend.listTopicPostSummaries(policy.slug, {
+            page: policy.page,
+            limit: BLOG_PAGE_SIZE,
+          }),
+        ]);
+        if (topicResult.status === 'rejected') throw topicResult.reason;
+        if (listResult.status === 'rejected') throw listResult.reason;
+        const topic = topicResult.value;
+        const result = listResult.value;
+        const totalPages = Math.max(1, Math.ceil(result.total / BLOG_PAGE_SIZE));
+        // The backend ignores a topic it cannot resolve in older deployments and
+        // returns the whole archive; never render that under a topic URL.
+        if (
+          topic.slug !== policy.slug ||
+          policy.page > totalPages ||
+          !topicResultBelongsToTopic(policy.slug, result.posts)
+        ) {
+          throw new BackendError('Topic page not found', { status: 404, transient: false });
+        }
+        const topicPath = toPublicTopicPath(policy.slug);
+        const posts = withDescriptions(result.posts);
+        bodyHtml = renderTopic({
+          topic,
+          posts,
+          page: policy.page,
+          total: result.total,
+          totalPages,
+        });
+        metadataInput = {
+          title:
+            policy.page > 1
+              ? `${topic.name} - Topic - Page ${policy.page}`
+              : `${topic.name} - Topic`,
+          description:
+            topicMetaDescription(topic.description) ||
+            `${result.total} blog${result.total === 1 ? '' : 's'} in ${topic.name} on Horizon.`,
+          canonicalPath: policy.canonicalPath,
+          // A hidden topic and an empty one stay out of the index; the sitemap lists
+          // neither.
+          indexing:
+            policy.indexing === 'index-follow' &&
+            (topic.hidden || result.total < TOPIC_SITEMAP_MIN_POSTS)
+              ? 'noindex-follow'
+              : policy.indexing,
+          type: 'website',
+          previousUrl:
+            policy.page > 1 ? pagePath(topicPath, Math.max(1, policy.page - 1)) : undefined,
+          nextUrl: policy.page < totalPages ? pagePath(topicPath, policy.page + 1) : undefined,
+          jsonLd: createTopicSchemas({
+            config,
+            origin,
+            topic,
             total: result.total,
             posts,
           }),
@@ -684,7 +779,11 @@ export const createSeoServer = ({
       }
 
       const policy = classifyRoute(url);
-      if (policy.kind === 'legacy-article' || policy.kind === 'tag-redirect') {
+      if (
+        policy.kind === 'legacy-article' ||
+        policy.kind === 'tag-redirect' ||
+        policy.kind === 'topic-redirect'
+      ) {
         redirectResponse(request, response, policy.canonicalPath, config, 301);
         return;
       }
@@ -707,9 +806,20 @@ export const createSeoServer = ({
       if (policy.kind === 'sitemap' || policy.kind === 'feed') {
         try {
           const isSitemap = policy.kind === 'sitemap';
-          const [posts, series] = await Promise.all([
-            backend.listAllPublishedPosts(),
+          // The sitemap makes one `/topics` request (cached). Topics are an extra: when
+          // the list cannot be loaded the sitemap goes out without them, for a short
+          // time, rather than failing the posts and series with it.
+          let topicsUnavailable = false;
+          const loadTopics = () =>
+            backend.listPublicTopics().catch((error) => {
+              topicsUnavailable = true;
+              logger.error('Failed to load topics for the sitemap:', error);
+              return [];
+            });
+          const [posts, series, topics] = await Promise.all([
+            backend.listAllPublishedPosts({ language: policy.language }),
             isSitemap ? backend.listAllPublicSeries() : Promise.resolve([]),
+            isSitemap ? loadTopics() : Promise.resolve([]),
           ]);
           writeResponse(
             request,
@@ -720,11 +830,13 @@ export const createSeoServer = ({
               'content-type': isSitemap
                 ? 'application/xml; charset=utf-8'
                 : 'application/rss+xml; charset=utf-8',
-              'cache-control': 'public, max-age=300, stale-while-revalidate=3600',
+              'cache-control': topicsUnavailable
+                ? 'public, max-age=60'
+                : 'public, max-age=300, stale-while-revalidate=3600',
             },
             isSitemap
-              ? renderSitemap({ origin, posts, series })
-              : renderRss({ origin, posts, config }),
+              ? renderSitemap({ origin, posts, series, topics })
+              : renderRss({ origin, posts, config, language: policy.language }),
           );
         } catch (error) {
           logger.error(`Failed to render ${policy.kind}:`, error);
@@ -782,6 +894,32 @@ export const createSeoServer = ({
   });
 };
 
+// The topic lookups choose their lane from the cached visible list, so the list is
+// loaded at start and refreshed in the background rather than by a visitor's request.
+// `intervalMs` is the list's cache lifetime; the refresh runs at 0.9 of it (the
+// lifetime kept within 30 s and the largest timer delay), forced, so the list is never
+// much older than one lifetime. A lifetime that is not a positive number starts nothing.
+const WARM_MIN_TTL_MS = 30 * 1000;
+const WARM_MAX_TTL_MS = 2 ** 31 - 1;
+
+export const keepTopicListWarm = (backend, { intervalMs, logger = console }) => {
+  if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
+    logger.warn('Not keeping the topic list warm: the cache lifetime is not a positive number');
+    return () => {};
+  }
+  const ttlMs = Math.min(Math.max(intervalMs, WARM_MIN_TTL_MS), WARM_MAX_TTL_MS);
+
+  const load = () => {
+    backend.listPublicTopics({ force: true }).catch((error) => {
+      logger.warn(`Topic list refresh failed: ${error?.status ?? error?.name ?? 'error'}`);
+    });
+  };
+  load();
+  const timer = setInterval(load, Math.floor(ttlMs * 0.9));
+  timer.unref?.();
+  return () => clearInterval(timer);
+};
+
 export const startSeoServer = ({
   config = createSeoConfig(process.env),
   distDir = resolve(defaultRootDir, 'dist'),
@@ -791,6 +929,8 @@ export const startSeoServer = ({
   port = Number(process.env.PORT || 3000),
 } = {}) => {
   const server = createSeoServer({ config, distDir, backend, fetchImpl, logger });
+  const stopWarming = keepTopicListWarm(backend, { intervalMs: config.cacheTtlMs, logger });
+  server.on('close', stopWarming);
   server.listen(port, '0.0.0.0', () => {
     logger.info(`Serving Horizon Blog with SEO rendering on port ${port}`);
   });

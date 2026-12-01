@@ -1,10 +1,15 @@
+import { originalSourceFrom } from '../../src/core/utils/original-source.mjs';
 import { getReadingTime, renderMarkdown } from './content.mjs';
 import { escapeHtml } from './metadata.mjs';
 import {
+  POST_LANGUAGES,
+  isTopicSlug,
   resolvePublicTagKey,
+  toPublicAuthorPath,
   toPublicPostPath,
   toPublicSeriesPath,
   toPublicTagPath,
+  toPublicTopicPath,
 } from './urls.mjs';
 
 const formatDate = (value) => {
@@ -27,6 +32,10 @@ const renderTagItem = (tag) => {
     : `<li><a href="${escapeHtml(toPublicTagPath(key))}">${escapeHtml(tag)}</a></li>`;
 };
 
+// `lang` only for a known language; an unclassified post says nothing about its language.
+const langAttribute = (post) =>
+  POST_LANGUAGES.includes(post.language) ? ` lang="${escapeHtml(post.language)}"` : '';
+
 const renderTagList = (tags) => (tags.length ? `<ul>${tags.map(renderTagItem).join('')}</ul>` : '');
 
 const renderPostList = (posts) => {
@@ -37,7 +46,7 @@ ${posts
     .map((post) => {
       const date = formatDate(post.createdAt);
       return `  <li>
-    <article>
+    <article${langAttribute(post)}>
       <h2><a href="${toPublicPostPath(post.id)}">${escapeHtml(post.title)}</a></h2>
       ${post.description ? `<p>${escapeHtml(post.description)}</p>` : ''}
       <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a>${date ? ` on <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(date)}</time>` : ''}</p>
@@ -141,6 +150,13 @@ const renderPagination = (basePath, page, totalPages) => {
 </nav>`;
 };
 
+const renderOriginalSource = (value) => {
+  const source = originalSourceFrom(value);
+  return source
+    ? `<p>First published at <a href="${escapeHtml(source.href)}" rel="nofollow noopener noreferrer">${escapeHtml(source.host)}</a>.</p>`
+    : '';
+};
+
 export const renderArticle = (post) => {
   const publishedDate = formatDate(post.createdAt);
   const modifiedDate = formatDate(post.updatedAt);
@@ -149,11 +165,13 @@ export const renderArticle = (post) => {
   return fallbackMain(`<nav aria-label="Breadcrumb">
   <a href="/">Home</a> / <a href="/blog">Blog</a> / <span aria-current="page">${escapeHtml(post.title)}</span>
 </nav>
-<article>
+<article${langAttribute(post)}>
   <header>
     <h1>${escapeHtml(post.title)}</h1>
     <p>By <a href="${escapeHtml(post.author.path)}">${escapeHtml(post.author.name)}</a></p>
     <p>${publishedDate ? `Published <time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(publishedDate)}</time>. ` : ''}${modifiedDate && modifiedDate !== publishedDate ? `Updated <time datetime="${escapeHtml(post.updatedAt)}">${escapeHtml(modifiedDate)}</time>. ` : ''}${escapeHtml(readingTime)} min read.</p>
+    ${renderOriginalSource(post.originalUrl)}
+    ${post.topic && isTopicSlug(post.topic.slug) ? `<p>Topic: <a href="${escapeHtml(toPublicTopicPath(post.topic.slug))}">${escapeHtml(post.topic.name)}</a></p>` : ''}
     ${renderTagList(post.tags)}
   </header>
   <div>
@@ -190,6 +208,41 @@ export const renderTag = ({ tag, posts, page, total, totalPages }) =>
 </header>
 ${renderPostList(posts)}
 ${renderPagination(toPublicTagPath(tag), page, totalPages)}
+<p><a href="/blog">Browse the complete Horizon archive</a></p>`);
+
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+// An author links to their page; a name that cannot have one stays plain text.
+const renderTopicAuthor = (author, topicName) => {
+  let label = escapeHtml(author.name);
+  try {
+    label = `<a href="${escapeHtml(toPublicAuthorPath(author.id, author.name))}">${label}</a>`;
+  } catch {
+    // No page for this author: keep the name.
+  }
+  return `<li>${label} - ${escapeHtml(plural(author.postCount, 'article'))} in ${escapeHtml(topicName)}</li>`;
+};
+
+export const renderTopic = ({ topic, posts, page, total, totalPages }) =>
+  fallbackMain(`<nav aria-label="Breadcrumb">
+  <a href="/">Home</a> / <a href="/blog">Blog</a> / <span aria-current="page">${escapeHtml(topic.name)}</span>
+</nav>
+<header>
+  <p>Topic</p>
+  <h1>${escapeHtml(topic.name)}</h1>
+  ${topic.description ? `<p>${escapeHtml(topic.description)}</p>` : ''}
+  <p>${escapeHtml(plural(total, 'published article'))}. Page ${escapeHtml(page)} of ${escapeHtml(Math.max(totalPages, 1))}.</p>
+</header>
+${
+  topic.topAuthors?.length
+    ? `<section aria-labelledby="topic-authors">
+  <h2 id="topic-authors">Who writes here</h2>
+  <ul>${topic.topAuthors.map((author) => renderTopicAuthor(author, topic.name)).join('')}</ul>
+</section>`
+    : ''
+}
+${renderPostList(posts)}
+${renderPagination(toPublicTopicPath(topic.slug), page, totalPages)}
 <p><a href="/blog">Browse the complete Horizon archive</a></p>`);
 
 const STATIC_PAGES = {

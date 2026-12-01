@@ -90,6 +90,32 @@ describe('SEO backend adapter', () => {
     ]);
   });
 
+  it('carries a valid original_url and drops an invalid one', async () => {
+    const original = async (value) => {
+      const backend = createBackendClient(createSeoConfig({}), {
+        fetchImpl: vi.fn().mockResolvedValue(jsonResponse({ data: post({ original_url: value }) })),
+      });
+      return (await backend.getPublishedPost('76')).originalUrl;
+    };
+
+    await expect(original('https://dev.to/me/original?x=1')).resolves.toBe(
+      'https://dev.to/me/original?x=1',
+    );
+    for (const value of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      '/relative',
+      'https://user:pw@dev.to/a',
+      `https://dev.to/${'a'.repeat(2049)}`,
+      '',
+      null,
+      undefined,
+      42,
+    ]) {
+      await expect(original(value), String(value)).resolves.toBeUndefined();
+    }
+  });
+
   it('marks posts without a representative image', async () => {
     const backend = createBackendClient(createSeoConfig({}), {
       fetchImpl: vi
@@ -613,6 +639,86 @@ describe('SEO backend adapter', () => {
     await expect(unsafe.resolvePostImageSource('76')).resolves.toBeUndefined();
   });
 
+  describe('chosen cover image', () => {
+    const resolveBackend = (record, signedUrl, requested = []) =>
+      createBackendClient(createSeoConfig({}), {
+        fetchImpl: vi.fn(async (url, init) => {
+          if (url.endsWith('/posts/76')) return jsonResponse({ data: record });
+          if (url.endsWith('/media/resolve')) {
+            requested.push(JSON.parse(init.body).media_ids);
+            return jsonResponse({ data: [{ media_id: requested.at(-1)[0], signed_url: signedUrl }] });
+          }
+          throw new Error(`unexpected ${url}`);
+        }),
+      });
+
+    it('serves the chosen cover as the post image', async () => {
+      const requested = [];
+      const backend = resolveBackend(
+        post({ cover_media_id: 52 }),
+        'https://minio.connortran.io.vn/chosen.png?X-Amz=1',
+        requested,
+      );
+
+      await expect(backend.resolvePostImageSource('76')).resolves.toBe(
+        'https://minio.connortran.io.vn/chosen.png?X-Amz=1',
+      );
+      expect(requested).toEqual([[52]]);
+    });
+
+    it('counts a chosen cover as an image even when the body has none', async () => {
+      const backend = resolveBackend(
+        post({ cover_media_id: 52, content_markdown: 'Text only.' }),
+        'https://minio.connortran.io.vn/chosen.png',
+      );
+
+      await expect(backend.getPublishedPost('76')).resolves.toMatchObject({
+        coverMediaId: 52,
+        hasImage: true,
+      });
+    });
+
+    it('falls back to the first image without a cover', async () => {
+      const requested = [];
+      const backend = resolveBackend(
+        post({ cover_media_id: null }),
+        'https://minio.connortran.io.vn/first.png',
+        requested,
+      );
+
+      await expect(backend.resolvePostImageSource('76')).resolves.toBe(
+        'https://minio.connortran.io.vn/first.png',
+      );
+      expect(requested).toEqual([[37]]);
+    });
+
+    it('ignores a non-integer cover_media_id', async () => {
+      for (const bad of [0, -3, 2.5, '52', Number.MAX_SAFE_INTEGER + 2]) {
+        const requested = [];
+        const backend = resolveBackend(
+          post({ cover_media_id: bad }),
+          'https://minio.connortran.io.vn/first.png',
+          requested,
+        );
+
+        await expect(backend.getPublishedPost('76')).resolves.toMatchObject({
+          coverMediaId: undefined,
+        });
+        await backend.resolvePostImageSource('76');
+        expect(requested).toEqual([[37]]);
+      }
+    });
+
+    it('still refuses a cover that resolves to a host outside the allow-list', async () => {
+      const backend = resolveBackend(
+        post({ cover_media_id: 52 }),
+        'https://evil.example/chosen.png',
+      );
+
+      await expect(backend.resolvePostImageSource('76')).resolves.toBeUndefined();
+    });
+  });
+
   it('serves a stale successful value during a transient failure', async () => {
     let now = 1000;
     const fetchImpl = vi
@@ -694,5 +800,346 @@ describe('createCache', () => {
 
     await big.load('key-0', loader);
     expect(loader).toHaveBeenCalledTimes(502);
+  });
+});
+
+const topicRef = { id: 3, slug: 'engineering', name: 'Engineering' };
+
+const topicDetail = (overrides = {}) => ({
+  id: 3,
+  slug: 'engineering',
+  name: 'Engineering',
+  description: 'How software gets built.',
+  hidden: false,
+  post_count: 12,
+  top_authors: [
+    { id: 7, name: 'Ada', avatar_url: 'https://cdn.example.com/a.png', post_count: 5 },
+    { id: 0, name: 'Broken', post_count: 1 },
+  ],
+  ...overrides,
+});
+
+describe('SEO backend adapter topics', () => {
+  it('maps topic and language on posts and summaries', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url) => {
+      const { pathname } = new URL(url);
+      if (pathname === '/posts/summaries') {
+        return jsonResponse({
+          data: [postSummary({ topic: topicRef, language: 'vi' })],
+          page: 1,
+          limit: 9,
+          total: 1,
+        });
+      }
+      return jsonResponse({ data: [post({ topic: topicRef, language: 'en' })], page: 1, limit: 100, total: 1 });
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const summaries = await backend.listPublishedPostSummaries({ page: 1, limit: 9 });
+    expect(summaries.posts[0]).toMatchObject({
+      topic: { slug: 'engineering', name: 'Engineering' },
+      language: 'vi',
+    });
+    const full = await backend.listPublishedPosts({ page: 1, limit: 100 });
+    expect(full.posts[0]).toMatchObject({
+      topic: { slug: 'engineering', name: 'Engineering' },
+      language: 'en',
+    });
+  });
+
+  it('maps a malformed topic or language to null', async () => {
+    const bad = [
+      { id: 1, slug: 'Engineering', name: 'Engineering' },
+      { id: 1, slug: '//evil.com', name: 'Engineering' },
+      { id: 1, slug: 'engineering', name: '  ' },
+      'engineering',
+      null,
+      undefined,
+    ];
+    for (const topic of bad) {
+      const fetchImpl = vi.fn().mockImplementation(async () =>
+        jsonResponse({
+          data: [postSummary({ topic, language: 'fr' })],
+          page: 1,
+          limit: 9,
+          total: 1,
+        }),
+      );
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      const { posts } = await backend.listPublishedPostSummaries({ page: 1, limit: 9 });
+      expect(posts[0].topic).toBeNull();
+      expect(posts[0].language).toBeNull();
+    }
+  });
+
+  it('loads a topic and does not cache an unknown one', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (url) => {
+      const { pathname } = new URL(url);
+      return pathname === '/topics/engineering'
+        ? jsonResponse({ data: topicDetail() })
+        : jsonResponse({ error: 'Topic not found' }, 404);
+    });
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.getPublicTopic('engineering')).resolves.toEqual({
+      id: 3,
+      slug: 'engineering',
+      name: 'Engineering',
+      description: 'How software gets built.',
+      hidden: false,
+      postCount: 12,
+      topAuthors: [
+        { id: 7, name: 'Ada', avatarUrl: 'https://cdn.example.com/a.png', postCount: 5 },
+      ],
+    });
+    await backend.getPublicTopic('engineering');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(backend.getPublicTopic('nope')).rejects.toMatchObject({
+        status: 404,
+        transient: false,
+      });
+    }
+    // The unknown slug is asked once; its 404 is remembered apart from the cache.
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks nothing for a slug that is not a slug', async () => {
+    const fetchImpl = vi.fn();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (const slug of ['Engineering', '//evil.com', 'a b', '', 'a'.repeat(65)]) {
+      await expect(backend.getPublicTopic(slug)).rejects.toMatchObject({ status: 404 });
+      await expect(backend.listTopicPostSummaries(slug, { page: 1, limit: 9 })).rejects.toMatchObject({
+        status: 404,
+      });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('treats a topic answered for another slug as unknown', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: topicDetail({ slug: 'design' }) }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(backend.getPublicTopic('engineering')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('keeps a rate limit answer transient and serves a stale topic instead', async () => {
+    let now = 0;
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: topicDetail() }))
+      .mockResolvedValue(jsonResponse({ error: 'rate limited' }, 429));
+    const config = createSeoConfig({});
+    const backend = createBackendClient(config, { fetchImpl, now: () => now });
+
+    await backend.getPublicTopic('engineering');
+    now += config.cacheTtlMs + 1;
+    await expect(backend.getPublicTopic('engineering')).resolves.toMatchObject({ slug: 'engineering' });
+    await expect(backend.getPublicTopic('design')).rejects.toMatchObject({
+      status: 503,
+      transient: true,
+    });
+  });
+
+  it('loads the summaries of a topic filtered by topic', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () =>
+      jsonResponse({
+        data: [postSummary({ topic: topicRef })],
+        page: 2,
+        limit: 9,
+        total: 12,
+      }),
+    );
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(
+      backend.listTopicPostSummaries('engineering', { page: 2, limit: 9 }),
+    ).resolves.toMatchObject({ page: 2, limit: 9, total: 12, posts: [{ id: 76 }] });
+
+    const requested = new URL(fetchImpl.mock.calls[0][0]);
+    expect(requested.pathname).toBe('/posts/summaries');
+    expect([...requested.searchParams.keys()]).toEqual(['topic', 'page', 'limit', 'status']);
+    expect(requested.searchParams.get('topic')).toBe('engineering');
+    expect(requested.searchParams.get('status')).toBe('published');
+
+    await backend.listTopicPostSummaries('engineering', { page: 2, limit: 9 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses, and does not cache, a result whose posts do not carry the topic', async () => {
+    const bodies = [
+      // Whole archive: posts of other topics, or of none.
+      { data: [postSummary({ topic: { id: 9, slug: 'design', name: 'Design' } })], page: 1, limit: 9, total: 40 },
+      { data: [postSummary({ topic: null })], page: 1, limit: 9, total: 40 },
+      {
+        data: [postSummary({ topic: topicRef }), postSummary({ id: 77, topic: null })],
+        page: 1,
+        limit: 9,
+        total: 40,
+      },
+    ];
+    for (const body of bodies) {
+      const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(body));
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await expect(
+          backend.listTopicPostSummaries('engineering', { page: 1, limit: 9 }),
+        ).rejects.toMatchObject({ status: 404, transient: false });
+      }
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('refuses, and does not cache, a topic page past the end', async () => {
+    for (const body of [
+      { data: [], page: 5, limit: 9, total: 12 },
+      { data: [], page: 5, limit: 9, total: 0 },
+    ]) {
+      const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(body));
+      const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        await expect(
+          backend.listTopicPostSummaries('engineering', { page: 5, limit: 9 }),
+        ).rejects.toMatchObject({ status: 404, transient: false });
+      }
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  it('returns page 1 of an empty topic', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await expect(
+      backend.listTopicPostSummaries('engineering', { page: 1, limit: 9 }),
+    ).resolves.toMatchObject({ posts: [], total: 0 });
+  });
+
+  it('does not cache an empty page 1, which is what any made-up slug answers', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse({ data: [], page: 1, limit: 9, total: 0 }));
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await backend.listTopicPostSummaries('made-up', { page: 1, limit: 9 });
+    }
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads the visible topic list in one cached request', async () => {
+    const fetchImpl = vi.fn().mockImplementation(async () =>
+      jsonResponse({
+        data: [
+          { id: 3, slug: 'engineering', name: 'Engineering', description: 'x', post_count: 12 },
+          { id: 4, slug: 'ai', name: 'AI', description: '', post_count: 0 },
+          { id: 5, slug: 'Bad Slug', name: 'Bad', post_count: 2 },
+          { id: 6, slug: 'design', name: '  ', post_count: 2 },
+          { id: 7, slug: 'life', name: 'Life', post_count: 'many' },
+        ],
+      }),
+    );
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const expected = [
+      { slug: 'engineering', name: 'Engineering', postCount: 12 },
+      { slug: 'ai', name: 'AI', postCount: 0 },
+    ];
+    await expect(backend.listPublicTopics()).resolves.toEqual(expected);
+    await expect(backend.listPublicTopics()).resolves.toEqual(expected);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(new URL(fetchImpl.mock.calls[0][0]).pathname).toBe('/topics');
+  });
+});
+
+describe('SEO backend adapter language lists', () => {
+  const pagedFetch = () =>
+    vi.fn(async (url) => {
+      const parsed = new URL(url);
+      const language = parsed.searchParams.get('language');
+      return jsonResponse({
+        data: [post({ id: language === 'vi' ? 2 : 1, language })],
+        page: 1,
+        limit: 100,
+        total: 1,
+      });
+    });
+
+  it('asks /posts with language=vi for a language feed', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const posts = await backend.listAllPublishedPosts({ language: 'vi' });
+
+    expect(posts.map((item) => item.id)).toEqual([2]);
+    const url = new URL(fetchImpl.mock.calls[0][0]);
+    expect(url.pathname).toBe('/posts');
+    expect(url.searchParams.get('language')).toBe('vi');
+    expect(url.searchParams.get('status')).toBe('published');
+  });
+
+  it('keeps the full-list request unchanged without a language', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    await backend.listAllPublishedPosts();
+    await backend.listAllPublishedPosts({ language: undefined });
+
+    const url = new URL(fetchImpl.mock.calls[0][0]);
+    expect(url.searchParams.has('language')).toBe(false);
+    expect(url.search).not.toMatch(/undefined|null|language/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats an empty or null language as all languages, like the backend', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (const language of [undefined, null, '']) {
+      await expect(backend.listAllPublishedPosts({ language })).resolves.toHaveLength(1);
+      await expect(backend.listPublishedPosts({ language })).resolves.toBeDefined();
+    }
+
+    // One list request, one first-page request: every empty form shares the `all` cache key.
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const url = new URL(fetchImpl.mock.calls[0][0]);
+    expect(url.search).not.toMatch(/language|undefined|null/);
+  });
+
+  it('keeps the language lists apart in the cache', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    const all = await backend.listAllPublishedPosts();
+    const vi_ = await backend.listAllPublishedPosts({ language: 'vi' });
+    const en = await backend.listAllPublishedPosts({ language: 'en' });
+    await backend.listAllPublishedPosts({ language: 'vi' });
+
+    expect(all.map((item) => item.id)).toEqual([1]);
+    expect(vi_.map((item) => item.id)).toEqual([2]);
+    expect(en.map((item) => item.id)).toEqual([1]);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('refuses a language it does not know, without asking the backend or caching it', async () => {
+    const fetchImpl = pagedFetch();
+    const backend = createBackendClient(createSeoConfig({}), { fetchImpl });
+
+    for (const language of ['fr', 'EN', 'undefined', 'null', '<script>']) {
+      await expect(backend.listAllPublishedPosts({ language })).rejects.toMatchObject({
+        status: 404,
+        transient: false,
+      });
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

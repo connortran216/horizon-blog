@@ -60,6 +60,13 @@ export interface AnalyticsOverview {
   insights: AnalyticsInsight[]
   dataFreshThrough: string
   uniqueReadersApproximate: boolean
+  /** Current followers, and how many of them followed inside the range. Absent when not valid. */
+  followers?: AnalyticsFollowers
+}
+
+export interface AnalyticsFollowers {
+  total: number
+  newInRange: number
 }
 
 export interface BlogMetricsPage {

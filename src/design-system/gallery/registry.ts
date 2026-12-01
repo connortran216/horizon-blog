@@ -542,17 +542,25 @@ export const galleryRegistry = [
   {
     name: 'PostMetadata',
     area: 'posts',
-    states: [{ name: 'ready', kind: 'ready' }, { name: 'inside a Series' }],
+    states: [
+      { name: 'ready', kind: 'ready' },
+      { name: 'inside a Series' },
+      { name: 'language label' },
+    ],
   },
   {
     name: 'SignatureStory',
     area: 'posts',
-    states: [{ name: 'ready', kind: 'ready' }, { name: 'complete artwork' }],
+    states: [
+      { name: 'ready', kind: 'ready' },
+      { name: 'complete artwork' },
+      { name: 'with topic' },
+    ],
   },
   {
     name: 'FeaturedStory',
     area: 'posts',
-    states: [{ name: 'ready', kind: 'ready' }],
+    states: [{ name: 'ready', kind: 'ready' }, { name: 'with topic' }],
   },
   {
     name: 'PostCard',
@@ -560,8 +568,10 @@ export const galleryRegistry = [
     states: [
       { name: 'ready', kind: 'ready' },
       { name: 'no artwork' },
-      { name: 'many topics' },
-      { name: 'linked topics' },
+      { name: 'many tags' },
+      { name: 'linked tags' },
+      { name: 'with topic' },
+      { name: 'language label' },
       { name: 'complete cover' },
     ],
   },
@@ -576,6 +586,8 @@ export const galleryRegistry = [
     states: [
       { name: 'ready', kind: 'ready' },
       { name: 'filters active' },
+      { name: 'with filters' },
+      { name: 'sort disabled' },
       { name: 'loading tags', kind: 'loading' },
       { name: 'tags failed', kind: 'error' },
     ],
@@ -670,6 +682,7 @@ export const galleryRegistry = [
       { name: 'loading', kind: 'loading' },
       { name: 'failed', kind: 'error' },
       { name: 'missing' },
+      { name: 'with language' },
     ],
   },
   {

@@ -23,7 +23,10 @@ import {
 } from '../types/blog.types'
 import { IBlogRepository } from '../types/blog-repository.types'
 import { RepositoryResult } from '../types/blog-repository.types'
+import type { PublicTopic, PublicTopicDetail } from '../types/topic.types'
 import { ApiError } from './api.service'
+import { isTopicSlug } from '../utils/public-topic-path.mjs'
+import type { LanguagePriority } from '../utils/language-priority'
 import { matchAuthorIdBySlug } from '../utils/author-slug.utils'
 import {
   calculateReadingTime,
@@ -56,7 +59,7 @@ export class BlogService implements IBlogService {
 
   private toServiceError<T>(result: RepositoryResult<T>, fallback: string): Error {
     if (result.statusCode) {
-      return new ApiError(result.error || fallback, result.statusCode)
+      return new ApiError(result.error || fallback, result.statusCode, result.retryAfterMs)
     }
 
     return new Error(result.error || fallback)
@@ -134,10 +137,12 @@ export class BlogService implements IBlogService {
   async getPublishedArchivePosts(options: BlogArchiveOptions): Promise<BlogPostSummariesPage> {
     const hasSearchFilters = Boolean(options.q || options.tags?.length)
     if (!hasSearchFilters) {
-      return this.unwrapResult(
+      const summaries = this.unwrapResult(
         await this.repository.getPublishedPostSummaries(options),
         'Failed to fetch published post summaries',
       )
+      // Browse lists are grouped by the backend (preferred language first).
+      return { ...summaries, grouped: true }
     }
 
     const page = this.unwrapResult(
@@ -148,6 +153,8 @@ export class BlogService implements IBlogService {
     return {
       ...page,
       posts: page.posts.map((post) => mapApiPostToSummary(post)),
+      // Search boosts the preferred language inside equal relevance; it never groups.
+      grouped: false,
     }
   }
 
@@ -170,9 +177,15 @@ export class BlogService implements IBlogService {
     return this.unwrapResult(result, 'Failed to fetch blog post')
   }
 
-  async getRelatedPosts(id: string, limit: number = 3): Promise<BlogPostSummary[]> {
+  async getRelatedPosts(
+    id: string,
+    limit: number = 3,
+    languagePriority?: LanguagePriority,
+  ): Promise<BlogPostSummary[]> {
     try {
-      const result = await this.repository.getRelatedPosts(id, limit)
+      const result = languagePriority
+        ? await this.repository.getRelatedPosts(id, limit, languagePriority)
+        : await this.repository.getRelatedPosts(id, limit)
       return result.success && result.data ? result.data.map((item) => item.post) : []
     } catch (error) {
       console.error(`Failed to fetch related posts for ${id}:`, error)
@@ -244,6 +257,14 @@ export class BlogService implements IBlogService {
     throw new ApiError('Author not found', 404)
   }
 
+  invalidateCurrentUserPost(postId: string): void {
+    this.repository.invalidateCurrentUserPost(postId)
+  }
+
+  invalidatePublicAuthorProfile(authorId: string): void {
+    this.repository.invalidatePublicAuthorProfile(authorId)
+  }
+
   async getPublicAuthorProfile(authorId: string): Promise<PublicAuthor> {
     const result = await this.repository.getPublicAuthorProfile(authorId)
 
@@ -270,8 +291,14 @@ export class BlogService implements IBlogService {
     tag: string,
     page: number = 1,
     limit: number = 10,
+    languagePriority?: LanguagePriority,
   ): Promise<BlogPostSummariesPage> {
-    const result = await this.repository.getPublishedPostSummaries({ tags: [tag], page, limit })
+    const result = await this.repository.getPublishedPostSummaries({
+      tags: [tag],
+      page,
+      limit,
+      languagePriority,
+    })
 
     if (!result.success || !result.data) {
       if (result.statusCode) {
@@ -282,6 +309,41 @@ export class BlogService implements IBlogService {
     }
 
     return result.data
+  }
+
+  async getPublicTopics(options?: { fresh?: boolean }): Promise<PublicTopic[]> {
+    return this.unwrapResult(
+      await this.repository.getPublicTopics(options),
+      'Failed to fetch topics',
+    )
+  }
+
+  /** One topic's detail, hidden topics included. A 404 keeps its status. */
+  async getPublicTopic(slug: string): Promise<PublicTopicDetail> {
+    return this.unwrapResult(await this.repository.getPublicTopic(slug), 'Failed to fetch topic')
+  }
+
+  /**
+   * One topic's published posts as summaries. Not routed through
+   * getPublishedArchivePosts, which sends filters to /search/posts. A slug that is
+   * not a slug is refused here: an empty `topic=` would return the whole archive.
+   */
+  async getPublishedTopicPosts(
+    slug: string,
+    page: number = 1,
+    limit: number = 10,
+    languagePriority?: LanguagePriority,
+  ): Promise<BlogPostSummariesPage> {
+    if (!isTopicSlug(slug)) throw new RangeError('Topic slug is not a valid slug')
+    return this.unwrapResult(
+      await this.repository.getPublishedPostSummaries({
+        topic: slug,
+        page,
+        limit,
+        languagePriority,
+      }),
+      'Failed to fetch topic posts',
+    )
   }
 
   async getPublicAuthorPosts(

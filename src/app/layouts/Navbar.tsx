@@ -40,10 +40,18 @@ import {
 } from '../../design-system'
 import { MorphIcon } from '../../design-system/motion'
 import { componentTokens, layout, space, transitionFor } from '../../theme/tokens'
+import NavbarSearch from '../../features/search/components/NavbarSearch'
+import SearchPanel from '../../features/search/components/SearchPanel'
+import { NotificationBell } from '../../features/notifications/components/NotificationBell'
+import { useNotificationCount } from '../../features/notifications/NotificationCountContext'
+import { badgeText, menuButtonLabel } from '../../features/notifications/notificationCount.logic'
+import { useAccountPreferences } from '../../context/AccountPreferencesContext'
 import { useAuth } from '../../context/AuthContext'
 import { getBlogService, toPublicPostPath } from '../../core'
 import BrandLogo from '../../components/ui/BrandLogo'
 import '../../features/editor/editor.window'
+import LanguagePriorityMenu from './LanguagePriorityMenu'
+import LanguagePriorityRadios from './LanguagePriorityRadios'
 import UserMenu from './UserMenu'
 import { SITE_LINKS } from './nav-links'
 import { can } from '../../core/authorization/authorization'
@@ -55,12 +63,24 @@ import {
   writeEntryPath,
 } from './navbar.logic'
 
+/**
+ * Which site links leave the bar at the narrower widths. The mobile menu lists all of them; at the
+ * widths between, About (until 830px) and Contact (until `lg`) are reachable from the footer.
+ */
+const navItemDisplay = (path: string) => {
+  if (path === '/contact') return { base: 'none', lg: 'inline-flex' }
+  if (path === '/about') return { base: 'none', navAbout: 'inline-flex' }
+  return undefined
+}
+
 const Navbar = () => {
   const { isOpen, onToggle, onClose } = useDisclosure()
   const headerRef = useRef<HTMLElement>(null)
   useOutsideClick({ ref: headerRef, handler: onClose, enabled: isOpen })
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
   const { user, logout } = useAuth()
+  const { count: unread } = useNotificationCount()
+  const { chooseTheme } = useAccountPreferences()
   const navigate = useNavigate()
   const location = useLocation()
   useEffect(() => {
@@ -257,9 +277,28 @@ const Navbar = () => {
             <Flex alignItems="center" gap={{ base: space[4], sm: space[8] }} minW={0}>
               <IconButton
                 ref={menuTriggerRef}
-                label={isOpen ? 'Close menu' : 'Open menu'}
+                label={menuButtonLabel(isOpen, user ? unread : 0)}
                 tone="quiet"
-                icon={<MorphIcon name={isOpen ? 'close' : 'menu'} />}
+                icon={
+                  <Box as="span" position="relative" display="inline-flex">
+                    <MorphIcon name={isOpen ? 'close' : 'menu'} />
+                    {user && unread > 0 && !isOpen ? (
+                      <Box
+                        as="span"
+                        aria-hidden="true"
+                        data-unread-dot
+                        position="absolute"
+                        top={0}
+                        insetInlineEnd={0}
+                        transform="translate(50%, -50%)"
+                        w={space[2]}
+                        h={space[2]}
+                        borderRadius="full"
+                        bg={componentTokens.control.solidBg}
+                      />
+                    ) : null}
+                  </Box>
+                }
                 display={{ sm: 'none' }}
                 onClick={onToggle}
                 aria-expanded={isOpen}
@@ -308,9 +347,17 @@ const Navbar = () => {
                 aria-label="Site"
                 gap={space[1]}
                 display={{ base: 'none', sm: 'flex' }}
+                minW={0}
               >
                 {SITE_LINKS.map((link) => (
-                  <NavItem key={link.path} to={link.path}>
+                  <NavItem
+                    key={link.path}
+                    to={link.path}
+                    // The lowest-priority links leave the bar until `lg` (Contact) and `navAbout` (About),
+                    // as "Write" does below `sm`, so the links never run under the search, language,
+                    // theme and account controls.
+                    display={navItemDisplay(link.path)}
+                  >
                     {link.name}
                   </NavItem>
                 ))}
@@ -320,7 +367,9 @@ const Navbar = () => {
 
           <Reveal trigger="mount" delay={0.1}>
             <Flex alignItems="center" gap={space[3]}>
-              <ThemeToggle />
+              <NavbarSearch display={{ base: 'none', sm: 'inline-flex' }} />
+              {user ? null : <LanguagePriorityMenu />}
+              <ThemeToggle onModeChange={chooseTheme} />
 
               {/*
                 Everyone is offered "Write". Writers keep it in the bar at every
@@ -341,6 +390,8 @@ const Navbar = () => {
                   Publish
                 </Button>
               ) : null}
+
+              {user ? <NotificationBell display={{ base: 'none', sm: 'inline-flex' }} /> : null}
 
               {user ? (
                 <UserMenu user={user} onLogout={handleLogout} isLoggingOut={isLoggingOut} />
@@ -369,7 +420,15 @@ const Navbar = () => {
             overflowY="auto"
             overscrollBehavior="contain"
           >
+            <Box mb={space[4]}>
+              <SearchPanel onDone={onClose} />
+            </Box>
             <Stack as="nav" aria-label="Site" gap={1}>
+              {user ? (
+                <NavItem to="/notifications" onClick={onClose} justifyContent="start">
+                  Notifications{unread > 0 ? ` (${badgeText(unread)})` : ''}
+                </NavItem>
+              ) : null}
               {SITE_LINKS.map((link) => (
                 <NavItem key={link.path} to={link.path} onClick={onClose} justifyContent="start">
                   {link.name}
@@ -379,6 +438,11 @@ const Navbar = () => {
                 Write
               </NavItem>
             </Stack>
+            {user ? null : (
+              <Box mt={space[4]} px={space[3]}>
+                <LanguagePriorityRadios />
+              </Box>
+            )}
           </Box>
         ) : null}
       </ContentContainer>

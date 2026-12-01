@@ -354,7 +354,7 @@ export function proseHeadingRamp(): Record<ProseHeadingLevel, ProseHeadingStyle>
 
 /**
  * The reader's regions, in the order `DESIGN.md` puts them: "article identity,
- * stable prose, contextual navigation, feedback, and conversation."
+ * stable prose, contextual navigation, feedback, the author, and conversation."
  */
 export const readerRegions = [
   'identity',
@@ -363,6 +363,7 @@ export const readerRegions = [
   'prose',
   'seriesContext',
   'feedback',
+  'authorBlock',
   'discussion',
   'related',
 ] as const
@@ -380,7 +381,10 @@ export type ReaderElement =
   | 'toc'
   | 'progress'
   | 'author'
+  | 'follow'
+  | 'authorBlock'
   | 'readingTime'
+  | 'source'
 
 /**
  * `dsv2.5.3` acceptance 3: reader feedback does not move into the opening
@@ -401,11 +405,22 @@ export function readerSlotFor(element: ReaderElement): ReaderRegion {
     case 'reactions':
     case 'share':
       return 'feedback'
+    case 'authorBlock':
+      // The end-of-post introduction to the author; the `author` byline stays in `metadata`.
+      return 'authorBlock'
     case 'comments':
       return 'discussion'
     case 'toc':
     case 'progress':
       return 'prose'
+    case 'source':
+      // Where an imported post first appeared. Provenance helps decide whether to read, so it
+      // belongs with the opening metadata, not after the prose.
+      return 'metadata'
+    case 'follow':
+      // About the author, not feedback on the article: the one action the opening metadata
+      // allows, next to the byline. Reactions and share stay after the prose.
+      return 'metadata'
     default:
       return 'metadata'
   }

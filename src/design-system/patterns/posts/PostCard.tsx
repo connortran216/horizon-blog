@@ -32,8 +32,9 @@ import type { HeadingElement } from '../../components/layout'
 import { ResponsiveImage, type MediaFit } from '../../components/media'
 import { Chip } from '../../components/status'
 import { Surface, type SurfaceProps } from '../../components/surface'
-import { Eyebrow, Heading, Text } from '../../components/typography'
+import { Heading, Text } from '../../components/typography'
 import { SIGNAL_HOST, SignalLine } from '../../motion'
+import { PostKickerRow } from './PostKickerRow'
 import { PostMetadata } from './PostMetadata'
 import { excerptOrNull, visibleTags, type PostSummary } from './content.logic'
 import { resolveHierarchyLabel } from './hierarchy.logic'
@@ -146,7 +147,7 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
       <SignalLine tone="action" />
 
       <Stack gap={4} flex="1" padding={bleeds ? componentTokens.card.padding : undefined}>
-        {resolvedLabel ? <Eyebrow as="p">{resolvedLabel}</Eyebrow> : null}
+        <PostKickerRow label={resolvedLabel} topic={post.topic} />
 
         {topicPresentation === 'default' && tags.visible.length > 0 ? (
           <Box display="flex" flexWrap="wrap" gap={space[2]} position="relative" zIndex={1}>
@@ -161,7 +162,11 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
           </Box>
         ) : null}
 
-        <Heading as={titleAs} recipe={presentation.titleRecipe}>
+        <Heading
+          as={titleAs}
+          recipe={presentation.titleRecipe}
+          lang={post.metadata.language ?? undefined}
+        >
           <ActionLink
             to={post.href}
             underline="hover"
@@ -185,7 +190,11 @@ export const PostCard = forwardRef<HTMLElement, PostCardProps>(function PostCard
         ) : null}
 
         {excerpt ? (
-          <Text recipe="body" lineClamp={presentation.excerptLines}>
+          <Text
+            recipe="body"
+            lineClamp={presentation.excerptLines}
+            lang={post.metadata.language ?? undefined}
+          >
             {excerpt}
           </Text>
         ) : null}

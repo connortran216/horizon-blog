@@ -13,15 +13,13 @@
  */
 
 import { TagField } from '../../../design-system'
+import { MAX_TAG_LENGTH } from '../tagRules'
 
 interface EditorTagFieldProps {
   tags: string[]
   onChange: (tags: string[]) => void
   isDisabled?: boolean
 }
-
-/** The backend's own limit on a tag name. */
-const MAX_TAG_LENGTH = 32
 
 const EditorTagField = ({ tags, onChange, isDisabled = false }: EditorTagFieldProps) => {
   return (

@@ -1,4 +1,5 @@
 import { BaseEntity, Author } from './common.types'
+import type { LanguagePriority } from '../utils/language-priority'
 
 /**
  * Blog-specific types and interfaces
@@ -85,6 +86,17 @@ export interface PublicPostSeriesRecord {
   total: number
 }
 
+export interface PostTopicRef {
+  id: number
+  slug: string
+  name: string
+}
+
+export type PostLanguage = 'en' | 'vi'
+
+/** How the archive is ordered: newest first, or by reads. */
+export type ArchiveSort = 'latest' | 'most_read'
+
 export interface PublicPostRecord {
   id: number
   title: string
@@ -103,6 +115,13 @@ export interface PublicPostRecord {
     avatar_url?: string | null
   }
   tags?: PublicPostTag[]
+  /** Null while classification is pending or failed, or when the API omits it. */
+  topic?: PostTopicRef | null
+  language?: PostLanguage | null
+  /** The media chosen as the cover; null or absent while the first image applies. */
+  cover_media_id?: number | null
+  /** Where an imported post first appeared. Writer-supplied: read it through `originalSourceFrom`. */
+  original_url?: string | null
 }
 
 export interface PublicPostSummaryRecord {
@@ -119,6 +138,8 @@ export interface PublicPostSummaryRecord {
   created_at: string
   updated_at: string
   series?: PublicPostSeriesRecord | null
+  topic?: PostTopicRef | null
+  language?: PostLanguage | null
 }
 
 export interface PublicAuthor {
@@ -126,6 +147,8 @@ export interface PublicAuthor {
   name: string
   bio?: string
   avatar_url?: string | null
+  /** Followers of this writer; absent when the backend predates follows. */
+  follower_count?: number
 }
 
 export interface PublicPostsPage {
@@ -140,6 +163,12 @@ export interface BlogPostSummariesPage {
   page: number
   limit: number
   total: number
+  /** The language order the backend APPLIED (not the one asked for); absent on older backends. */
+  languagePriority?: LanguagePriority
+  /** The sort the backend APPLIED; absent on older backends and on endpoints without a sort. */
+  sort?: ArchiveSort
+  /** True when the list is ordered by language groups (browse), false for search results. */
+  grouped?: boolean
 }
 
 export interface RelatedPostItem {
@@ -158,6 +187,14 @@ export interface TrendingPosts {
 export interface BlogArchiveOptions {
   q?: string
   tags?: string[]
+  /** A topic slug. Never empty: the backend reads an empty `topic=` as no filter. */
+  topic?: string
+  /** The reader's language order; sent only for `en` or `vi`. */
+  languagePriority?: LanguagePriority
+  /** Only blogs in this language; blogs with no detected language are excluded. */
+  language?: PostLanguage
+  /** `most_read` is sent; `latest` is the default and is never sent. Search ignores it. */
+  sort?: ArchiveSort
   userId?: number | string
   page: number
   limit: number
@@ -219,6 +256,8 @@ export type BlogPostSummary = Pick<
   series?: BlogSeriesContext | null
   publishedAt?: string | null
   scheduledPublishAt?: string | null
+  topic?: PostTopicRef | null
+  language?: PostLanguage | null
 }
 
 // Blog storage operations result

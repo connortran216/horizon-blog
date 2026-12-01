@@ -30,8 +30,10 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useToast } from '@chakra-ui/react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { FiDownload } from 'react-icons/fi'
 import {
+  ActionLink,
   AutosaveState,
   ContentContainer,
   Eyebrow,
@@ -46,6 +48,8 @@ import {
 } from '../../../design-system'
 import { useAuth } from '../../../context/AuthContext'
 import { ApiError } from '../../../core/services/api.service'
+import { ImportReportNotice } from '../../import/components/ImportReportNotice'
+import { isImportReport } from '../../import/import.logic'
 import { useAutoSave } from '../hooks/useAutoSave'
 import { useBlogPost } from '../hooks/useBlogPost'
 import { useConnectionStatus } from '../hooks/useConnectionStatus'
@@ -56,12 +60,16 @@ import EditorTagField from '../components/EditorTagField'
 import EditorWorkspace from '../components/EditorWorkspace'
 import ActiveScheduleNotice from '../components/ActiveScheduleNotice'
 import DraftRecoveryNotice from '../components/DraftRecoveryNotice'
+import EmbedLinkDialog from '../embeds/components/EmbedLinkDialog'
+import type { EmbedInsert } from '../../../components/editor/embedInsert'
 import '../editor.window'
 
 const BlogEditorPage = () => {
   const { refreshUserProfile, user } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const toast = useToast()
+  const [dismissedReportKey, setDismissedReportKey] = useState<string | null>(null)
   const [mode, setMode] = useState<WorkspaceMode>('write')
   /*
    * The preview's Crepe instance resolves the draft's media when it mounts, so
@@ -71,6 +79,13 @@ const BlogEditorPage = () => {
    */
   const [isPreviewMounted, setIsPreviewMounted] = useState(false)
   const isOffline = useConnectionStatus()
+  // The slash menu's "Embed a link" asks for the dialog and hands over the editor's insert callback.
+  const [embedInsert, setEmbedInsert] = useState<{
+    insert: (payload: EmbedInsert) => boolean
+  } | null>(null)
+  const handleRequestEmbed = useCallback((insert: (payload: EmbedInsert) => boolean) => {
+    setEmbedInsert({ insert })
+  }, [])
 
   const { post, isLoading, postId } = useBlogPost()
   const editorContent = useEditorContent({
@@ -193,7 +208,14 @@ const BlogEditorPage = () => {
   }
 
   const hasExistingDraft = Boolean(postId || autoSave.currentPostId)
+  // History state is not trusted: the report must be well formed and be about the open draft.
+  const stateReport: unknown = location.state?.importReport
+  const importReport =
+    isImportReport(stateReport) && stateReport.postId === postId ? stateReport : null
   const scheduledAt = post?.scheduled_publish_at
+  // Import leaves the page, so it is offered only while there is no text it could take with it.
+  const hasTypedContent =
+    editorContent.title.trim().length > 0 || editorContent.contentMarkdown.trim().length > 0
 
   return (
     <ContentContainer>
@@ -210,6 +232,15 @@ const BlogEditorPage = () => {
               Drafts save automatically while you work. Use tags to keep related writing connected,
               then switch to preview or split to check the final reading rhythm before you publish.
             </Text>
+            {hasExistingDraft || hasTypedContent ? null : (
+              <ActionLink
+                to="/blog-editor/import"
+                standalone
+                iconStart={<FiDownload aria-hidden="true" />}
+              >
+                Import a post
+              </ActionLink>
+            )}
           </Stack>
 
           <EditorWorkspace
@@ -222,8 +253,15 @@ const BlogEditorPage = () => {
             postId={autoSave.currentPostId}
             ensurePostId={ensurePostId}
             onEditorChange={editorContent.handleEditorChange}
+            onRequestEmbed={handleRequestEmbed}
             banner={
               <>
+                {importReport && dismissedReportKey !== location.key ? (
+                  <ImportReportNotice
+                    report={importReport}
+                    onDismiss={() => setDismissedReportKey(location.key)}
+                  />
+                ) : null}
                 {scheduledAt ? (
                   <ActiveScheduleNotice
                     scheduledAt={scheduledAt}
@@ -280,6 +318,11 @@ const BlogEditorPage = () => {
           />
         </Stack>
       </Section>
+      <EmbedLinkDialog
+        isOpen={embedInsert !== null}
+        insert={embedInsert?.insert ?? null}
+        onClose={() => setEmbedInsert(null)}
+      />
     </ContentContainer>
   )
 }

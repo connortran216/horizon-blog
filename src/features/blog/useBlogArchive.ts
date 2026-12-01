@@ -1,7 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { getBlogService } from '../../core'
+import type { LanguagePriority } from '../../core/utils/language-priority'
+import { useLanguagePriority } from '../../context/LanguagePriorityContext'
+import type { ArchiveSort } from '../../core/types/blog.types'
 import { BlogArchiveSummary, BlogArchiveTag } from './blog.types'
+import {
+  hasArchiveFilters,
+  readArchiveFilters,
+  removeArchiveFilters,
+  writeArchiveFilter,
+  type ArchiveFilterKey,
+} from './blogArchiveQuery.logic'
+import { languageDividerPlacement } from './languageDivider.logic'
+import { useLanguageOrderPageReset } from './useLanguageOrderPageReset'
 
 const DEFAULT_PAGE_SIZE = 6
 const SEARCH_DEBOUNCE_MS = 350
@@ -17,14 +29,33 @@ const parseTags = (value: string | null) =>
     .map((tag) => tag.trim())
     .filter(Boolean) ?? []
 
-export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
+/**
+ * `enabled: false` (a personal feed tab owns the page) sends no request and writes nothing to the
+ * URL: the search debounce, the invalid-filter strip and the language-order page reset all stand
+ * down, so the feed tab is the only code writing the query string.
+ */
+export const useBlogArchive = (
+  pageSize: number = DEFAULT_PAGE_SIZE,
+  { enabled = true }: { enabled?: boolean } = {},
+) => {
   const [searchParams, setSearchParams] = useSearchParams()
   const [searchInput, setSearchInput] = useState(searchParams.get('q') ?? '')
   const [posts, setPosts] = useState<BlogArchiveSummary[]>([])
   const [popularTags, setPopularTags] = useState<BlogArchiveTag[]>([])
   const [loading, setLoading] = useState(true)
   const [tagsLoading, setTagsLoading] = useState(true)
-  const [page, setPageState] = useState(parsePage(searchParams.get('page')))
+  const { priority } = useLanguagePriority()
+  /** What the backend applied to the loaded list, for the divider. Never what was asked for. */
+  const [applied, setApplied] = useState<{
+    languagePriority?: LanguagePriority
+    sort?: ArchiveSort
+    /** The sort that was asked for when this list loaded, so a stale echo is never trusted. */
+    requestedSort?: ArchiveSort
+    /** The language filter that was asked for when this list loaded: the list is filtered by it, not by the URL now. */
+    requestedLanguage?: string
+    grouped: boolean
+    page: number
+  }>({ grouped: false, page: 1 })
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
   /*
@@ -36,17 +67,26 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
   const [tagsError, setTagsError] = useState<string | null>(null)
   const [requestVersion, setRequestVersion] = useState(0)
   const [tagsRequestVersion, setTagsRequestVersion] = useState(0)
+  /** The retry version whose tags arrived: coming back from a personal tab does not ask again. */
+  const tagsLoadedFor = useRef<number | null>(null)
 
+  const page = useMemo(() => parsePage(searchParams.get('page')), [searchParams])
   const query = useMemo(() => searchParams.get('q') ?? '', [searchParams])
-  const activeTags = useMemo(() => parseTags(searchParams.get('tags')), [searchParams])
-  const hasActiveFilters = Boolean(query || activeTags.length > 0)
+  const tagsParam = searchParams.get('tags')
+  const activeTags = useMemo(() => parseTags(tagsParam), [tagsParam])
+  const { topic, language, sort, invalidKeys } = readArchiveFilters(searchParams)
+  const invalidKeysText = invalidKeys.join(',')
+  const hasInvalidFilters = invalidKeysText !== ''
+  const hasActiveFilters = hasArchiveFilters({ q: query, tags: activeTags, topic, language })
+  /** Search has no sort: with a keyword or a tag the order is relevance and `sort` is not sent. */
+  const sortApplies = !query && activeTags.length === 0
 
   useEffect(() => {
     setSearchInput(query)
-    setPageState(parsePage(searchParams.get('page')))
-  }, [query, searchParams])
+  }, [query])
 
   useEffect(() => {
+    if (!enabled) return undefined
     const currentQuery = searchParams.get('q') ?? ''
     const trimmedInput = searchInput.trim()
 
@@ -66,9 +106,29 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     }, SEARCH_DEBOUNCE_MS)
 
     return () => window.clearTimeout(timeoutId)
-  }, [searchInput, searchParams, setSearchParams])
+  }, [enabled, searchInput, searchParams, setSearchParams])
+
+  /*
+   * A `language`, `sort` or `topic` the backend would refuse is dropped from the URL before any
+   * request: the load below waits for the clean URL, so it asks once, without it.
+   */
+  useEffect(() => {
+    if (!enabled || !hasInvalidFilters) return
+    const next = new URLSearchParams(searchParams)
+    for (const key of invalidKeysText.split(',')) next.delete(key)
+    setSearchParams(next, { replace: true })
+  }, [enabled, hasInvalidFilters, invalidKeysText, searchParams, setSearchParams])
+
+  const resettingPage = useLanguageOrderPageReset(priority, page, () => {
+    if (!enabled) return
+    const next = new URLSearchParams(searchParams)
+    next.delete('page')
+    setSearchParams(next, { replace: true })
+  })
 
   useEffect(() => {
+    if (!enabled || resettingPage || hasInvalidFilters) return undefined
+
     let cancelled = false
 
     const loadPosts = async () => {
@@ -78,12 +138,24 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         const response = await getBlogService().getPublishedArchivePosts({
           q: query || undefined,
           tags: activeTags,
+          topic,
+          language,
+          sort: sortApplies ? sort : undefined,
           page,
           limit: pageSize,
+          languagePriority: priority,
         })
 
         if (cancelled) return
 
+        setApplied({
+          languagePriority: response.languagePriority,
+          sort: response.sort,
+          requestedSort: sortApplies ? sort : undefined,
+          requestedLanguage: language,
+          grouped: response.grouped === true,
+          page: response.page,
+        })
         setPosts(response.posts)
         setTotal(response.total)
         setTotalPages(Math.max(1, Math.ceil(response.total / pageSize)))
@@ -106,9 +178,24 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => {
       cancelled = true
     }
-  }, [activeTags, page, pageSize, query, requestVersion])
+  }, [
+    activeTags,
+    enabled,
+    hasInvalidFilters,
+    language,
+    page,
+    pageSize,
+    priority,
+    query,
+    requestVersion,
+    resettingPage,
+    sort,
+    sortApplies,
+    topic,
+  ])
 
   useEffect(() => {
+    if (!enabled || tagsLoadedFor.current === tagsRequestVersion) return undefined
     let cancelled = false
 
     const loadPopularTags = async () => {
@@ -118,12 +205,13 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
         const data = await getBlogService().getPopularTags()
         if (!cancelled) {
           setPopularTags(data)
+          tagsLoadedFor.current = tagsRequestVersion
         }
       } catch (error) {
         if (!cancelled) {
           console.error('Failed to load popular tags:', error)
           setPopularTags([])
-          setTagsError('The topic list could not load right now.')
+          setTagsError('The tag list could not load right now.')
         }
       } finally {
         if (!cancelled) {
@@ -137,7 +225,7 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     return () => {
       cancelled = true
     }
-  }, [tagsRequestVersion])
+  }, [enabled, tagsRequestVersion])
 
   const setPage = (nextPage: number) => {
     const normalizedPage = Math.max(1, nextPage)
@@ -189,13 +277,36 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     setSearchParams(next)
   }
 
+  const setFilter = (key: ArchiveFilterKey, value: string | undefined) =>
+    setSearchParams(writeArchiveFilter(searchParams, key, value))
+
+  const setTopic = (value: string | undefined) => setFilter('topic', value)
+  const setLanguage = (value: string | undefined) => setFilter('language', value)
+  const setSort = (value: string | undefined) => setFilter('sort', value)
+
+  /** The remove button of a topic or language chip. */
+  const removeFacet = (id: string) => {
+    if (id === 'topic' || id === 'language') setFilter(id, undefined)
+  }
+
   const clearAllFilters = () => {
-    const next = new URLSearchParams(searchParams)
+    const next = removeArchiveFilters(searchParams, ['topic', 'language', 'sort'])
     next.delete('q')
     next.delete('tags')
-    next.delete('page')
     setSearchParams(next)
   }
+
+  const languageDivider = useMemo(
+    () =>
+      languageDividerPlacement({
+        posts,
+        echo: applied.languagePriority,
+        grouped: applied.grouped,
+        languageFiltered: Boolean(applied.requestedLanguage),
+        page: applied.page,
+      }),
+    [applied, posts],
+  )
 
   const retry = () => setRequestVersion((value) => value + 1)
   const retryTags = () => setTagsRequestVersion((value) => value + 1)
@@ -215,6 +326,18 @@ export const useBlogArchive = (pageSize: number = DEFAULT_PAGE_SIZE) => {
     total,
     activeTags,
     hasActiveFilters,
+    topic,
+    language,
+    sort,
+    /** The sort the backend applied to the loaded list, when it said. */
+    appliedSort:
+      applied.requestedSort === (sortApplies ? sort : undefined) ? applied.sort : undefined,
+    sortApplies,
+    languageDivider,
+    setTopic,
+    setLanguage,
+    setSort,
+    removeFacet,
     setPage,
     toggleTag,
     clearQuery,

@@ -16,6 +16,8 @@ import {
   OwnerPublicationView,
   TrendingSource,
 } from './blog.types'
+import type { PublicTopic, PublicTopicDetail } from './topic.types'
+import type { LanguagePriority } from '../utils/language-priority'
 
 /**
  * API response format for blog posts (matches backend API)
@@ -30,6 +32,8 @@ export interface ApiListPostsResponse {
   page: number
   limit: number
   total: number
+  language_priority?: string
+  sort?: string
 }
 
 export type ApiPostSummary = PublicPostSummaryRecord
@@ -39,6 +43,9 @@ export interface ApiListPostSummariesResponse {
   page: number
   limit: number
   total: number
+  /** What the backend applied, echoed back. Absent on older backends. */
+  language_priority?: string
+  sort?: string
 }
 
 export interface ApiRelatedPostItem {
@@ -74,15 +81,40 @@ export interface IBlogService {
   // Data operations (delegated to repositories)
   getPublishedPosts(options?: BlogSearchOptions): Promise<BlogPostSummary[]>
   getPublishedArchivePosts(options: BlogArchiveOptions): Promise<BlogPostSummariesPage>
-  getPublishedTagPosts(tag: string, page?: number, limit?: number): Promise<BlogPostSummariesPage>
+  getPublishedTagPosts(
+    tag: string,
+    page?: number,
+    limit?: number,
+    languagePriority?: LanguagePriority,
+  ): Promise<BlogPostSummariesPage>
+  /** One topic's detail; a 404 is an `ApiError` with `status` 404. */
+  getPublicTopic(slug: string): Promise<PublicTopicDetail>
+  /**
+   * The visible topics, busiest first. Throws on failure, like `getPopularTags`. `fresh` skips the
+   * repository cache (after a topic was hidden).
+   */
+  getPublicTopics(options?: { fresh?: boolean }): Promise<PublicTopic[]>
+  getPublishedTopicPosts(
+    slug: string,
+    page?: number,
+    limit?: number,
+    languagePriority?: LanguagePriority,
+  ): Promise<BlogPostSummariesPage>
   getPostById(id: string): Promise<BlogPost | null>
   getPublicPostDetail(id: string): Promise<PublicPostRecord>
-  getRelatedPosts(id: string, limit?: number): Promise<BlogPostSummary[]>
+  getRelatedPosts(
+    id: string,
+    limit?: number,
+    languagePriority?: LanguagePriority,
+  ): Promise<BlogPostSummary[]>
   /** The most-read list, or `[]` when the backend answered with anything else. Never throws. */
   getMostReadPosts(limit?: number, options?: { signal?: AbortSignal }): Promise<BlogPostSummary[]>
   getPopularTags(limit?: number): Promise<PublicPostTag[]>
   resolveAuthorIdBySlug(slug: string): Promise<string>
   getPublicAuthorProfile(authorId: string): Promise<PublicAuthor>
+  /** Forget the cached owner copy of a post, after a write the cache cannot see (the cover). */
+  invalidateCurrentUserPost(postId: string): void
+  invalidatePublicAuthorProfile(authorId: string): void
   getPublicAuthorPosts(
     authorId: string,
     page?: number,

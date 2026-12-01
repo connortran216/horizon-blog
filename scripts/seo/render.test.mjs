@@ -9,6 +9,7 @@ import {
   renderPrivateShell,
   renderStaticPage,
   renderTag,
+  renderTopic,
 } from './render.mjs';
 import { toPublicPostPath } from './urls.mjs';
 
@@ -42,6 +43,24 @@ describe('SEO semantic rendering', () => {
     }
     expect(home).toContain('<h1>Thoughtful writing for curious readers</h1>');
     expect(archive).toContain('<h1>Horizon Blog</h1>');
+  });
+
+  it('writes First published at with nofollow and the escaped host', () => {
+    const html = renderArticle({ ...posts[0], originalUrl: 'https://www.dev.to/me/post?a=1&b="2"' });
+
+    expect(html).toContain(
+      '<p>First published at <a href="https://www.dev.to/me/post?a=1&amp;b=%222%22" rel="nofollow noopener noreferrer">dev.to</a>.</p>',
+    );
+    expect(html.indexOf('First published at')).toBeGreaterThan(html.indexOf('<h1>'));
+    expect(html.indexOf('First published at')).toBeLessThan(html.indexOf('<div>'));
+  });
+
+  it('writes no source line for a missing or unsafe original address', () => {
+    for (const originalUrl of [undefined, null, '', 'javascript:alert(1)', '/relative']) {
+      expect(renderArticle({ ...posts[0], originalUrl }), String(originalUrl)).not.toContain(
+        'First published at',
+      );
+    }
   });
 
   it('renders a full safe article representation with visible facts', () => {
@@ -210,5 +229,148 @@ describe('SEO semantic rendering', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('<h1>#&lt;script&gt;</h1>');
     expect(html).toContain('1 published article.');
+  });
+});
+
+describe('SEO topic rendering', () => {
+  const topic = {
+    id: 3,
+    slug: 'engineering',
+    name: 'Engineering',
+    description: 'How software gets built.',
+    hidden: false,
+    postCount: 25,
+    topAuthors: [
+      { id: 1, name: 'Connor Tran', postCount: 12 },
+      { id: 2, name: 'Ada', postCount: 1 },
+    ],
+  };
+
+  it('renders a topic page with description, authors, posts and pagination', () => {
+    const html = renderTopic({ topic, posts, page: 2, total: 25, totalPages: 3 });
+
+    expect(html).toContain('<main data-seo-fallback="true">');
+    expect(html).toContain('<p>Topic</p>');
+    expect(html).toContain('<h1>Engineering</h1>');
+    expect(html).toContain('<p>How software gets built.</p>');
+    expect(html).toContain('25 published articles. Page 2 of 3.');
+    expect(html).toContain('Who writes here');
+    expect(html).toMatch(/<a href="\/authors\/[^"]+">Connor Tran<\/a> - 12 articles in Engineering/);
+    expect(html).toContain('Ada</a> - 1 article in Engineering');
+    expect(html).toContain(`href="${articlePath}"`);
+    expect(html).toContain('<a href="/blog">Blog</a>');
+    expect(html).toContain('rel="prev" href="/topics/engineering"');
+    expect(html).toContain('rel="next" href="/topics/engineering?page=3"');
+  });
+
+  it('omits the authors section and the description when there are none', () => {
+    const html = renderTopic({
+      topic: { ...topic, description: '', topAuthors: [] },
+      posts: [],
+      page: 1,
+      total: 0,
+      totalPages: 1,
+    });
+
+    expect(html).not.toContain('Who writes here');
+    expect(html).toContain('0 published articles.');
+    expect(html).toContain('No published articles are available yet.');
+    expect(html).not.toMatch(/null|undefined/);
+  });
+
+  it('escapes the topic name and description', () => {
+    const html = renderTopic({
+      topic: {
+        ...topic,
+        name: '<script>alert("x")</script> & "q"',
+        description: '<img src=x onerror=alert(1)> it\'s',
+        topAuthors: [{ id: 1, name: '<b>Ada</b>', postCount: 2 }],
+      },
+      posts,
+      page: 1,
+      total: 1,
+      totalPages: 1,
+    });
+
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('<b>');
+    expect(html).toContain('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; &quot;q&quot;');
+    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; it&#39;s');
+  });
+
+  it('links the article topic', () => {
+    const html = renderArticle({ ...posts[0], topic: { slug: 'engineering', name: 'Engineering' } });
+
+    expect(html).toContain('<p>Topic: <a href="/topics/engineering">Engineering</a></p>');
+  });
+
+  it('renders no topic line for an article without one', () => {
+    for (const value of [undefined, null, { slug: 'Bad Slug', name: 'Bad' }]) {
+      const html = renderArticle({ ...posts[0], topic: value });
+
+      expect(html).not.toContain('Topic:');
+      expect(html).not.toContain('/topics/');
+    }
+  });
+});
+
+describe('SEO language markup', () => {
+  const indexHtml = `<!doctype html>
+<html lang="en"><head>
+<!--app-meta:start--><meta name="description" content="old"><!--app-meta:end-->
+<title>Horizon</title>
+</head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>`;
+
+  it('marks a Vietnamese article with lang="vi"', () => {
+    const html = renderArticle({ ...posts[0], language: 'vi' });
+
+    expect(html).toContain('<article lang="vi">');
+    expect(html.match(/<article/g)).toHaveLength(1);
+  });
+
+  it('marks an English article with lang="en"', () => {
+    expect(renderArticle({ ...posts[0], language: 'en' })).toContain('<article lang="en">');
+  });
+
+  it('writes no lang for an article with no language', () => {
+    for (const language of [null, undefined, 'fr', '"><script>x</script>']) {
+      const html = renderArticle({ ...posts[0], language });
+
+      expect(html).toContain('<article>');
+      expect(html).not.toContain('<article lang');
+      expect(html).not.toMatch(/lang="(null|unknown|undefined)"/);
+      expect(html).not.toContain('<script>x');
+    }
+  });
+
+  it('marks list items with their language', () => {
+    const html = renderArchive({
+      posts: [
+        { ...posts[0], id: 1, language: 'vi' },
+        { ...posts[0], id: 2, language: 'en' },
+        { ...posts[0], id: 3, language: null },
+      ],
+      page: 1,
+      total: 3,
+      totalPages: 1,
+    });
+
+    expect(html).toContain('<article lang="vi">');
+    expect(html).toContain('<article lang="en">');
+    expect(html.match(/<article>/g)).toHaveLength(1);
+    expect(html.match(/<article/g)).toHaveLength(3);
+  });
+
+  it('leaves the html lang of the document as en', () => {
+    const result = injectDocument(indexHtml, {
+      headHtml: '<!--app-meta:start--><title>Article</title><!--app-meta:end-->',
+      bodyHtml: renderArticle({ ...posts[0], language: 'vi' }),
+      entryMode: 'omit',
+    });
+
+    expect(result).toContain('<html lang="en">');
+    expect(result).toContain('<article lang="vi">');
+    expect(result.match(/<html[^>]*>/g)).toEqual(['<html lang="en">']);
   });
 });

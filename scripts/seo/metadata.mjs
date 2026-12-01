@@ -1,4 +1,10 @@
-import { toCanonicalUrl, toPublicAuthorPath, toPublicPostPath, toPublicTagPath } from './urls.mjs';
+import {
+  toCanonicalUrl,
+  toPublicAuthorPath,
+  toPublicPostPath,
+  toPublicTagPath,
+  toPublicTopicPath,
+} from './urls.mjs';
 
 export const escapeHtml = (value) =>
   String(value ?? '')
@@ -47,6 +53,7 @@ export const createPageMetadata = ({
   config,
   origin,
   canonicalPath,
+  canonicalOverride,
   indexing,
   title,
   description,
@@ -58,12 +65,18 @@ export const createPageMetadata = ({
   tags = [],
   previousUrl,
   nextUrl,
+  locale = config.locale,
   jsonLd = [],
 }) => ({
   title: title === config.siteName ? title : `${title} | ${config.siteName}`,
   socialTitle: title,
   description,
-  canonicalUrl: canonicalPath ? toCanonicalUrl(origin, canonicalPath) : undefined,
+  // This page's own address: what shares (og:url) and structured data point at.
+  pageUrl: canonicalPath ? toCanonicalUrl(origin, canonicalPath) : undefined,
+  // An imported post names where it first appeared; only <link rel="canonical"> follows it.
+  canonicalUrl: canonicalPath
+    ? (canonicalOverride ?? toCanonicalUrl(origin, canonicalPath))
+    : undefined,
   robots: robotsContent(indexing),
   type,
   imageUrl: stableImageUrl(origin, imageUrl, config),
@@ -76,7 +89,7 @@ export const createPageMetadata = ({
   nextUrl: absoluteUrl(origin, nextUrl),
   feedUrl: toCanonicalUrl(origin, config.feedPath),
   siteName: config.siteName,
-  locale: config.locale,
+  locale,
   jsonLd,
 });
 
@@ -157,6 +170,40 @@ export const createTagSchemas = ({ config, origin, tag, total, posts = [] }) => 
   ];
 };
 
+export const createTopicSchemas = ({ config, origin, topic, total, posts = [] }) => {
+  const topicUrl = toCanonicalUrl(origin, toPublicTopicPath(topic.slug));
+
+  return [
+    ...createSiteSchemas({ config, origin }),
+    {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      '@id': `${topicUrl}#collection`,
+      url: topicUrl,
+      name: topic.name,
+      description: topic.description || `Blogs about ${topic.name} on ${config.siteName}.`,
+      inLanguage: config.language,
+      isPartOf: { '@id': `${origin}/blog#blog` },
+      numberOfItems: total,
+      hasPart: posts.map((post) => ({
+        '@type': 'BlogPosting',
+        headline: post.title,
+        url: toCanonicalUrl(origin, toPublicPostPath(post.id)),
+        datePublished: post.createdAt,
+      })),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+        { '@type': 'ListItem', position: 2, name: 'Blog', item: `${origin}/blog` },
+        { '@type': 'ListItem', position: 3, name: topic.name, item: topicUrl },
+      ],
+    },
+  ];
+};
+
 export const createArticleSchemas = ({ config, origin, post }) => {
   const articleUrl = toCanonicalUrl(origin, toPublicPostPath(post.id));
   const authorUrl = toCanonicalUrl(origin, post.author.path);
@@ -175,7 +222,7 @@ export const createArticleSchemas = ({ config, origin, post }) => {
         : {}),
       datePublished: post.createdAt,
       dateModified: post.updatedAt || post.createdAt,
-      inLanguage: config.language,
+      ...(post.language ? { inLanguage: post.language } : {}),
       author: {
         '@type': 'Person',
         '@id': authorEntityId(origin, post.author.path),
@@ -259,6 +306,11 @@ export const createAuthorSchemas = ({ config, origin, author }) => {
   ];
 };
 
+const LANGUAGE_FEEDS = [
+  { language: 'en', name: 'English' },
+  { language: 'vi', name: 'Vietnamese' },
+];
+
 const renderMeta = (name, content, property = false) =>
   content
     ? `<meta data-horizon-seo="true" ${property ? 'property' : 'name'}="${escapeHtml(name)}" content="${escapeHtml(content)}" />`
@@ -279,12 +331,16 @@ export const renderHead = (metadata) => {
       ? `<link data-horizon-seo="true" rel="next" href="${escapeHtml(metadata.nextUrl)}" />`
       : undefined,
     `<link data-horizon-seo="true" rel="alternate" type="application/rss+xml" title="${escapeHtml(metadata.siteName)} RSS Feed" href="${escapeHtml(metadata.feedUrl)}" />`,
+    ...LANGUAGE_FEEDS.map(
+      ({ language, name }) =>
+        `<link data-horizon-seo="true" rel="alternate" type="application/rss+xml" hreflang="${language}" title="${escapeHtml(metadata.siteName)} RSS Feed - ${name}" href="${escapeHtml(`${metadata.feedUrl}?lang=${language}`)}" />`,
+    ),
     renderMeta('og:site_name', metadata.siteName, true),
     renderMeta('og:locale', metadata.locale, true),
     renderMeta('og:title', metadata.socialTitle, true),
     renderMeta('og:description', metadata.description, true),
     renderMeta('og:type', metadata.type, true),
-    renderMeta('og:url', metadata.canonicalUrl, true),
+    renderMeta('og:url', metadata.pageUrl, true),
     renderMeta('og:image', metadata.imageUrl, true),
     renderMeta('og:image:alt', metadata.imageAlt, true),
     renderMeta('twitter:card', 'summary_large_image'),

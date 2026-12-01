@@ -17,7 +17,12 @@ import { Box } from '@chakra-ui/react'
 import { useNavigate } from 'react-router-dom'
 import BlogReaderFrame from '../components/BlogReaderFrame'
 import { useBlogPostDetail } from '../useBlogPostDetail'
-import { getPostAuthorArchivePath } from '../blog.utils'
+import {
+  getPostAuthorArchivePath,
+  getPostAuthorAvatar,
+  getPostAuthorId,
+  getPostAuthorName,
+} from '../blog.utils'
 import { useResolvedMarkdownMedia } from '../../media/useResolvedMarkdown'
 import ReaderInteractionBar from '../../reader-interactions/components/ReaderInteractionBar'
 import { useReaderInteractions } from '../../reader-interactions/useReaderInteractions'
@@ -28,7 +33,13 @@ import { ErrorBoundary, extractMarkdownHeadings, getBlogService } from '../../..
 import { extractArticleCoverImage } from '../articleCoverImage.logic'
 import { articleCoverFrom } from '../articleCover.presentation'
 import { useAuth } from '../../../context/AuthContext'
+import { useLanguagePriority } from '../../../context/LanguagePriorityContext'
+import { languagePriorityArg } from '../../../core/utils/language-priority'
 import CommentSection from '../../comments/components/CommentSection'
+import PostAuthorBlock from '../components/PostAuthorBlock'
+import { usePostAuthorBlock } from '../usePostAuthorBlock'
+import { authorBlockVisible } from '../postAuthorBlock.logic'
+import { FollowButton } from '../../follow/components/FollowButton'
 import SeriesContextCard from '../../series/components/SeriesContextCard'
 import { useSeriesContext } from '../../series/useSeriesContext'
 import { postCoverTransitionName } from '../../../design-system'
@@ -41,6 +52,7 @@ const BlogDetailPage = () => {
   const { user } = useAuth()
   const { post, loading, emptyStateMessage, statusCode } = useBlogPostDetail()
   const [relatedPosts, setRelatedPosts] = useState<BlogPostSummary[]>([])
+  const { priority } = useLanguagePriority()
   const seriesContext = useSeriesContext(post?.id)
 
   const resolvedMedia = useResolvedMarkdownMedia(post?.content_markdown || '')
@@ -111,7 +123,7 @@ const BlogDetailPage = () => {
 
     let isCurrent = true
     getBlogService()
-      .getRelatedPosts(String(post.id), 3)
+      .getRelatedPosts(String(post.id), 3, ...languagePriorityArg(priority))
       .then((posts) => {
         if (isCurrent) {
           setRelatedPosts(posts)
@@ -126,7 +138,14 @@ const BlogDetailPage = () => {
     return () => {
       isCurrent = false
     }
-  }, [post?.id])
+  }, [post?.id, priority])
+
+  const authorId = post ? getPostAuthorId(post) : undefined
+  const authorBlock = usePostAuthorBlock({
+    authorId,
+    currentPostId: post?.id,
+    enabled: Boolean(post),
+  })
 
   /*
    * A 404 is a blog that is not published; anything else that stopped the
@@ -150,6 +169,15 @@ const BlogDetailPage = () => {
       onBack={() => navigate('/blog')}
       backLabel="Back to Blog"
       authorArchivePath={authorArchivePath}
+      authorAction={
+        post ? (
+          <FollowButton
+            authorId={getPostAuthorId(post)}
+            authorName={getPostAuthorName(post)}
+            size="sm"
+          />
+        ) : undefined
+      }
       showReadingProgress={true}
       headings={headings}
       onReadingProgressChange={readerSession.handleReadingProgressChange}
@@ -163,6 +191,20 @@ const BlogDetailPage = () => {
           onToggleHeart={readerInteractions.toggleHeart}
           onShare={readerInteractions.share}
         />
+      }
+      authorSection={
+        post && authorId !== undefined && authorBlockVisible({ authorId }) ? (
+          /* Silent on failure, like the discussion: the article never shows an error about it. */
+          <ErrorBoundary fallback={<Box aria-hidden="true" />}>
+            <PostAuthorBlock
+              authorId={authorId}
+              ownerName={getPostAuthorName(post)}
+              ownerAvatarUrl={getPostAuthorAvatar(post)}
+              authorPath={authorArchivePath}
+              data={authorBlock}
+            />
+          </ErrorBoundary>
+        ) : undefined
       }
       discussionSection={
         post?.id ? (

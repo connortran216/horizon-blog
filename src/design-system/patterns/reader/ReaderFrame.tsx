@@ -36,17 +36,29 @@ import { TOC } from './TOC'
 import type { ReaderHeading } from './reader.logic'
 
 export interface ReaderFrameProps extends Omit<ContentContainerProps, 'as' | 'children' | 'title'> {
-  /** Article identity: the back link, the Series label, the title. */
+  /** Interface identity: the back link and the topic line. Never in the post's language. */
   identity?: ReactNode
+  /** The post's own title, in the post's language. */
+  title?: ReactNode
   /** The opening metadata: author, date, reading time, topics. No feedback. */
   metadata?: ReactNode
   cover?: ReactNode
+  /**
+   * The language the post is written in (`en`, `vi`). It is declared only on the
+   * elements holding the post's own title, metadata, cover and prose: the
+   * interface around them (back link, contents, series, reactions, comments,
+   * related posts) stays in the document language.
+   * Leave it out when the language is not known.
+   */
+  lang?: string
   /** The prose. Usually a `Prose`. */
   children?: ReactNode
   /** Reading context for the Series this blog belongs to. */
   seriesContext?: ReactNode
   /** Reactions and sharing. After the prose, never before it. */
   feedback?: ReactNode
+  /** Who wrote this, at the end: after the feedback, before the conversation. */
+  authorBlock?: ReactNode
   discussion?: ReactNode
   related?: ReactNode
 
@@ -105,11 +117,14 @@ function ReaderStatePage({
 export const ReaderFrame = forwardRef<HTMLDivElement, ReaderFrameProps>(function ReaderFrame(
   {
     identity,
+    title,
     metadata,
     cover,
+    lang,
     children,
     seriesContext,
     feedback,
+    authorBlock,
     discussion,
     related,
     headings = [],
@@ -233,7 +248,12 @@ export const ReaderFrame = forwardRef<HTMLDivElement, ReaderFrameProps>(function
             gap={space[6]}
           >
             {identity ? <Box as="header">{identity}</Box> : null}
-            {metadata}
+            {title || metadata ? (
+              <Box lang={lang} display="flex" flexDirection="column" gap={space[6]}>
+                {title}
+                {metadata}
+              </Box>
+            ) : null}
 
             <Box display={{ base: 'block', [layoutBreakpoints.readerRail]: 'none' }}>
               <TOC
@@ -244,15 +264,18 @@ export const ReaderFrame = forwardRef<HTMLDivElement, ReaderFrameProps>(function
               />
             </Box>
 
-            {cover}
+            <Box lang={lang} display="flex" flexDirection="column" gap={space[6]}>
+              {cover}
 
-            <Box ref={contentRef} minW={0}>
-              {children}
+              <Box ref={contentRef} minW={0}>
+                {children}
+              </Box>
             </Box>
           </Box>
 
           {seriesContext}
           {feedback}
+          {authorBlock}
           {discussion}
           {related}
         </Box>

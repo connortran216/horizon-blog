@@ -86,6 +86,26 @@ describe('SEO URL policy', () => {
     );
   });
 
+  it('keeps / canonical with feed=for-you', () => {
+    for (const query of ['feed=for-you', 'feed=following', 'feed=']) {
+      expect(classifyRoute(new URL(`https://example.com/?${query}`))).toMatchObject({
+        kind: 'home',
+        indexing: 'noindex-follow',
+        canonicalPath: '/',
+      });
+    }
+  });
+
+  it('keeps /blog canonical with feed=following', () => {
+    for (const query of ['feed=following', 'feed=for-you&page=2', 'feed=following&topic=ai']) {
+      expect(classifyRoute(new URL(`https://example.com/blog?${query}`))).toMatchObject({
+        kind: 'archive',
+        indexing: 'noindex-follow',
+        canonicalPath: '/blog',
+      });
+    }
+  });
+
   it('consolidates filtered and tracking variants without indexing them', () => {
     expect(classifyRoute(new URL('https://example.com/blog?query=api&page=3'))).toMatchObject({
       kind: 'archive',
@@ -93,6 +113,13 @@ describe('SEO URL policy', () => {
       canonicalPath: '/blog',
       page: 3,
     });
+    for (const query of ['topic=engineering', 'language=vi&sort=most_read']) {
+      expect(classifyRoute(new URL(`https://example.com/blog?${query}`))).toMatchObject({
+        kind: 'archive',
+        indexing: 'noindex-follow',
+        canonicalPath: '/blog',
+      });
+    }
     expect(
       classifyRoute(new URL(`https://example.com${articlePath}?utm_source=test`)),
     ).toMatchObject({
@@ -325,6 +352,49 @@ describe('SEO URL policy', () => {
     }
   });
 
+  it('treats /notifications as private and noindex-nofollow', () => {
+    expect(classifyRoute(new URL('https://example.com/notifications'))).toEqual({
+      kind: 'private',
+      indexing: 'noindex-nofollow',
+      canonicalPath: undefined,
+    });
+  });
+
+  it('treats /notifications/ the same', () => {
+    expect(classifyRoute(new URL('https://example.com/notifications/'))).toMatchObject({
+      kind: 'private',
+      indexing: 'noindex-nofollow',
+    });
+  });
+
+  it('treats /profile/{name}/ai-agents as private and noindex-nofollow', () => {
+    for (const pathname of ['/profile/connor/ai-agents', '/profile/connor/ai-agents/']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`))).toMatchObject({
+        kind: 'private',
+        indexing: 'noindex-nofollow',
+      });
+    }
+  });
+
+  it('treats /blog-editor/published as private and noindex-nofollow', () => {
+    for (const pathname of ['/blog-editor/published', '/blog-editor/published/']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`))).toMatchObject({
+        kind: 'private',
+        indexing: 'noindex-nofollow',
+      });
+    }
+  });
+
+  it('treats /blog-editor/import as private and noindex-nofollow', () => {
+    for (const pathname of ['/blog-editor/import', '/blog-editor/import/']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`))).toMatchObject({
+        kind: 'private',
+        indexing: 'noindex-nofollow',
+        canonicalPath: undefined,
+      });
+    }
+  });
+
   it('marks private routes noindex and unknown or invalid routes missing', () => {
     for (const pathname of [
       '/login',
@@ -337,6 +407,10 @@ describe('SEO URL policy', () => {
       '/series/manage',
       '/series/manage/',
       '/admin/access',
+      '/admin/topics',
+      '/admin/anything',
+      '/admin/anything/nested/',
+      '/admin',
       '/profile/connor',
       '/analytics',
       '/analytics/blog/76',
@@ -345,6 +419,11 @@ describe('SEO URL policy', () => {
         kind: 'private',
         indexing: 'noindex-nofollow',
       });
+    }
+
+    // Only `/admin` itself and paths under `/admin/` are private; look-alikes are not.
+    for (const pathname of ['/administer', '/admin-tools', '/tags/admin']) {
+      expect(classifyRoute(new URL(`https://example.com${pathname}`)).kind).not.toBe('private');
     }
 
     for (const pathname of ['/blog/abc', '/authors/Bad Slug', '/blog?page=0', '/unknown']) {
@@ -367,5 +446,146 @@ describe('SEO URL policy', () => {
     expect(getSafeAssetPath('/tmp/dist', '/assets/app.js')).toBe('/tmp/dist/assets/app.js');
     expect(getSafeAssetPath('/tmp/dist', '/../secret')).toBeUndefined();
     expect(getSafeAssetPath('/tmp/dist', '/%2e%2e/secret')).toBeUndefined();
+  });
+});
+
+describe('SEO URL policy for topic pages', () => {
+  const at = (path) => classifyRoute(new URL(`https://example.com${path}`));
+
+  it('classifies a topic page and its pages', () => {
+    expect(at('/topics/engineering')).toEqual({
+      kind: 'topic',
+      slug: 'engineering',
+      page: 1,
+      indexing: 'index-follow',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/engineering?page=2')).toMatchObject({
+      kind: 'topic',
+      slug: 'engineering',
+      page: 2,
+      indexing: 'index-follow',
+      canonicalPath: '/topics/engineering?page=2',
+    });
+    expect(at('/topics/web-3')).toMatchObject({ kind: 'topic', slug: 'web-3' });
+  });
+
+  it('redirects a non-canonical spelling to the slug, keeping the query', () => {
+    expect(at('/topics/Engineering')).toEqual({
+      kind: 'topic-redirect',
+      indexing: 'noindex-nofollow',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/ENGINEERING?page=2')).toMatchObject({
+      kind: 'topic-redirect',
+      canonicalPath: '/topics/engineering?page=2',
+    });
+    expect(at('/topics/engineering/')).toMatchObject({
+      kind: 'topic-redirect',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/%65ngineering')).toMatchObject({
+      kind: 'topic-redirect',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/Engineering?page=0')).toMatchObject({ kind: 'not-found' });
+  });
+
+  it('builds every redirect from the slug, so it cannot leave the site', () => {
+    for (const path of ['/topics/Engineering', '/topics/ENGINEERING/', '/topics/%45ngineering?utm_source=x']) {
+      const { kind, canonicalPath } = at(path);
+      expect(kind).toBe('topic-redirect');
+      expect(canonicalPath).toMatch(/^\/topics\/engineering(\?[a-z0-9_=&]+)?$/);
+    }
+  });
+
+  it('is not found for anything that is not a slug, and for CR, LF and slashes', () => {
+    for (const path of [
+      '/topics/a%20b',
+      '/topics/a b',
+      '/topics/%2F%2Fevil.com',
+      '/topics//evil.com',
+      '/topics/%5C%5Cevil.com',
+      '/topics/\\\\evil.com',
+      '/topics/a%0D%0Ab',
+      '/topics/a%0Ab',
+      '/topics/a%00b',
+      '/topics/a--b',
+      '/topics/-a',
+      '/topics/100%',
+      '/topics/%ZZ',
+      '/topics/a%2Fb',
+      '/topics/a/b',
+      '/topics/%252F',
+      '/topics/caf%C3%A9',
+      '/topics',
+      '/topics/',
+      `/topics/${'a'.repeat(65)}`,
+    ]) {
+      // A path with a file extension is the existing `asset` kind (served from dist or
+      // 404); either way it is neither a topic nor a redirect, and it asks no backend.
+      const route = at(path);
+      expect(['not-found', 'asset'], path).toContain(route.kind);
+      expect(route.indexing).toBe('noindex-nofollow');
+      expect(route.canonicalPath).toBeUndefined();
+    }
+    expect(at(`/topics/${'a'.repeat(64)}`)).toMatchObject({ kind: 'topic' });
+  });
+
+  it('noindexes topic pages with extra query', () => {
+    expect(at('/topics/engineering?utm_source=x')).toMatchObject({
+      kind: 'topic',
+      indexing: 'noindex-follow',
+      canonicalPath: '/topics/engineering',
+    });
+    expect(at('/topics/engineering?page=2&q=x')).toMatchObject({
+      kind: 'topic',
+      indexing: 'noindex-follow',
+      canonicalPath: '/topics/engineering',
+    });
+  });
+
+  it('rejects an invalid topic page number', () => {
+    for (const search of ['?page=0', '?page=abc', '?page=1&page=2', '?page=-1']) {
+      expect(at(`/topics/engineering${search}`)).toMatchObject({ kind: 'not-found' });
+    }
+  });
+});
+
+describe('feed language policy', () => {
+  const feed = (search) => classifyRoute(new URL(`https://example.com/feed.xml${search}`));
+
+  it('classifies /feed.xml?lang=vi and en as language feeds', () => {
+    expect(feed('?lang=vi')).toMatchObject({
+      kind: 'feed',
+      language: 'vi',
+      indexing: 'noindex-nofollow',
+    });
+    expect(feed('?lang=en')).toMatchObject({ kind: 'feed', language: 'en' });
+  });
+
+  it('is not found for an unknown, uppercase, empty or repeated lang', () => {
+    for (const search of [
+      '?lang=fr',
+      '?lang=EN',
+      '?lang=',
+      '?lang=undefined',
+      '?lang=null',
+      '?lang=en&lang=vi',
+      '?lang=en&lang=en',
+      '?lang=%3Cscript%3E',
+      '?lang=en%20',
+      '?lang=en,vi',
+    ]) {
+      const route = feed(search);
+      expect(route.kind, search).toBe('not-found');
+      expect(route.language, search).toBeUndefined();
+    }
+  });
+
+  it('keeps /feed.xml without lang as the full feed and ignores other parameters', () => {
+    expect(feed('')).toMatchObject({ kind: 'feed', language: undefined });
+    expect(feed('?utm_source=x')).toMatchObject({ kind: 'feed', language: undefined });
+    expect(feed('?page=2')).toMatchObject({ kind: 'feed', language: undefined });
   });
 });

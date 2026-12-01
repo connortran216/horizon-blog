@@ -25,11 +25,16 @@ interface FeaturedStoryProps {
   post: BlogArchiveSummary
   /** The enclosing section's eyebrow and heading, for label de-duplication. */
   sectionLabels?: readonly string[]
+  /** Leave the topic kicker out - a topic's own page, where every card shares it. */
+  withTopic?: boolean
 }
 
-const FeaturedStory = ({ post, sectionLabels = [] }: FeaturedStoryProps) => {
+const FeaturedStory = ({ post, sectionLabels = [], withTopic = true }: FeaturedStoryProps) => {
   const coverMedia = useResolvedCoverMedia(post.featuredImage)
-  const summary = toPostSummary(post, coverMedia, { coverSizes: COVER_SIZES })
+  const summary = toPostSummary(post, coverMedia, {
+    coverSizes: COVER_SIZES,
+    withTopic,
+  })
 
   return (
     <FeaturedStoryPattern

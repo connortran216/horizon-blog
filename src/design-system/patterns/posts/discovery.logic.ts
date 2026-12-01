@@ -28,8 +28,39 @@ export interface FilterState {
 
 export const emptyFilterState: FilterState = { query: '', selectedTags: [] }
 
-export function hasActiveFilters(state: FilterState): boolean {
-  return state.query.trim().length > 0 || state.selectedTags.length > 0
+export interface FilterFacetOption {
+  readonly value: string
+  readonly label: string
+}
+
+/**
+ * One select that narrows the list - Topic, Language. Its first option is the default ("Any
+ * topic"): while the value is that option the facet is not a filter, draws no chip and does not
+ * count towards "Clear all filters".
+ */
+export interface FilterFacet {
+  readonly id: string
+  /** The select's accessible name. Visually hidden, as the sort select's is. */
+  readonly label: string
+  readonly value: string
+  readonly options: readonly FilterFacetOption[]
+  /** The active chip's text. Falls back to the selected option's label. */
+  readonly chipLabel?: string
+  /** The accessible name of the chip's remove button. Names the filter it removes. */
+  readonly removeLabel?: string
+}
+
+/** True while the facet is narrowing the list: its value is not the first option. */
+export function isFacetActive(facet: FilterFacet): boolean {
+  const fallback = facet.options[0]?.value
+
+  return fallback !== undefined && facet.value !== fallback
+}
+
+export function hasActiveFilters(state: FilterState, facets: readonly FilterFacet[] = []): boolean {
+  return (
+    state.query.trim().length > 0 || state.selectedTags.length > 0 || facets.some(isFacetActive)
+  )
 }
 
 /**
@@ -68,13 +99,13 @@ export function clearAllFilters(): FilterState {
   return emptyFilterState
 }
 
-export type ActiveFilterKind = 'query' | 'tag'
+export type ActiveFilterKind = 'query' | 'tag' | 'facet'
 
 export interface ActiveFilterChip {
   readonly key: string
   readonly kind: ActiveFilterKind
   readonly label: string
-  /** The value the caller passes back to `removeFilterTag` / `clearQuery`. */
+  /** The value the caller passes back to `removeFilterTag` / `clearQuery`; the facet's `id` for a facet. */
   readonly value: string
   /** Accessible name of the chip's remove button. Never a bare "x". */
   readonly removeLabel: string
@@ -86,7 +117,10 @@ export interface ActiveFilterChip {
  * The search term comes first because it is the strongest filter and the one a
  * reader is most likely to have forgotten about after scrolling.
  */
-export function activeFilterChips(state: FilterState): ActiveFilterChip[] {
+export function activeFilterChips(
+  state: FilterState,
+  facets: readonly FilterFacet[] = [],
+): ActiveFilterChip[] {
   const chips: ActiveFilterChip[] = []
   const query = state.query.trim()
 
@@ -106,7 +140,24 @@ export function activeFilterChips(state: FilterState): ActiveFilterChip[] {
       kind: 'tag',
       label: `#${tag}`,
       value: tag,
-      removeLabel: `Remove the ${tag} topic filter`,
+      removeLabel: `Remove the ${tag} tag filter`,
+    })
+  }
+
+  for (const facet of facets) {
+    if (!isFacetActive(facet)) continue
+
+    const label =
+      facet.chipLabel ??
+      facet.options.find((option) => option.value === facet.value)?.label ??
+      facet.value
+
+    chips.push({
+      key: `facet:${facet.id}`,
+      kind: 'facet',
+      label,
+      value: facet.id,
+      removeLabel: facet.removeLabel ?? `Remove the ${label} filter`,
     })
   }
 
@@ -167,9 +218,12 @@ export function filterResultSummary(
 }
 
 /** The sentence an `EmptyState` shows when the filters match nothing. */
-export function noResultsNextAction(state: FilterState): string {
-  return hasActiveFilters(state)
-    ? 'Try a broader phrase, or clear the topic filters.'
+export function noResultsNextAction(
+  state: FilterState,
+  facets: readonly FilterFacet[] = [],
+): string {
+  return hasActiveFilters(state, facets)
+    ? 'Try a broader phrase, or clear the filters.'
     : 'New writing appears here as it is published.'
 }
 

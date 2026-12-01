@@ -1,12 +1,12 @@
 /**
  * Horizon Design System v2 - discovery controls.
  *
- * Search, sort, topic chips and the row of filters currently in force. It is
+ * Search, sort, tag chips and the row of filters currently in force. It is
  * fully controlled: this pattern holds no state, so a page can drive it from a
  * query string and a back button lands the reader on the filters they left.
  *
  * The active-filter row is not decoration. A reader who has scrolled past the
- * topic chips has no other way to find out why the results look thin, and a
+ * tag chips has no other way to find out why the results look thin, and a
  * remove button labelled "x" tells a screen-reader user nothing about which
  * filter it removes - so every chip's remove control carries the filter's own
  * words. `discovery.logic.ts` builds those labels.
@@ -26,6 +26,7 @@ import {
   activeFilterChips,
   filterBarStatus,
   hasActiveFilters,
+  type FilterFacet,
   type FilterState,
   type FilterTag,
 } from './discovery.logic'
@@ -37,10 +38,10 @@ export interface FilterSortOption {
 
 export interface FilterBarProps extends Omit<BoxProps, 'onChange' | 'children'> {
   state: FilterState
-  /** The topics offered as chips. Usually the most-used tags. */
+  /** The tags offered as chips. Usually the most-used tags. */
   tags: readonly FilterTag[]
   isLoading?: boolean
-  /** Why the topic list could not be loaded. The chips are replaced, not hidden. */
+  /** Why the tag list could not be loaded. The chips are replaced, not hidden. */
   error?: string | null
   onRetry?: () => void
   onQueryChange: (query: string) => void
@@ -54,6 +55,16 @@ export interface FilterBarProps extends Omit<BoxProps, 'onChange' | 'children'> 
   sortOptions?: readonly FilterSortOption[]
   sortValue?: string
   onSortChange?: (value: string) => void
+  /**
+   * Why the sort cannot be changed right now. When set, the sort select is disabled and this text
+   * is its description.
+   */
+  sortDisabledHint?: string
+  /** Selects that narrow the list - Topic, Language - drawn beside the sort select. */
+  facets?: readonly FilterFacet[]
+  onFacetChange?: (id: string, value: string) => void
+  /** Called from a facet's active chip. */
+  onRemoveFacet?: (id: string) => void
   /** The result count line, when the page has one. */
   summary?: ReactNode
 }
@@ -73,18 +84,22 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
     onClearQuery,
     onClearAll,
     searchLabel = 'Search blogs',
-    searchPlaceholder = 'Search a question, a topic, an idea',
+    searchPlaceholder = 'Search a question, a tag, an idea',
     sortOptions,
     sortValue,
     onSortChange,
+    sortDisabledHint,
+    facets = [],
+    onFacetChange,
+    onRemoveFacet,
     summary,
     ...rest
   },
   ref,
 ) {
   const status = filterBarStatus({ isLoading, error, tagCount: tags.length })
-  const chips = activeFilterChips(state)
-  const showClearAll = hasActiveFilters(state)
+  const chips = activeFilterChips(state, facets)
+  const showClearAll = hasActiveFilters(state, facets)
 
   return (
     <Box
@@ -143,9 +158,33 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
           </Box>
         </Box>
 
+        {facets.map((facet) => (
+          <Box key={facet.id} flex="0 1 200px" minW={0}>
+            <Field label={facet.label} labelHidden>
+              <Select
+                value={facet.value}
+                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                  onFacetChange?.(facet.id, event.target.value)
+                }
+              >
+                {facet.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </Box>
+        ))}
+
         {sortOptions && sortOptions.length > 0 ? (
-          <Box flex="0 1 200px">
-            <Field label="Sort blogs" labelHidden>
+          <Box flex="0 1 200px" minW={0}>
+            <Field
+              label="Sort blogs"
+              labelHidden
+              hint={sortDisabledHint}
+              isDisabled={sortDisabledHint !== undefined}
+            >
               <Select
                 value={sortValue}
                 onChange={(event: ChangeEvent<HTMLSelectElement>) =>
@@ -164,11 +203,11 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
       </Box>
 
       <Box display="flex" flexDirection="column" gap={space[2]}>
-        <Eyebrow as="p">Topics</Eyebrow>
+        <Eyebrow as="p">Tags</Eyebrow>
 
         {status === 'error' ? (
-          <ErrorState failedAction="load the topic list" align="start">
-            {onRetry ? <RetryAction failedAction="load the topic list" onRetry={onRetry} /> : null}
+          <ErrorState failedAction="load the tag list" align="start">
+            {onRetry ? <RetryAction failedAction="load the tag list" onRetry={onRetry} /> : null}
           </ErrorState>
         ) : null}
 
@@ -176,9 +215,9 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
           <Box display="flex" flexWrap="wrap" gap={space[2]}>
             {Array.from({ length: SKELETON_CHIP_COUNT }, (_, index) => (
               <Skeleton
-                key={`topic-skeleton-${index}`}
+                key={`tag-skeleton-${index}`}
                 shape={{ shape: 'block', height: 8, width: '88px' }}
-                label={index === 0 ? 'the topic list' : undefined}
+                label={index === 0 ? 'the tag list' : undefined}
               />
             ))}
           </Box>
@@ -209,7 +248,11 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
                 label={chip.removeLabel}
                 icon={<FiX />}
                 size="sm"
-                onClick={() => (chip.kind === 'query' ? onClearQuery() : onRemoveTag(chip.value))}
+                onClick={() => {
+                  if (chip.kind === 'query') onClearQuery()
+                  else if (chip.kind === 'facet') onRemoveFacet?.(chip.value)
+                  else onRemoveTag(chip.value)
+                }}
               />
             </Box>
           ))}

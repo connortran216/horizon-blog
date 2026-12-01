@@ -17,7 +17,7 @@
  * bordered boxes with their own radii) are now the system's feedback states.
  */
 
-import { Box, Link as ChakraLink } from '@chakra-ui/react'
+import { Box, Link as ChakraLink, VisuallyHidden } from '@chakra-ui/react'
 import { Link as RouterLink, useLocation } from 'react-router-dom'
 
 import {
@@ -36,6 +36,7 @@ import {
 } from '../../../design-system'
 import { space } from '../../../theme/tokens'
 import { useAuth } from '../../../context/AuthContext'
+import { COMMENTS_UPDATED_TEXT } from '../commentRemoval.logic'
 import { useBlogComments } from '../useBlogComments'
 import CommentComposer from './CommentComposer'
 import CommentThread from './CommentThread'
@@ -89,6 +90,11 @@ const CommentSection = ({ postId }: CommentSectionProps) => {
             <Text as="p" recipe="metadata">
               {countLabel}
             </Text>
+            {discussion?.canManageComments ? (
+              <Text as="p" recipe="metadata">
+                You can remove comments on this post.
+              </Text>
+            ) : null}
           </Stack>
 
           {discussion?.canManageComments ? (
@@ -106,7 +112,26 @@ const CommentSection = ({ postId }: CommentSectionProps) => {
           ) : null}
         </Stack>
 
-        {comments.mutationError ? (
+        <VisuallyHidden role="status" aria-live="polite">
+          {comments.mutationError?.action === 'remove' &&
+          comments.mutationError.kind === 'gone' &&
+          comments.mutationError.reloaded === true
+            ? COMMENTS_UPDATED_TEXT
+            : ''}
+        </VisuallyHidden>
+
+        {comments.mutationError?.action === 'remove' ? (
+          <FeedbackSurface
+            tone={
+              comments.mutationError.kind === 'already-removed' ||
+              comments.mutationError.kind === 'gone'
+                ? 'empty'
+                : 'error'
+            }
+            headline={comments.mutationError.message}
+            align="start"
+          />
+        ) : comments.mutationError ? (
           <FeedbackSurface
             tone="error"
             headline="That comment could not be saved"

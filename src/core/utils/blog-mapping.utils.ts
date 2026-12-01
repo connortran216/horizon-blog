@@ -3,8 +3,11 @@ import {
   BlogPostSummary,
   BlogStatus,
   PublicPostRecord,
+  PostTopicRef,
   PublicPostSummaryRecord,
 } from '../types/blog.types'
+import { normalizePostLanguage } from './post-language.mjs'
+import { isTopicSlug } from './public-topic-path.mjs'
 import { buildExcerptFromMarkdown, extractPreviewText } from './markdown-preview.utils'
 
 const DEFAULT_EXCERPT_LENGTH = 150
@@ -32,6 +35,20 @@ export function extractFirstImageFromMarkdown(content: string): string | undefin
   return undefined
 }
 
+/**
+ * The image a card shows for a full post record: the chosen cover (`media://{id}`) when
+ * the record has a valid one, else the first image of the Markdown.
+ */
+export function coverReferenceFor(record: {
+  cover_media_id?: number | null
+  content_markdown: string
+}): string | undefined {
+  const id = record.cover_media_id
+  if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) return `media://${id}`
+
+  return extractFirstImageFromMarkdown(record.content_markdown)
+}
+
 export function calculateReadingTime(
   content: string,
   wordsPerMinute: number = DEFAULT_WORDS_PER_MINUTE,
@@ -45,6 +62,16 @@ export function generateMarkdownExcerpt(
   maxLength: number = DEFAULT_EXCERPT_LENGTH,
 ): string {
   return buildExcerptFromMarkdown(content, maxLength)
+}
+
+/** A topic reference, or null when the API sent none or a malformed one. */
+export function normalizeTopicRef(value: unknown): PostTopicRef | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { id, slug, name } = value as Record<string, unknown>
+  if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) return null
+  if (!isTopicSlug(slug)) return null
+  if (typeof name !== 'string' || !name.trim()) return null
+  return { id, slug, name }
 }
 
 export function mapApiPostToSummary(
@@ -67,11 +94,13 @@ export function mapApiPostToSummary(
     updatedAt: post.updated_at,
     readingTime: calculateReadingTime(post.content_markdown, wordsPerMinute),
     tags: post.tags?.map((tag) => tag.name) || [],
-    featuredImage: extractFirstImageFromMarkdown(post.content_markdown),
+    featuredImage: coverReferenceFor(post),
     status: post.status as BlogStatus,
     slug: post.id.toString(),
     publishedAt: post.published_at ?? null,
     scheduledPublishAt: post.scheduled_publish_at ?? null,
+    topic: normalizeTopicRef(post.topic),
+    language: normalizePostLanguage(post.language),
   }
 }
 
@@ -93,6 +122,8 @@ export function mapApiPostSummaryToBlogSummary(post: PublicPostSummaryRecord): B
     status: post.status as BlogStatus,
     slug: post.id.toString(),
     publishedAt: post.published_at ?? null,
+    topic: normalizeTopicRef(post.topic),
+    language: normalizePostLanguage(post.language),
     series: post.series
       ? {
           id: post.series.id,

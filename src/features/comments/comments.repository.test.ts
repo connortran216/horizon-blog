@@ -143,4 +143,17 @@ describe('comments repository', () => {
       statusCode: 409,
     })
   })
+
+  it('passes Retry-After through on a 429', async () => {
+    const http = new FakeHttpClient()
+    http.error = new ApiError('slow down', 429, 7000)
+    const repository = new ApiCommentsRepository(http)
+
+    await expect(repository.removeComment(76, 4)).resolves.toEqual({
+      success: false,
+      error: 'slow down',
+      statusCode: 429,
+      retryAfterMs: 7000,
+    })
+  })
 })

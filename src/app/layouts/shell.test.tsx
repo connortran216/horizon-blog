@@ -297,6 +297,30 @@ describe('the site header (Navbar)', () => {
   })
 })
 
+describe('account menu Topics entry', () => {
+  it.each([
+    ['roles:assign only', ['roles:assign'], false],
+    ['content:manage:any only', ['content:manage:any'], false],
+    ['taxonomy:manage', ['taxonomy:manage'], true],
+  ])(
+    'lists Topics in the account menu only for taxonomy:manage (%s)',
+    (_name, permissions, listed) => {
+      authState.user = {
+        id: 1,
+        username: 'reader',
+        authorization: { role: 'member', permissions },
+      } as unknown as User
+
+      try {
+        const html = render(<Navbar />)
+        expect(html.includes('href="/admin/topics"')).toBe(listed)
+      } finally {
+        authState.user = null
+      }
+    },
+  )
+})
+
 describe('mobile menu Escape handling (navbar.logic)', () => {
   // The Navbar component wires this straight to a `keydown` listener that
   // only exists while the menu is open (see Navbar.tsx); what is tested here
@@ -324,5 +348,191 @@ describe('writeEntryPath', () => {
     expect(writeEntryPath({ signedIn: true, canWrite: false })).toBe('/write')
     expect(writeEntryPath({ signedIn: false, canWrite: false })).toBe('/write')
     expect(writeEntryPath({ signedIn: false, canWrite: true })).toBe('/write')
+  })
+})
+
+describe('the language order control in the header', () => {
+  it('hides the language order button below sm and shows it from sm', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const tag = html.match(/<button[^>]*aria-label="Language order: Both languages"[^>]*>/)?.[0]
+    expect(tag).toBeDefined()
+    const cls = tag!
+      .match(/class="([^"]+)"/)![1]
+      .split(' ')
+      .find((t) => t.startsWith('css-'))!
+    const rules = rulesForClass(html, cls)
+
+    // Not in the 320px bar (it is in the mobile menu); shown from `sm`.
+    expect(rules).toContain('display:none')
+    expect(rules).toContain('display:inline-flex')
+    expect(rules).toContain('min-width:44px')
+    expect(rules).toContain('min-height:44px')
+  })
+
+  it('shows the short label only from xl, icon-only below', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const label = html.match(/<span class="(css-[a-z0-9]+)">Both<\/span>/)?.[1]
+    expect(label).toBeDefined()
+    // Hidden by default, shown inline from xl (1169px), and not from lg (1001px).
+    expect(rulesForClass(html, label!)).toContain('display:none')
+    expect(html).toMatch(
+      new RegExp(`@media screen and \\(min-width: 1169px\\)\\{\\.${label}\\{display:inline;\\}\\}`),
+    )
+    expect(html).not.toMatch(
+      new RegExp(`@media screen and \\(min-width: 1001px\\)\\{\\.${label}\\{`),
+    )
+  })
+
+  it('drops the lowest-priority site link from the bar between sm and lg', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const contact = html.match(/<a class="(css-[a-z0-9]+)" href="\/contact">Contact<\/a>/)?.[1]
+    const blog = html.match(/<a class="(css-[a-z0-9]+)" href="\/blog">Blog<\/a>/)?.[1]
+    expect(contact).toBeDefined()
+    // Contact is hidden until lg; Blog (like Home and About) stays from sm.
+    expect(contact).not.toBe(blog)
+    expect(rulesForClass(html, contact!)).toContain('display:none')
+    expect(html).toMatch(
+      new RegExp(
+        `@media screen and \\(min-width: 1001px\\)\\{\\.${contact}\\{display:[^}]*inline-flex`,
+      ),
+    )
+  })
+
+  it('sits before the theme toggle in the right group', () => {
+    const html = render(<Navbar />)
+
+    const language = html.indexOf('aria-label="Language order: Both languages"')
+    const theme = html.search(/aria-label="[^"]*(?:dark|light)[^"]*"/i)
+    expect(language).toBeGreaterThan(-1)
+    expect(theme).toBeGreaterThan(language)
+  })
+})
+
+describe('the language order control for signed-in readers', () => {
+  it('moves into the account menu and leaves the header bar', () => {
+    authState.user = { id: 1, username: 'reader' } as unknown as User
+    try {
+      const html = render(<Navbar />)
+
+      expect(html).not.toContain('aria-label="Language order: Both languages"')
+      expect(html).toContain('Language order')
+      expect(html).toContain('English first')
+      expect(html).not.toContain('Your choice is saved in this browser.')
+    } finally {
+      authState.user = null
+    }
+  })
+
+  it('stays in the header for guests', () => {
+    authState.user = null
+    expect(render(<Navbar />)).toContain('aria-label="Language order: Both languages"')
+  })
+})
+
+describe('the notifications bell in the header', () => {
+  const signedIn = { id: 1, username: 'reader' } as unknown as User
+  const bellTag = (html: string) => html.match(/<a [^>]*href="\/notifications"[^>]*>/)?.[0]
+
+  it('shows the bell only to a signed-in reader and only from sm', () => {
+    authState.user = null
+    expect(render(<Navbar />)).not.toContain('aria-label="Notifications')
+
+    authState.user = signedIn
+    try {
+      const html = render(<Navbar />)
+      const tag = bellTag(html)
+
+      expect(tag).toBeDefined()
+      expect(tag).toContain('aria-label="Notifications"')
+      const cls = tag!
+        .match(/class="([^"]+)"/)![1]
+        .split(' ')
+        .find((token) => token.startsWith('css-'))!
+      const escaped = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const base = html.match(new RegExp(`(?<!\\{)\\.${escaped}\\{[^}]*\\}`))?.[0] ?? ''
+      const media =
+        html.match(
+          new RegExp(`@media screen and \\(min-width: 681px\\)\\{\\.${escaped}\\{[^}]*\\}\\}`),
+        )?.[0] ?? ''
+
+      // Not in the bar below sm (the menu button carries the dot); inline-flex only from sm.
+      expect(base).toContain('display:none')
+      expect(base).not.toContain('display:inline-flex')
+      expect(base).toContain('min-width:44px')
+      expect(base).toContain('min-height:44px')
+      expect(media).toContain('display:inline-flex')
+    } finally {
+      authState.user = null
+    }
+  })
+
+  it('places the bell after Write and before the account menu', () => {
+    authState.user = signedIn
+    try {
+      const html = render(<Navbar />)
+      const write = html.indexOf('href="/write"')
+      const bell = html.indexOf('href="/notifications"')
+      const account = html.indexOf('aria-label="Account menu for reader"')
+
+      expect(write).toBeGreaterThan(-1)
+      expect(bell).toBeGreaterThan(write)
+      expect(account).toBeGreaterThan(bell)
+    } finally {
+      authState.user = null
+    }
+  })
+})
+
+describe('the search control in the header', () => {
+  it('hides the search button below sm and shows it from sm', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const tag = html.match(/<button[^>]*aria-label="Search Horizon"[^>]*>/)?.[0]
+    expect(tag).toBeDefined()
+    const cls = tag!
+      .match(/class="([^"]+)"/)![1]
+      .split(' ')
+      .find((t) => t.startsWith('css-'))!
+    const rules = rulesForClass(html, cls)
+
+    // Not in the 320px bar (it is the first thing in the mobile menu); shown from `sm`.
+    expect(rules).toContain('display:none')
+    expect(rules).toContain('display:inline-flex')
+    expect(rules).toContain('min-width:44px')
+    expect(rules).toContain('min-height:44px')
+    expect(tag).toContain('aria-expanded="false"')
+  })
+
+  it('sits first in the right group, before the language order button', () => {
+    const html = render(<Navbar />)
+
+    const search = html.indexOf('aria-label="Search Horizon"')
+    const language = html.indexOf('aria-label="Language order: Both languages"')
+    expect(search).toBeGreaterThan(-1)
+    expect(language).toBeGreaterThan(search)
+  })
+
+  it('drops About from the bar from sm up to and including 830px to make room for it', () => {
+    authState.user = null
+    const html = render(<Navbar />)
+
+    const about = html.match(/<a class="(css-[a-z0-9]+)" href="\/about">About<\/a>/)?.[1]
+    const blog = html.match(/<a class="(css-[a-z0-9]+)" href="\/blog">Blog<\/a>/)?.[1]
+    expect(about).toBeDefined()
+    // About is hidden until 831px (so through 830px); Blog and Home stay from sm.
+    expect(about).not.toBe(blog)
+    expect(rulesForClass(html, about!)).toContain('display:none')
+    expect(html).toMatch(
+      new RegExp(
+        `@media screen and \\(min-width: 831px\\)\\{\\.${about}\\{display:[^}]*inline-flex`,
+      ),
+    )
   })
 })

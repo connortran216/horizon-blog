@@ -1026,6 +1026,144 @@
 }
 
 /* =========================================
+   Embeds (YouTube player, link card)
+   ========================================= */
+
+/*
+ * A reading surface never shows the tools row of an embed: no language label,
+ * no Copy and no toggle to the fence text. The block itself is a player or a
+ * card, not a listing.
+ */
+.crepe-editor-wrapper[data-readonly='true'] .milkdown-code-block:has(.horizon-embed) .tools {
+  display: none !important;
+}
+
+/* An invalid block says nothing to a reader, and never shows its raw text. */
+.crepe-editor-wrapper[data-readonly='true'] .milkdown-code-block:has(.horizon-embed--invalid) {
+  display: none;
+}
+
+.crepe-editor-wrapper[data-readonly='true']
+  .milkdown-code-block:has(.horizon-embed)
+  .codemirror-host:not(.hidden)
+  + .preview-panel {
+  display: none;
+}
+
+/* The preview clips overflow for wide diagrams; a card's focus ring must not be clipped. */
+.crepe-editor-wrapper .milkdown-code-block .preview-panel .preview:has(> .horizon-embed) {
+  overflow: visible;
+  padding: 0.25rem;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-embed--video {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-embed--video iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: var(--crepe-media-radius);
+  background: var(--crepe-code-bg);
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-embed__watch {
+  align-self: flex-start;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  color: var(--crepe-link);
+  font-size: 0.875rem;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-embed__note {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--crepe-border);
+  border-radius: var(--crepe-media-radius);
+  background: var(--crepe-bg-secondary);
+  color: var(--crepe-text-secondary);
+  font-size: 0.875rem;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-link-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  overflow: hidden;
+  border: 1px solid var(--crepe-border);
+  border-radius: var(--crepe-media-radius);
+  background: var(--crepe-bg-secondary);
+  color: var(--crepe-text-primary);
+  text-decoration: none;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-link-card:hover {
+  border-color: var(--crepe-accent-primary);
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-link-card__image {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: 200px;
+  aspect-ratio: 1.91 / 1;
+  object-fit: cover;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-link-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-link-card__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-link-card__description {
+  color: var(--crepe-text-secondary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.crepe-editor-wrapper .milkdown-code-block .horizon-link-card__site {
+  color: var(--crepe-text-tertiary);
+  font-size: 0.75rem;
+}
+
+@media (min-width: 480px) {
+  .crepe-editor-wrapper .milkdown-code-block .horizon-link-card {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .crepe-editor-wrapper .milkdown-code-block .horizon-link-card__image {
+    width: 40%;
+    max-width: 40%;
+    flex: none;
+    aspect-ratio: auto;
+  }
+
+  .crepe-editor-wrapper .milkdown-code-block .horizon-link-card__body {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* =========================================
    Responsive Design
    ========================================= */
 

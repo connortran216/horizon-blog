@@ -53,7 +53,18 @@ export const samplePost: PostSummary = {
     author: sampleAuthor,
     publishedAt: '2026-08-14T09:00:00.000Z',
     readingMinutes: 9,
+    language: 'en',
   },
+}
+
+/** A Vietnamese post: the language label reads "Vietnamese" and the title carries `lang="vi"`. */
+export const samplePostInVietnamese: PostSummary = {
+  ...samplePost,
+  id: 'sample-post-vi',
+  href: '/blog/sample-post-vi',
+  title: 'Sample bai viet: mot yeu cau tim thay may chu nhu the nao',
+  excerpt: 'Sample excerpt in Vietnamese: hanh trinh cua mot yeu cau tu trinh duyet den may chu.',
+  metadata: { ...samplePost.metadata, language: 'vi' },
 }
 
 /** Long title, long excerpt, diacritics. The clamping and wrapping case. */
@@ -94,7 +105,7 @@ export const samplePostWithoutMedia: PostSummary = {
 export const samplePostWithManyTags: PostSummary = {
   id: 'sample-post-4',
   href: '/blog/sample-post-4',
-  title: 'Sample post with a great many topics',
+  title: 'Sample post with a great many tags',
   excerpt: 'Sample excerpt for the topic overflow case.',
   cover: { src: samplePlate('SAMPLE'), alt: 'Sample placeholder artwork' },
   tags: [
@@ -122,7 +133,7 @@ export const samplePostWithLinkedTags: PostSummary = {
   ...samplePostWithManyTags,
   id: 'sample-post-linked-tags',
   href: '/blog/sample-post-linked-tags',
-  title: 'Sample post with linked topics',
+  title: 'Sample post with linked tags',
   tagHrefs: {
     python: '/tags/python',
     django: '/tags/django',
@@ -136,6 +147,15 @@ export const samplePostWithLinkedTags: PostSummary = {
     ci: '/tags/ci',
     performance: '/tags/performance',
   },
+}
+
+/** A post that belongs to a topic, so the topic kicker shows above the title. */
+export const samplePostWithTopic: PostSummary = {
+  ...samplePost,
+  id: 'sample-post-with-topic',
+  href: '/blog/sample-post-with-topic',
+  title: 'Sample post with a topic',
+  topic: { name: 'Engineering', href: '/topics/engineering' },
 }
 
 /** Part of a Series, so the Series line appears in the metadata row. */

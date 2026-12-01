@@ -134,6 +134,62 @@ describe('BlogReaderFrame', () => {
     expect(markup).not.toContain('On this page')
   })
 
+  it('renders the author action after View archive', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={post}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="Back"
+        authorArchivePath="/authors/horizon-author"
+        authorAction={<button type="button">Follow action</button>}
+      />,
+    )
+
+    expect(markup.indexOf('View archive')).toBeGreaterThan(-1)
+    expect(markup.indexOf('Follow action')).toBeGreaterThan(markup.indexOf('View archive'))
+    expect(markup.indexOf('Follow action')).toBeLessThan(markup.indexOf('Loading the article'))
+  })
+
+  it('renders no author action when none is given', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={post}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="Back"
+        authorArchivePath="/authors/horizon-author"
+      />,
+    )
+
+    expect(markup).not.toContain('Follow action')
+  })
+
+  it('passes the author section into the frame after reactions', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={post}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="Back"
+        interactionSection={<button type="button">Heart action</button>}
+        authorSection={<section>Author section</section>}
+        discussionSection={<section>Discussion goes here</section>}
+      />,
+    )
+
+    const heart = markup.indexOf('Heart action')
+    const author = markup.indexOf('Author section')
+    const discussion = markup.indexOf('Discussion goes here')
+
+    expect(heart).toBeGreaterThan(-1)
+    expect(author).toBeGreaterThan(heart)
+    expect(discussion).toBeGreaterThan(author)
+  })
+
   it('shows public blog tags in the reader header', () => {
     const markup = render(
       <BlogReaderFrame
@@ -408,5 +464,132 @@ describe('BlogReaderFrame', () => {
     expect(markup).toContain('<h1')
     expect(markup).toContain('This blog did not load')
     expect(markup).toContain('href="/blog"')
+  })
+
+  it('links the topic above the title', () => {
+    const markup = render(
+      <BlogReaderFrame
+        post={{ ...post, topic: { id: 3, slug: 'engineering', name: 'Engineering' } }}
+        loading={false}
+        resolvedContent="Body content"
+        onBack={() => undefined}
+        backLabel="View archive"
+      />,
+    )
+
+    const link = markup.indexOf('href="/topics/engineering"')
+
+    expect(link).toBeGreaterThan(-1)
+    expect(markup).toContain('aria-label="Topic: Engineering"')
+    expect(link).toBeLessThan(markup.indexOf('<h1'))
+  })
+
+  it('renders no topic line for a post without one', () => {
+    for (const topic of [undefined, null, { id: 1, slug: 'Bad Slug', name: 'Bad' }]) {
+      const markup = render(
+        <BlogReaderFrame
+          post={{ ...post, topic }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="View archive"
+        />,
+      )
+
+      expect(markup).not.toContain('/topics/')
+      expect(markup).not.toContain('Topic:')
+    }
+  })
+
+  it('declares the post language on the article', () => {
+    for (const language of ['vi', 'en'] as const) {
+      const markup = render(
+        <BlogReaderFrame
+          post={{ ...post, language }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="View archive"
+        />,
+      )
+
+      expect(markup).not.toMatch(/<article[^>]*\slang=/)
+      expect(markup).toMatch(
+        new RegExp(`<div[^>]*\\slang="${language}"[^>]*>(<style[^>]*>[^<]*</style>)*<h1`),
+      )
+      expect(markup.match(/\slang="/g)).toHaveLength(2)
+    }
+  })
+
+  it('declares nothing for a post with no language', () => {
+    for (const language of [undefined, null]) {
+      const markup = render(
+        <BlogReaderFrame
+          post={{ ...post, language }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="View archive"
+        />,
+      )
+
+      expect(markup).not.toContain(' lang=')
+      expect(markup).not.toMatch(/lang="(null|unknown|undefined)"/)
+    }
+  })
+
+  describe('the original source line', () => {
+    const renderWith = (original_url: string | null | undefined) =>
+      render(
+        <BlogReaderFrame
+          post={{ ...post, original_url }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="Back"
+        />,
+      )
+    const anchorFor = (markup: string, href: string) =>
+      markup.match(
+        new RegExp(`<a [^>]*href="${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`),
+      )?.[0]
+
+    it('shows First published at the host with nofollow noopener noreferrer', () => {
+      const markup = renderWith('https://www.dev.to/me/original-post?x=1')
+      const anchor = anchorFor(markup, 'https://www.dev.to/me/original-post?x=1')
+
+      const text = markup.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, '')
+      expect(text).toContain('First published at dev.to (opens in a new tab)')
+      expect(anchor).toMatch(/^<a /)
+      expect(anchor).toContain('rel="nofollow noopener noreferrer"')
+      expect(anchor).toContain('target="_blank"')
+      // After the tags in the opening metadata, before the prose.
+      expect(markup.indexOf('First published at')).toBeGreaterThan(markup.indexOf('Blog tags'))
+      expect(markup.indexOf('First published at')).toBeLessThan(
+        markup.indexOf('Loading the article'),
+      )
+    })
+
+    it.each([
+      'javascript:alert(1)',
+      'data:text/html,x',
+      '/relative/path',
+      'https://user:pw@dev.to/a',
+      'ftp://dev.to/a',
+      null,
+      undefined,
+      '',
+    ])('renders nothing for %s', (value) => {
+      const markup = renderWith(value)
+
+      expect(markup).not.toContain('First published at')
+      expect(markup).not.toContain('nofollow')
+    })
+
+    it('renders nothing for a 2049-character address', () => {
+      const long = `https://dev.to/${'a'.repeat(2049 - 'https://dev.to/'.length)}`
+
+      expect(renderWith(long)).not.toContain('First published at')
+    })
   })
 })
