@@ -186,7 +186,7 @@ describe('BlogReaderFrame', () => {
     expect(markup).not.toContain('Follow action')
   })
 
-  it('passes the author section into the frame after reactions', () => {
+  it('puts the discussion after the reactions', () => {
     const markup = render(
       <BlogReaderFrame
         post={post}
@@ -195,18 +195,13 @@ describe('BlogReaderFrame', () => {
         onBack={() => undefined}
         backLabel="Back"
         interactionSection={<button type="button">Heart action</button>}
-        authorSection={<section>Author section</section>}
         discussionSection={<section>Discussion goes here</section>}
       />,
     )
 
     const heart = markup.indexOf('Heart action')
-    const author = markup.indexOf('Author section')
-    const discussion = markup.indexOf('Discussion goes here')
-
     expect(heart).toBeGreaterThan(-1)
-    expect(author).toBeGreaterThan(heart)
-    expect(discussion).toBeGreaterThan(author)
+    expect(markup.indexOf('Discussion goes here')).toBeGreaterThan(heart)
   })
 
   it('shows public blog tags in the reader header', () => {

@@ -33,7 +33,6 @@ vi.mock('../../follow/follow.api', async (importOriginal) => ({
 
 const service = vi.hoisted(() => ({
   getPublicAuthorProfile: vi.fn(),
-  getPublicAuthorPosts: vi.fn(),
   getRelatedPosts: vi.fn().mockResolvedValue([]),
   invalidatePublicAuthorProfile: vi.fn(),
 }))
@@ -110,12 +109,7 @@ describe('BlogDetailPage follow button', () => {
     api.followApi.follow
       .mockReset()
       .mockResolvedValue({ user_id: 1, following: true, follower_count: 6 })
-    service.getPublicAuthorProfile
-      .mockReset()
-      .mockResolvedValue({ id: 1, name: 'Horizon Author', follower_count: 5 })
-    service.getPublicAuthorPosts
-      .mockReset()
-      .mockResolvedValue({ posts: [], page: 1, limit: 3, total: 0 })
+    service.getPublicAuthorProfile.mockReset()
   })
 
   afterEach(() => followStore.bindViewer(null))
@@ -142,24 +136,14 @@ describe('BlogDetailPage follow button', () => {
     expect(render()).toContain('aria-label="Sign in to follow Horizon Author"')
   })
 
-  it('renders the header button and the end block for the same author', () => {
-    const markup = render()
-    const buttons = markup.match(/aria-label="Follow Horizon Author"/g) ?? []
-
-    expect(buttons).toHaveLength(2)
-    expect(markup).toContain('Written by')
-    expect(markup.indexOf('Written by')).toBeGreaterThan(markup.indexOf('Loading the article'))
-  })
-
-  it('hides Follow in both places on your own post but keeps the block', () => {
-    auth.user = { id: 1 }
+  it('has one Follow, in the byline, and no author block after the article', () => {
     const markup = render()
 
-    expect(markup).not.toContain('Follow Horizon Author')
-    expect(markup).toContain('Written by')
+    expect(markup.match(/aria-label="Follow Horizon Author"/g) ?? []).toHaveLength(1)
+    expect(markup).not.toContain('Written by')
   })
 
-  it('keeps the header button and the end block on one follow state', async () => {
+  it('follows from the byline', async () => {
     const container = document.createElement('div')
     document.body.appendChild(container)
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -170,14 +154,14 @@ describe('BlogDetailPage follow button', () => {
       Array.from(
         container.querySelectorAll<HTMLButtonElement>('button[aria-label="Follow Horizon Author"]'),
       )
-    expect(buttons()).toHaveLength(2)
+    expect(buttons()).toHaveLength(1)
     expect(api.followApi.getFollowState).toHaveBeenCalledTimes(1)
 
-    await act(async () => buttons()[1].click())
+    await act(async () => buttons()[0].click())
 
-    expect(buttons().map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'true'])
+    expect(buttons()[0].getAttribute('aria-pressed')).toBe('true')
     expect(api.followApi.follow).toHaveBeenCalledTimes(1)
-    expect(container.textContent).toContain('6 followers')
+    expect(service.getPublicAuthorProfile).not.toHaveBeenCalled()
 
     act(() => root.unmount())
     container.remove()

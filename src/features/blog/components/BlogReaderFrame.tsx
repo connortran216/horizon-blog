@@ -158,8 +158,6 @@ interface BlogReaderFrameProps {
   /** Where this blog sits in its Series. After the prose, per `DESIGN.md`. */
   seriesSection?: ReactNode
   interactionSection?: ReactNode
-  /** The author block, after the reactions and before the comments. */
-  authorSection?: ReactNode
   discussionSection?: ReactNode
   relatedSection?: ReactNode
   onReadingProgressChange?: (progressPercent: number) => void
@@ -186,7 +184,6 @@ const BlogReaderFrame = ({
   helperSection,
   seriesSection,
   interactionSection,
-  authorSection,
   discussionSection,
   relatedSection,
   onReadingProgressChange,
@@ -467,7 +464,6 @@ const BlogReaderFrame = ({
           }
           seriesContext={seriesSection}
           feedback={interactionSection}
-          authorBlock={authorSection}
           discussion={discussionSection}
           related={relatedSection}
         >
