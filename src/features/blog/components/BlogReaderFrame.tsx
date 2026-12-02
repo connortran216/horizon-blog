@@ -151,7 +151,7 @@ interface BlogReaderFrameProps {
   /** The headings the table of contents lists. Empty hides it entirely. */
   headings?: readonly ReaderHeading[]
   titleSection?: ReactNode
-  /** An action about the author (Follow), after "View archive" in the opening metadata. */
+  /** An action about the author (Follow), beside the name in the opening byline. */
   authorAction?: ReactNode
   /** A note about this reading view, beside the opening metadata. */
   helperSection?: ReactNode
@@ -281,6 +281,9 @@ const BlogReaderFrame = ({
   const source = originalSourceFrom(post.original_url)
   const created = formatPostDate(post.created_at)
   const updated = post.created_at === post.updated_at ? null : formatPostDate(post.updated_at)
+  // An edit on the day of publishing is not news to a reader: the byline says "Updated" only for
+  // a later day.
+  const updatedLater = updated && updated.label !== created?.label ? updated : null
 
   return (
     <>
@@ -341,64 +344,42 @@ const BlogReaderFrame = ({
           }
           metadata={
             <Stack gap={4}>
-              <Metadata as="div">
-                {/*
-                 * The portrait and the name are identity, the archive link is
-                 * navigation. They used to be two links to the same place in
-                 * one row - the name and a separate "View archive" - which is
-                 * two stops in a screen reader's link list for one destination.
-                 */}
-                <AuthorIdentity author={{ name: authorName, avatarUrl: authorAvatar }} size="md" />
-
-                {created ? (
-                  <>
-                    <Box as="span" aria-hidden="true">
-                      ·
-                    </Box>
-                    <Box as="time" dateTime={created.machine}>
-                      {created.label}
-                    </Box>
-                  </>
-                ) : null}
-
-                {updated ? (
-                  <>
-                    <Box as="span" aria-hidden="true">
-                      ·
-                    </Box>
-                    <Box as="time" dateTime={updated.machine}>
-                      Updated {updated.label}
-                    </Box>
-                  </>
-                ) : null}
-
-                {authorArchivePath ? (
-                  <>
-                    <Box as="span" aria-hidden="true">
-                      ·
-                    </Box>
-                    {/*
-                     * An ordinary link. The archive resolves which author it is
-                     * showing from the URL alone, so this carries no router state
-                     * - a link that only works when it is clicked from inside the
-                     * app is not a link a reader can share.
-                     */}
-                    <ActionLink
-                      to={authorArchivePath}
-                      color={componentTokens.reader.link}
-                      transition={transitionFor('color', 'fast')}
-                    >
-                      View archive
-                    </ActionLink>
-                  </>
-                ) : null}
-
-                {authorAction ? (
-                  <Box flexBasis={{ base: '100%', sm: 'auto' }} minW={0}>
-                    {authorAction}
-                  </Box>
-                ) : null}
-              </Metadata>
+              {/*
+               * One byline, two lines: the portrait, then the name with the reader's one action
+               * on the author beside it, and the dates underneath. The name is the link to the
+               * archive - an ordinary link, resolved from the URL alone, so it can be shared -
+               * and there is no second "View archive" link to the same place.
+               */}
+              <AuthorIdentity
+                author={{
+                  name: authorName,
+                  avatarUrl: authorAvatar,
+                  profileHref: authorArchivePath,
+                }}
+                size="lg"
+                action={authorAction}
+                detail={
+                  created || updatedLater ? (
+                    <Metadata as="div">
+                      {created ? (
+                        <Box as="time" dateTime={created.machine}>
+                          {created.label}
+                        </Box>
+                      ) : null}
+                      {created && updatedLater ? (
+                        <Box as="span" aria-hidden="true">
+                          ·
+                        </Box>
+                      ) : null}
+                      {updatedLater ? (
+                        <Box as="time" dateTime={updatedLater.machine}>
+                          Updated {updatedLater.label}
+                        </Box>
+                      ) : null}
+                    </Metadata>
+                  ) : undefined
+                }
+              />
 
               {tags.length > 0 ? (
                 <Box

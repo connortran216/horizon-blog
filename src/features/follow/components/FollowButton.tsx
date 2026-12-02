@@ -11,6 +11,8 @@ export interface FollowButtonProps {
   authorId?: number
   authorName: string
   size?: 'sm' | 'md'
+  /** `inline` is the text form that sits beside an author's name in a byline. */
+  variant?: 'button' | 'inline'
   /** The author's follower count from the public profile, used until the store has an answer. */
   initialCount?: number
 }
@@ -37,6 +39,7 @@ export function FollowButton({
   authorId,
   authorName,
   size = 'sm',
+  variant = 'button',
   initialCount,
 }: FollowButtonProps) {
   const { entry, viewerId, authLoading, toggle } = useFollowState(authorId, { initialCount })
@@ -53,7 +56,9 @@ export function FollowButton({
       <ActionLink
         to={target.pathname}
         state={target.state}
-        weight="secondary"
+        {...(variant === 'inline'
+          ? { textStyle: 'meta', fontWeight: 'semibold', underline: 'hover' as const }
+          : { weight: 'secondary' as const })}
         aria-label={`Sign in to follow ${authorName}`}
       >
         Follow
@@ -72,7 +77,7 @@ export function FollowButton({
   const waiting = entry.loading || entry.blocked
   const button = (
     <Button
-      tone={following ? 'quiet' : 'secondary'}
+      tone={variant === 'inline' ? 'link' : following ? 'quiet' : 'secondary'}
       size={size}
       aria-label={`Follow ${authorName}`}
       aria-pressed={following}

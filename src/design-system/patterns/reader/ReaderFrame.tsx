@@ -273,11 +273,27 @@ export const ReaderFrame = forwardRef<HTMLDivElement, ReaderFrameProps>(function
             </Box>
           </Box>
 
-          {seriesContext}
-          {feedback}
-          {authorBlock}
-          {discussion}
-          {related}
+          {/*
+           * What follows the prose keeps the prose's measure below the rail, for the same reason
+           * as the wrapper above: without it these sections ran the full width of the frame under
+           * a centred, narrower article.
+           */}
+          {seriesContext || feedback || authorBlock || discussion || related ? (
+            <Box
+              width="100%"
+              maxW={{ base: layout.articleMeasure, [layoutBreakpoints.readerRail]: 'none' }}
+              mx={{ base: 'auto', [layoutBreakpoints.readerRail]: '0' }}
+              display="flex"
+              flexDirection="column"
+              gap={space[6]}
+            >
+              {seriesContext}
+              {feedback}
+              {authorBlock}
+              {discussion}
+              {related}
+            </Box>
+          ) : null}
         </Box>
       </Box>
     </ContentContainer>
