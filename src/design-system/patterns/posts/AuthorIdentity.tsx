@@ -16,7 +16,7 @@
  * text would make a screen reader say the person twice.
  */
 
-import { forwardRef } from 'react'
+import { forwardRef, type ReactNode } from 'react'
 import { Flex, Image, type FlexProps } from '@chakra-ui/react'
 
 import { componentTokens, radii, space } from '../../../theme/tokens'
@@ -30,7 +30,7 @@ import {
   type AuthorIdentity as AuthorIdentityContent,
 } from './content.logic'
 
-export type AuthorIdentitySize = 'sm' | 'md'
+export type AuthorIdentitySize = 'sm' | 'md' | 'lg'
 
 export interface AuthorIdentityProps extends Omit<FlexProps, 'children'> {
   author: AuthorIdentityContent | null | undefined
@@ -38,23 +38,59 @@ export interface AuthorIdentityProps extends Omit<FlexProps, 'children'> {
   size?: AuthorIdentitySize
   /** Drop the picture where a row already carries too much furniture. */
   showAvatar?: boolean
+  /**
+   * A control that belongs to the author, set on the name's own line - "Follow" in an article
+   * byline. It may render nothing, so no separator is drawn for it.
+   */
+  action?: ReactNode
+  /** A second line under the name, beside the portrait - an article's dates. */
+  detail?: ReactNode
 }
 
 const avatarSize: Record<AuthorIdentitySize, string> = {
   sm: space[6],
   md: space[8],
+  // The byline portrait: the control height, so it sits level with a 44px action beside it.
+  lg: componentTokens.control.minTouchTarget,
 }
 
 export const AuthorIdentity = forwardRef<HTMLDivElement, AuthorIdentityProps>(
-  function AuthorIdentity({ author, size = 'sm', showAvatar = true, ...rest }, ref) {
+  function AuthorIdentity(
+    { author, size = 'sm', showAvatar = true, action, detail, ...rest },
+    ref,
+  ) {
     const name = authorDisplayName(author)
     const href = authorProfileHref(author)
     const initials = authorInitials(author)
     const { state, onLoaded, onFailed } = useMediaState({ src: author?.avatarUrl ?? null })
     const showPicture = imageMounted(state) && state.src !== null
+    // The byline form: the portrait spans two lines and the name leads them, so it reads as the
+    // author rather than as one more fact in a row of metadata.
+    const stacked = action !== undefined || detail !== undefined
+    const nameNode = href ? (
+      <ActionLink
+        to={href}
+        underline="hover"
+        textStyle="meta"
+        color={stacked ? 'text.primary' : 'text.secondary'}
+        fontWeight={stacked ? 'semibold' : undefined}
+      >
+        {name}
+      </ActionLink>
+    ) : (
+      <Text
+        as="span"
+        recipe="metadata"
+        color={stacked ? 'text.primary' : componentTokens.reader.secondaryFg}
+        fontWeight={stacked ? 'semibold' : undefined}
+        minW={0}
+      >
+        {name}
+      </Text>
+    )
 
     return (
-      <Flex ref={ref} align="center" gap={space[2]} minW={0} {...rest}>
+      <Flex ref={ref} align="center" gap={stacked ? space[3] : space[2]} minW={0} {...rest}>
         {showAvatar ? (
           <MediaFrame
             aspectRatio="1 / 1"
@@ -85,14 +121,16 @@ export const AuthorIdentity = forwardRef<HTMLDivElement, AuthorIdentityProps>(
           </MediaFrame>
         ) : null}
 
-        {href ? (
-          <ActionLink to={href} underline="hover" textStyle="meta" color="text.secondary">
-            {name}
-          </ActionLink>
+        {stacked ? (
+          <Flex direction="column" minW={0}>
+            <Flex align="center" wrap="wrap" columnGap={space[3]} minW={0}>
+              {nameNode}
+              {action}
+            </Flex>
+            {detail}
+          </Flex>
         ) : (
-          <Text as="span" recipe="metadata" color={componentTokens.reader.secondaryFg} minW={0}>
-            {name}
-          </Text>
+          nameNode
         )}
       </Flex>
     )

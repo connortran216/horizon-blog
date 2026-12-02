@@ -125,12 +125,15 @@ const PostAuthorBlock = ({
           </>
         )}
 
-        <FollowButton
-          authorId={authorId}
-          authorName={name}
-          size="md"
-          initialCount={profile?.follower_count}
-        />
+        {/* Its own width, not the column's: a full-width "Follow" reads as the page's main action. */}
+        <Box alignSelf="flex-start">
+          <FollowButton
+            authorId={authorId}
+            authorName={name}
+            size="md"
+            initialCount={profile?.follower_count}
+          />
+        </Box>
       </Stack>
 
       {postsStatus === 'loading' && !profileFailed ? (

@@ -31,7 +31,8 @@ They are the highest-sensitivity surfaces in the product.
 - back/context action
 - title
 - optional subtitle
-- author/date/reading time, then the Follow button (the one action allowed in the opening metadata: it is about the author, not feedback on the article; reactions and share stay after the prose)
+- a two-line byline: the portrait, then the author's name (the link to the archive; there is no separate "View archive") with a text-weight Follow beside it, and the published date underneath; "Updated" is added only when the edit was on a later day. Follow is the one action allowed in the opening metadata: it is about the author, not feedback on the article; reactions and share stay after the prose
+- below the TOC rail (under 1400 px) everything after the prose - series context, feedback, the author block, discussion, related - keeps the prose measure and is centred with it; the author block's Follow is its own width, never the column's
 - body
 - optional series context with previous/next public blogs
 - closing feedback with a compact interaction icon row

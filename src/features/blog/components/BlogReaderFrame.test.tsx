@@ -134,7 +134,7 @@ describe('BlogReaderFrame', () => {
     expect(markup).not.toContain('On this page')
   })
 
-  it('renders the author action after View archive', () => {
+  it('renders the author action beside the name, before the dates', () => {
     const markup = render(
       <BlogReaderFrame
         post={post}
@@ -147,9 +147,28 @@ describe('BlogReaderFrame', () => {
       />,
     )
 
-    expect(markup.indexOf('View archive')).toBeGreaterThan(-1)
-    expect(markup.indexOf('Follow action')).toBeGreaterThan(markup.indexOf('View archive'))
-    expect(markup.indexOf('Follow action')).toBeLessThan(markup.indexOf('Loading the article'))
+    const name = markup.indexOf('>Horizon Author</a>')
+    const action = markup.indexOf('Follow action')
+    expect(name).toBeGreaterThan(-1)
+    expect(action).toBeGreaterThan(name)
+    expect(action).toBeLessThan(markup.indexOf('<time'))
+    expect(action).toBeLessThan(markup.indexOf('Loading the article'))
+  })
+
+  it('says Updated only when the edit was on a later day than publishing', () => {
+    const frame = (updatedAt: string) =>
+      render(
+        <BlogReaderFrame
+          post={{ ...post, updated_at: updatedAt }}
+          loading={false}
+          resolvedContent="Body content"
+          onBack={() => undefined}
+          backLabel="Back"
+        />,
+      )
+
+    expect(frame('2026-06-06T09:30:00Z')).not.toContain('Updated')
+    expect(frame('2026-06-09T09:30:00Z')).toContain('Updated')
   })
 
   it('renders no author action when none is given', () => {
@@ -300,8 +319,11 @@ describe('BlogReaderFrame', () => {
       />,
     )
 
-    expect(markup).toContain('Horizon Author')
-    expect(markup).toContain('View archive')
+    // The name is the archive link; there is no second link to the same place.
+    expect(markup).toMatch(
+      /<a [^>]*href="\/authors\/horizon-author-aa1K2Lroie"[^>]*>Horizon Author<\/a>/,
+    )
+    expect(markup).not.toContain('View archive')
     expect(markup.match(/href="\/authors\/horizon-author-aa1K2Lroie"/g)).toHaveLength(1)
   })
 

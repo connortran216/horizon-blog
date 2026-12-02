@@ -175,6 +175,7 @@ const BlogDetailPage = () => {
             authorId={getPostAuthorId(post)}
             authorName={getPostAuthorName(post)}
             size="sm"
+            variant="inline"
           />
         ) : undefined
       }
