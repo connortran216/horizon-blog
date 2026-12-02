@@ -32,18 +32,16 @@ They are the highest-sensitivity surfaces in the product.
 - title
 - optional subtitle
 - a two-line byline: the portrait, then the author's name (the link to the archive; there is no separate "View archive") with a text-weight Follow beside it, and the published date underneath; "Updated" is added only when the edit was on a later day. Follow is the one action allowed in the opening metadata: it is about the author, not feedback on the article; reactions and share stay after the prose
-- below the TOC rail (under 1400 px) everything after the prose - series context, feedback, the author block, discussion, related - keeps the prose measure and is centred with it; the author block's Follow is its own width, never the column's
+- below the TOC rail (under 1400 px) everything after the prose - series context, feedback, discussion, related - keeps the prose measure and is centred with it
 - body
 - optional series context with previous/next public blogs
 - closing feedback with a compact interaction icon row
-- author block (after feedback, before conversation): "Written by", portrait, author name as h2, bio, follower count, Follow, up to two other posts, and a "Write on Horizon" line; it degrades to the owner's name and portrait when the profile request fails and never shows an error over the article Identity is an `Avatar` (decorative) beside the linked h2 name rather than `AuthorIdentity`: its name link would repeat the heading and its flex markup cannot sit inside an h2 without changing its contract. When the profile fails the block keeps the owner's name and portrait and hides bio, count and posts.
 - follow-up navigation if needed
 
 ## Core Components
 
 - `BlogReaderFrame` (optional `authorAction` slot for Follow)
 - feature-owned `FollowButton` sharing one follow state per author
-- feature-owned `PostAuthorBlock` in the frame's `authorBlock` slot
 - `MarkdownReader`
 - feature-owned `ReaderInteractionBar` for public reader hearts and sharing
 - optional shared back navigation

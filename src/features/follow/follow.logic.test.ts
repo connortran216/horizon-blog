@@ -7,7 +7,6 @@ import {
   followFailure,
   followFailureMessage,
   followWaitMs,
-  followerLabel,
   guestFollowLocation,
   optimisticToggle,
   rollback,
@@ -83,11 +82,5 @@ describe('follow logic', () => {
     ).toEqual({ pathname: '/login', state: { from: '/blog/abc?x=1#comments' } })
     expect(guestFollowLocation({ pathname: '/blog/abc' }).state.from).toBe('/blog/abc')
     expect(guestFollowLocation({ pathname: '//evil.example' }).state.from).toBe('/')
-  })
-
-  it('writes counts with grouping and a singular', () => {
-    expect(followerLabel(1)).toBe('1 follower')
-    expect(followerLabel(1204)).toBe('1,204 followers')
-    expect(followerLabel(0)).toBe('0 followers')
   })
 })

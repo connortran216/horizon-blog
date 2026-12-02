@@ -72,9 +72,6 @@ export const guestFollowLocation = (location: FollowReturnLocation) => ({
   },
 })
 
-export const followerLabel = (count: number): string =>
-  `${count.toLocaleString('en-US')} ${count === 1 ? 'follower' : 'followers'}`
-
 /** The text of a failure, for the status region beside the button. */
 export const followFailureMessage = (
   kind: FollowFailureKind,
