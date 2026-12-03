@@ -157,15 +157,9 @@ describe('the author workspace header', () => {
     expect(render({ isUploadingAvatar: true })).toContain('Uploading your new profile picture')
   })
 
-  it('cannot open the full-size view when there is no picture to open', () => {
-    const withoutAvatar = render({ avatarSrc: undefined })
-    const viewIndex = withoutAvatar.indexOf('View full size')
-    const viewStart = withoutAvatar.lastIndexOf('<button', viewIndex)
-    const viewEnd = withoutAvatar.indexOf('</button>', viewIndex)
-    const viewButton = withoutAvatar.slice(viewStart, viewEnd + '</button>'.length)
-
-    expect(viewStart).toBeGreaterThan(-1)
-    expect(viewButton).toContain('disabled=""')
+  it('offers the full-size view only when there is a picture to open', () => {
+    expect(render({ avatarSrc: undefined })).not.toContain('View full size')
+    expect(render({ avatarSrc: 'https://example.test/a.png' })).toContain('View full size')
   })
 
   it('states the scheduled count between blogs and drafts when it is known', () => {

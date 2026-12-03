@@ -37,7 +37,7 @@ const DraftRecoveryNotice = ({
         <Button tone="primary" size="sm" onClick={onRestore}>
           Restore
         </Button>
-        <Button tone="secondary" size="sm" onClick={onDiscard}>
+        <Button tone="quiet" size="sm" onClick={onDiscard}>
           Discard
         </Button>
       </Stack>

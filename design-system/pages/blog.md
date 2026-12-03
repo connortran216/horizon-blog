@@ -67,7 +67,7 @@ It should feel like a clean index of blogs, with strong search and a clear path 
 - `FeaturedStory`
 - `EditorialCard`
 - `Pagination`
-- `PaginationControls`
+- `Pagination` (design system)
 
 ## Motion
 

@@ -138,19 +138,20 @@ const ProfileHeaderCard = ({
           />
           {/*
             The legacy menu's "View avatar". A button rather than a menu item
-            because it is one action, and disabled when there is no picture to
-            open - which is what the menu item did too.
+            because it is one action, and absent when there is no picture to
+            open: a disabled button here would only say "nothing to see".
           */}
-          <Button
-            tone="quiet"
-            size="md"
-            iconStart={<FiMaximize2 aria-hidden="true" />}
-            isDisabled={!avatarSrc}
-            onClick={onOpenAvatarPreview}
-            alignSelf="flex-start"
-          >
-            View full size
-          </Button>
+          {avatarSrc ? (
+            <Button
+              tone="quiet"
+              size="md"
+              iconStart={<FiMaximize2 aria-hidden="true" />}
+              onClick={onOpenAvatarPreview}
+              alignSelf="flex-start"
+            >
+              View full size
+            </Button>
+          ) : null}
         </Stack>
       }
       identityAction={

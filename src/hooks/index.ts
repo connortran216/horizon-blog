@@ -6,4 +6,3 @@
  */
 
 // Shared hooks only
-export { usePagination } from './usePagination.ts'

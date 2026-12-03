@@ -70,7 +70,7 @@ const TopicTable = ({ topics, pending, rowErrors, onEdit, onHide, onShow }: Topi
         <Stack gap={2}>
           <Stack direction="row" gap={2} collapseAt="sm" flexWrap="wrap">
             <Button
-              tone="secondary"
+              tone="quiet"
               aria-label={`Edit ${topic.name}`}
               data-topic-action={`edit-${topic.id}`}
               onClick={() => onEdit(topic)}
@@ -78,7 +78,7 @@ const TopicTable = ({ topics, pending, rowErrors, onEdit, onHide, onShow }: Topi
               Edit
             </Button>
             <Button
-              tone="secondary"
+              tone="quiet"
               aria-label={`${topic.hidden ? 'Show' : 'Hide'} ${topic.name}`}
               data-topic-action={`toggle-${topic.id}`}
               isLoading={pending[toggleKey(topic.id)] === true}
