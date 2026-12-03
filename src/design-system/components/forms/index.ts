@@ -6,6 +6,9 @@ export { FieldContext, useFieldAria } from './FieldContext'
 export { Input } from './Input'
 export type { InputProps } from './Input'
 
+export { SearchField } from './SearchField'
+export type { SearchFieldProps } from './SearchField'
+
 export { Textarea } from './Textarea'
 export type { TextareaProps } from './Textarea'
 

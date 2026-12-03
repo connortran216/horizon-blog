@@ -15,7 +15,7 @@ import { useRef, type KeyboardEvent, type Ref } from 'react'
 import { Box, VisuallyHidden } from '@chakra-ui/react'
 import { useNavigate } from 'react-router-dom'
 
-import { Field, Input, Stack } from '../../../design-system'
+import { SearchField, Stack } from '../../../design-system'
 import {
   fullSearchPath,
   rateLimitWaitMs,
@@ -98,18 +98,20 @@ const SearchPanel = ({ onDone, inputRef }: SearchPanelProps) => {
 
   return (
     <Stack gap={3} onKeyDown={handleKeyDown}>
-      <Field label="Search Horizon" labelHidden>
-        <Input
-          ref={setRefs}
-          type="search"
-          value={input}
-          maxLength={100}
-          autoComplete="off"
-          enterKeyHint="search"
-          placeholder="Search blogs, authors, topics"
-          onChange={(event) => setInput(event.target.value)}
-        />
-      </Field>
+      <SearchField
+        ref={setRefs}
+        label="Search Horizon"
+        value={input}
+        maxLength={100}
+        autoComplete="off"
+        enterKeyHint="search"
+        placeholder="Search blogs, authors, topics"
+        onChange={(event) => setInput(event.target.value)}
+        onClear={() => {
+          setInput('')
+          fieldRef.current?.focus()
+        }}
+      />
       <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
         {text}
       </VisuallyHidden>

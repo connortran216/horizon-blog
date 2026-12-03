@@ -1,9 +1,10 @@
 /**
  * Horizon Design System v2 - discovery controls.
  *
- * Search, sort, tag chips and the row of filters currently in force. It is
- * fully controlled: this pattern holds no state, so a page can drive it from a
- * query string and a back button lands the reader on the filters they left.
+ * One row - search, a "Filters" door, sort - and behind the door the selects
+ * and tag chips that narrow the list. Every filter is controlled, so a page can
+ * drive it from a query string and a back button lands the reader on the
+ * filters they left; whether the panel is open is the only thing held here.
  *
  * The active-filter row is not decoration. A reader who has scrolled past the
  * tag chips has no other way to find out why the results look thin, and a
@@ -12,16 +13,16 @@
  * words. `discovery.logic.ts` builds those labels.
  */
 
-import { forwardRef, type ChangeEvent, type ReactNode } from 'react'
+import { forwardRef, useId, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Box, type BoxProps } from '@chakra-ui/react'
-import { FiSearch, FiX } from 'react-icons/fi'
+import { FiSliders, FiX } from 'react-icons/fi'
 
-import { space, transitionFor } from '../../../theme/tokens'
+import { space } from '../../../theme/tokens'
 import { Button, IconButton } from '../../components/actions'
 import { ErrorState, RetryAction, Skeleton } from '../../components/feedback'
-import { Field, Input, Select } from '../../components/forms'
+import { Field, SearchField, Select } from '../../components/forms'
 import { Chip } from '../../components/status'
-import { Eyebrow } from '../../components/typography'
+import { Eyebrow, Text } from '../../components/typography'
 import {
   activeFilterChips,
   filterBarStatus,
@@ -67,6 +68,8 @@ export interface FilterBarProps extends Omit<BoxProps, 'onChange' | 'children'> 
   onRemoveFacet?: (id: string) => void
   /** The result count line, when the page has one. */
   summary?: ReactNode
+  /** Whether the panel behind "Filters" starts open. It is the bar's only state. */
+  defaultFiltersOpen?: boolean
 }
 
 const SKELETON_CHIP_COUNT = 4
@@ -93,12 +96,21 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
     onFacetChange,
     onRemoveFacet,
     summary,
+    defaultFiltersOpen = false,
     ...rest
   },
   ref,
 ) {
   const status = filterBarStatus({ isLoading, error, tagCount: tags.length })
-  const chips = activeFilterChips(state, facets)
+  /*
+   * The query is not repeated as a chip: it is in the field, with its own clear
+   * button, and in the result summary. The chips are for what cannot be seen
+   * while the filters are closed.
+   */
+  const chips = activeFilterChips(state, facets).filter((chip) => chip.kind !== 'query')
+  const narrowingCount = chips.length
+  const [filtersOpen, setFiltersOpen] = useState(defaultFiltersOpen)
+  const panelId = useId()
   const showClearAll = hasActiveFilters(state, facets)
 
   return (
@@ -116,126 +128,131 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
       gap={space[4]}
       {...rest}
     >
-      <Box display="flex" flexWrap="wrap" gap={space[3]} alignItems="flex-end">
+      {/*
+        One row: what to look for, the door to everything that narrows it, and
+        the order. The narrowing controls themselves stay behind the door, so
+        the list is not pushed down the page by controls most visits never use.
+      */}
+      <Box display="flex" flexWrap="wrap" gap={space[3]} alignItems="center">
         <Box flex="1 1 260px" minW={0}>
-          {/*
-            The field says what it is before anything is typed: a search glyph
-            at its start, decorative - the label names the control - and in
-            the action colour while the field holds focus.
-          */}
-          <Box
-            position="relative"
-            sx={{
-              '&:focus-within [data-search-glyph]': { color: 'action.primary' },
-            }}
-          >
-            <Box
-              data-search-glyph=""
-              aria-hidden="true"
-              position="absolute"
-              insetInlineStart={space[4]}
-              top="50%"
-              transform="translateY(-50%)"
-              display="flex"
-              color="text.muted"
-              pointerEvents="none"
-              zIndex={1}
-              transition={transitionFor('color', 'fast')}
-            >
-              <FiSearch />
-            </Box>
-            <Field label={searchLabel} labelHidden>
-              <Input
-                type="search"
-                placeholder={searchPlaceholder}
-                value={state.query}
-                ps={space[12]}
-                onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                  onQueryChange(event.target.value)
-                }
-              />
-            </Field>
-          </Box>
+          <SearchField
+            label={searchLabel}
+            placeholder={searchPlaceholder}
+            value={state.query}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => onQueryChange(event.target.value)}
+            onClear={onClearQuery}
+          />
         </Box>
 
-        {facets.map((facet) => (
-          <Box key={facet.id} flex="0 1 200px" minW={0}>
-            <Field label={facet.label} labelHidden>
-              <Select
-                value={facet.value}
-                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                  onFacetChange?.(facet.id, event.target.value)
-                }
-              >
-                {facet.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </Box>
-        ))}
+        <Button
+          tone="secondary"
+          leftIcon={<FiSliders aria-hidden="true" />}
+          aria-expanded={filtersOpen}
+          aria-controls={panelId}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          {narrowingCount > 0 ? `Filters · ${narrowingCount}` : 'Filters'}
+        </Button>
 
         {sortOptions && sortOptions.length > 0 ? (
-          <Box flex="0 1 200px" minW={0}>
-            <Field
-              label="Sort blogs"
-              labelHidden
-              hint={sortDisabledHint}
-              isDisabled={sortDisabledHint !== undefined}
-            >
-              <Select
-                value={sortValue}
-                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                  onSortChange?.(event.target.value)
-                }
-              >
-                {sortOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </Box>
+          sortDisabledHint !== undefined ? (
+            /* A sort that cannot be changed is a sentence, not a greyed-out control. */
+            <Text as="p" recipe="metadata" data-sort-note="">
+              {sortDisabledHint}
+            </Text>
+          ) : (
+            <Box flex="0 1 160px" minW={0}>
+              <Field label="Sort blogs" labelHidden>
+                <Select
+                  value={sortValue}
+                  onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                    onSortChange?.(event.target.value)
+                  }
+                >
+                  {sortOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </Box>
+          )
         ) : null}
       </Box>
 
-      <Box display="flex" flexDirection="column" gap={space[2]}>
-        <Eyebrow as="p">Tags</Eyebrow>
+      <Box id={panelId} hidden={!filtersOpen}>
+        <Box
+          display="flex"
+          flexDirection="column"
+          gap={space[4]}
+          p={space[4]}
+          borderWidth="1px"
+          borderColor="border.subtle"
+          borderRadius="card"
+          bg="bg.surface"
+        >
+          {facets.length > 0 ? (
+            <Box display="flex" flexWrap="wrap" gap={space[3]}>
+              {facets.map((facet) => (
+                <Box key={facet.id} flex="1 1 200px" maxW={{ md: '260px' }} minW={0}>
+                  <Field label={facet.label} labelHidden>
+                    <Select
+                      value={facet.value}
+                      onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                        onFacetChange?.(facet.id, event.target.value)
+                      }
+                    >
+                      {facet.options.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </Box>
+              ))}
+            </Box>
+          ) : null}
 
-        {status === 'error' ? (
-          <ErrorState failedAction="load the tag list" align="start">
-            {onRetry ? <RetryAction failedAction="load the tag list" onRetry={onRetry} /> : null}
-          </ErrorState>
-        ) : null}
+          <Box display="flex" flexDirection="column" gap={space[2]}>
+            <Eyebrow as="p">Tags</Eyebrow>
 
-        {status === 'loading' ? (
-          <Box display="flex" flexWrap="wrap" gap={space[2]}>
-            {Array.from({ length: SKELETON_CHIP_COUNT }, (_, index) => (
-              <Skeleton
-                key={`tag-skeleton-${index}`}
-                shape={{ shape: 'block', height: 8, width: '88px' }}
-                label={index === 0 ? 'the tag list' : undefined}
-              />
-            ))}
+            {status === 'error' ? (
+              <ErrorState failedAction="load the tag list" align="start">
+                {onRetry ? (
+                  <RetryAction failedAction="load the tag list" onRetry={onRetry} />
+                ) : null}
+              </ErrorState>
+            ) : null}
+
+            {status === 'loading' ? (
+              <Box display="flex" flexWrap="wrap" gap={space[2]}>
+                {Array.from({ length: SKELETON_CHIP_COUNT }, (_, index) => (
+                  <Skeleton
+                    key={`tag-skeleton-${index}`}
+                    shape={{ shape: 'block', height: 8, width: '88px' }}
+                    label={index === 0 ? 'the tag list' : undefined}
+                  />
+                ))}
+              </Box>
+            ) : null}
+
+            {status === 'ready' ? (
+              <Box display="flex" flexWrap="wrap" gap={space[2]}>
+                {tags.map((tag) => (
+                  <Chip
+                    key={tag.id}
+                    isSelected={state.selectedTags.includes(tag.name)}
+                    onClick={() => onToggleTag(tag.name)}
+                  >
+                    {tag.name}
+                  </Chip>
+                ))}
+              </Box>
+            ) : null}
           </Box>
-        ) : null}
-
-        {status === 'ready' ? (
-          <Box display="flex" flexWrap="wrap" gap={space[2]}>
-            {tags.map((tag) => (
-              <Chip
-                key={tag.id}
-                isSelected={state.selectedTags.includes(tag.name)}
-                onClick={() => onToggleTag(tag.name)}
-              >
-                {tag.name}
-              </Chip>
-            ))}
-          </Box>
-        ) : null}
+        </Box>
       </Box>
 
       {chips.length > 0 ? (
@@ -249,8 +266,7 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
                 icon={<FiX />}
                 size="sm"
                 onClick={() => {
-                  if (chip.kind === 'query') onClearQuery()
-                  else if (chip.kind === 'facet') onRemoveFacet?.(chip.value)
+                  if (chip.kind === 'facet') onRemoveFacet?.(chip.value)
                   else onRemoveTag(chip.value)
                 }}
               />

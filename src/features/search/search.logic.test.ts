@@ -11,6 +11,7 @@ import {
   searchAnnouncement,
   searchQuery,
   searchStatus,
+  opensSearch,
 } from './search.logic'
 import type { SiteSearchResult } from './search.types'
 
@@ -130,5 +131,38 @@ describe('fullSearchPath', () => {
 
   it('goes to the plain list for an empty query', () => {
     expect(fullSearchPath('')).toBe('/blog')
+  })
+})
+
+describe('opensSearch', () => {
+  const press = (overrides: Partial<Parameters<typeof opensSearch>[0]>) =>
+    opensSearch({
+      key: '/',
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      target: { tagName: 'BODY' },
+      ...overrides,
+    })
+
+  it('opens on a bare slash and on Cmd/Ctrl+K', () => {
+    expect(press({})).toBe(true)
+    expect(press({ key: 'k', metaKey: true })).toBe(true)
+    expect(press({ key: 'K', ctrlKey: true })).toBe(true)
+  })
+
+  it('ignores a plain k and a modified slash', () => {
+    expect(press({ key: 'k' })).toBe(false)
+    expect(press({ key: '/', ctrlKey: true })).toBe(false)
+    expect(press({ key: 'k', metaKey: true, shiftKey: true })).toBe(false)
+  })
+
+  it('leaves text fields, the editor and IME composition alone', () => {
+    for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) {
+      expect(press({ target: { tagName } })).toBe(false)
+      expect(press({ key: 'k', metaKey: true, target: { tagName } })).toBe(false)
+    }
+    expect(press({ key: 'k', ctrlKey: true, target: { isContentEditable: true } })).toBe(false)
+    expect(press({ isComposing: true })).toBe(false)
   })
 })

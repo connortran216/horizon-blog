@@ -49,7 +49,7 @@ import { usePublicTopicsState } from '../../topics/usePublicTopics'
 const PAGE_SIZE = 10
 const LATEST_EYEBROW = 'Latest blogs'
 const MOST_READ_EYEBROW = 'Most read'
-const SEARCH_EYEBROW = 'Search results'
+const SEARCH_EYEBROW = 'Best matches'
 const FEED_EYEBROW = 'Your feed'
 const FEED_HEADINGS = { 'for-you': 'For you', following: 'From writers you follow' } as const
 const MOST_READ_FALLBACK_NOTICE =

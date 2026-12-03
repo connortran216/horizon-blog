@@ -1,4 +1,4 @@
-import { Flex } from '@chakra-ui/react'
+import { Box, Flex } from '@chakra-ui/react'
 import { useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
@@ -13,7 +13,7 @@ import {
   Section,
   Stack,
   Text,
-  Input,
+  SearchField,
   Select,
 } from '../../../design-system'
 import { formatAnalyticsRangeLabel, formatFreshThrough } from '../author-analytics.format'
@@ -128,13 +128,15 @@ const AnalyticsOverviewPage = ({ service }: { service?: AuthorAnalyticsService }
             detail="Compare writing by views, reading completion and active read time."
             controls={
               <Flex gap={3} wrap="wrap" w={{ base: 'full', lg: 'auto' }}>
-                <Input
-                  aria-label="Search all blogs"
-                  placeholder="Search all blogs…"
-                  value={controls.query}
-                  onChange={(event) => updateControls({ q: event.target.value, page: '1' }, true)}
-                  w={{ base: 'full', md: '240px' }}
-                />
+                <Box w={{ base: 'full', md: '280px' }}>
+                  <SearchField
+                    label="Search all blogs"
+                    placeholder="Search all blogs"
+                    value={controls.query}
+                    onChange={(event) => updateControls({ q: event.target.value, page: '1' }, true)}
+                    onClear={() => updateControls({ q: '', page: '1' }, true)}
+                  />
+                </Box>
                 <Select
                   aria-label="Sort blogs"
                   value={`${controls.sort}:${controls.order}`}

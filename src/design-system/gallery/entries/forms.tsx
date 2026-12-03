@@ -15,9 +15,11 @@ import {
   Field,
   FieldContext,
   Input,
+  SearchField,
   Radio,
   Select,
   Switch,
+  Text,
   Textarea,
   useFieldAria,
 } from '../../index'
@@ -85,6 +87,41 @@ function InputEntry({ state }: { readonly state: string }) {
   }
 
   return <Input aria-label="Sample search" placeholder="Search sample posts" />
+}
+
+function SearchFieldEntry({ state }: { readonly state: string }) {
+  if (state === 'with text') {
+    return (
+      <SearchField
+        label="Search sample posts"
+        placeholder="Search sample posts"
+        value="kafka"
+        onChange={() => undefined}
+        onClear={() => undefined}
+      />
+    )
+  }
+
+  if (state === 'with hint') {
+    return (
+      <SearchField
+        label="Search sample posts"
+        placeholder="Search sample posts"
+        value=""
+        onChange={() => undefined}
+        trailing={<Text recipe="metadata">/</Text>}
+      />
+    )
+  }
+
+  return (
+    <SearchField
+      label="Search sample posts"
+      placeholder="Search sample posts"
+      value=""
+      onChange={() => undefined}
+    />
+  )
 }
 
 function TextareaEntry({ state }: { readonly state: string }) {
@@ -225,6 +262,7 @@ function UseFieldAriaEntry({ state }: { readonly state: string }) {
 export const formEntries = {
   Field: FieldEntry,
   Input: InputEntry,
+  SearchField: SearchFieldEntry,
   Textarea: TextareaEntry,
   Select: SelectEntry,
   Checkbox: CheckboxEntry,

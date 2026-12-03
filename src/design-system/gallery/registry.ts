@@ -199,6 +199,11 @@ export const galleryRegistry = [
     ],
   },
   {
+    name: 'SearchField',
+    area: 'forms',
+    states: [{ name: 'ready', kind: 'ready' }, { name: 'with text' }, { name: 'with hint' }],
+  },
+  {
     name: 'Textarea',
     area: 'forms',
     states: [

@@ -454,24 +454,30 @@ describe('the notifications bell in the header', () => {
 })
 
 describe('the search control in the header', () => {
-  it('hides the search button below sm and shows it from sm', () => {
+  it('offers a field-shaped trigger from xl, an icon from sm, and neither below sm', () => {
     authState.user = null
     const html = render(<Navbar />)
 
-    const tag = html.match(/<button[^>]*aria-label="Search Horizon"[^>]*>/)?.[0]
-    expect(tag).toBeDefined()
-    const cls = tag!
-      .match(/class="([^"]+)"/)![1]
-      .split(' ')
-      .find((t) => t.startsWith('css-'))!
-    const rules = rulesForClass(html, cls)
+    const tags = html.match(/<button[^>]*aria-label="Search Horizon"[^>]*>/g) ?? []
+    expect(tags).toHaveLength(2)
+    const rulesOf = (tag: string) =>
+      rulesForClass(
+        html,
+        tag
+          .match(/class="([^"]+)"/)![1]
+          .split(' ')
+          .find((t) => t.startsWith('css-'))!,
+      )
+    const [field, icon] = tags.map(rulesOf)
 
-    // Not in the 320px bar (it is the first thing in the mobile menu); shown from `sm`.
-    expect(rules).toContain('display:none')
-    expect(rules).toContain('display:inline-flex')
-    expect(rules).toContain('min-width:44px')
-    expect(rules).toContain('min-height:44px')
-    expect(tag).toContain('aria-expanded="false"')
+    // Neither is in the 320px bar: search is the first thing in the mobile menu there.
+    for (const rules of [field, icon]) {
+      expect(rules).toContain('display:none')
+      expect(rules).toContain('display:inline-flex')
+      expect(rules).toContain('min-height:44px')
+    }
+    expect(icon).toContain('min-width:44px')
+    for (const tag of tags) expect(tag).toContain('aria-expanded="false"')
   })
 
   it('sits first in the right group, before the theme toggle', () => {
