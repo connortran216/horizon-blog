@@ -1,6 +1,6 @@
 /**
- * What the navbar search shows under the field: the hint, the grouped results, or one of the quiet
- * states. Results are plain lists of ordinary links under `h2` group headings; the live
+ * What the navbar search shows under the field: the grouped results or one of the quiet
+ * states, and nothing at all until there is a query to run. Results are plain lists of ordinary links under `h2` group headings; the live
  * announcement lives in `SearchPanel`, so nothing here is itself a live region.
  *
  * Only the fields the API returned are drawn. A blog's language and topic appear only when known.
@@ -155,13 +155,7 @@ const SearchResults = ({
     if ((event.target as HTMLElement).closest('a')) onDone()
   }
 
-  if (status === 'hint') {
-    return (
-      <Text as="p" recipe="metadata">
-        Type at least 2 characters, or press Enter to search all blogs.
-      </Text>
-    )
-  }
+  if (status === 'hint') return null
 
   if (status === 'rate-limited') {
     return <RateLimited waitMs={retryAfterMs} onRetry={onRetry} />

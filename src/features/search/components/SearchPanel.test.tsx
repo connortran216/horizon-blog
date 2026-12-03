@@ -105,15 +105,11 @@ describe('SearchPanel', () => {
     expect(input.getAttribute('autocomplete')).toBe('off')
   })
 
-  it('renders the hint below 2 characters and requests nothing', async () => {
-    expect(container.textContent).toContain(
-      'Type at least 2 characters, or press Enter to search all blogs.',
-    )
+  it('requests nothing below 2 characters', async () => {
     await type('g')
     await advance(1000)
 
     expect(search).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('Type at least 2 characters')
   })
 
   it('keeps the live region mounted and announces once per settled query', async () => {
@@ -180,7 +176,7 @@ describe('SearchPanel', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
-  it('Enter on an empty field goes to all blogs and closes, as the hint says', async () => {
+  it('Enter on an empty field goes to all blogs and closes', async () => {
     await press(field(), 'Enter')
 
     expect(where()).toBe('/blog')

@@ -207,12 +207,10 @@ describe('SearchResults', () => {
     expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
-  it('shows the hint below 2 characters', () => {
+  it('shows nothing below 2 characters', () => {
     show('hint', null)
 
-    expect(container.textContent).toBe(
-      'Type at least 2 characters, or press Enter to search all blogs.',
-    )
+    expect(container.textContent).toBe('')
   })
 
   it('shows Searching... and dims the previous results while loading', () => {
