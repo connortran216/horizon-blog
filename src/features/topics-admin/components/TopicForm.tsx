@@ -205,7 +205,7 @@ const TopicForm = ({
                 : 'Add topic'}
           </Button>
           {isEdit && onCancel ? (
-            <Button tone="secondary" onClick={onCancel} isDisabled={isSaving}>
+            <Button tone="quiet" onClick={onCancel} isDisabled={isSaving}>
               Cancel
             </Button>
           ) : null}

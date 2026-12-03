@@ -1,8 +1,9 @@
 import { ReactNode } from 'react'
-import { Box, Button, Container, Heading, Stack, Text } from '@chakra-ui/react'
-import { Link as RouterLink, Navigate, useLocation } from 'react-router-dom'
+import { Box, Container, Heading, Stack, Text } from '@chakra-ui/react'
+import { Navigate, useLocation } from 'react-router-dom'
 import { LoadingScreen } from './core/animations/LoadingState'
 import { useAuth } from '../context/AuthContext'
+import { ActionLink } from '../design-system'
 import { can, Permission } from '../core/authorization/authorization'
 
 interface ProtectedRouteProps {
@@ -46,15 +47,9 @@ const ProtectedRoute = ({ children, requiredPermission }: ProtectedRouteProps) =
             <Text color="text.secondary">
               You are still signed in. Ask an administrator if you need access to this area.
             </Text>
-            <Button
-              as={RouterLink}
-              to="/"
-              bg="action.primary"
-              color="text.onAction"
-              _hover={{ bg: 'action.hover' }}
-            >
+            <ActionLink to="/" weight="primary">
               Return home
-            </Button>
+            </ActionLink>
           </Stack>
         </Box>
       </Container>

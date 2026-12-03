@@ -66,7 +66,7 @@ const CommentActions = ({ comment, isLoading, onReply, onEdit, onRemove }: Comme
         ) : null}
         {comment.canRemove ? (
           <Button
-            tone="danger"
+            tone="quiet"
             size="sm"
             onClick={dialog.onOpen}
             isDisabled={isLoading}
@@ -93,7 +93,7 @@ const CommentActions = ({ comment, isLoading, onReply, onEdit, onRemove }: Comme
             <AlertDialogHeader>{copy.header}</AlertDialogHeader>
             <AlertDialogBody>{copy.body}</AlertDialogBody>
             <AlertDialogFooter gap={space[2]}>
-              <Button ref={cancelRef} tone="secondary" onClick={dialog.onClose}>
+              <Button ref={cancelRef} tone="quiet" onClick={dialog.onClose}>
                 Cancel
               </Button>
               <Button

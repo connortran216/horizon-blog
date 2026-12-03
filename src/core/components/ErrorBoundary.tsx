@@ -1,5 +1,6 @@
 import React, { Component, ReactNode } from 'react'
-import { Box, Button, Heading, Text, VStack, useToast } from '@chakra-ui/react'
+import { Box, Heading, Text, VStack, useToast } from '@chakra-ui/react'
+import { Button } from '../../design-system/components/actions'
 import { logError, getErrorMessage } from '../utils/error.utils'
 
 /**
@@ -124,8 +125,8 @@ function ErrorFallback({ error, onRetry }: ErrorFallbackProps) {
           If this problem persists, please refresh the page or contact support.
         </Text>
 
-        <Button colorScheme="red" variant="outline" onClick={handleRetry} size="sm">
-          Try Again
+        <Button tone="secondary" size="sm" onClick={handleRetry}>
+          Try again
         </Button>
       </VStack>
     </Box>

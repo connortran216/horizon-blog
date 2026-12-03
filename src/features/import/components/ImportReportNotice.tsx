@@ -65,7 +65,7 @@ export const ImportReportNotice = ({ report, onDismiss }: ImportReportNoticeProp
           </Stack>
         ) : null}
         {hidden > 0 ? <Text recipe="metadata">{`And ${hidden} more.`}</Text> : null}
-        <Button tone="secondary" size="sm" onClick={onDismiss}>
+        <Button tone="quiet" size="sm" onClick={onDismiss}>
           Dismiss
         </Button>
       </FeedbackSurface>

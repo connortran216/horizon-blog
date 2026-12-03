@@ -77,11 +77,11 @@ export function PublishedView({ post, origin, canViewAnalytics, profilePath }: P
                 View your blog
               </ActionLink>
               {links.analyticsPath ? (
-                <ActionLink to={links.analyticsPath} weight="secondary">
+                <ActionLink to={links.analyticsPath} standalone>
                   See how it does
                 </ActionLink>
               ) : null}
-              <ActionLink to="/blog-editor" weight="secondary">
+              <ActionLink to="/blog-editor" standalone>
                 Write another blog
               </ActionLink>
               <ActionLink to={profilePath} standalone>

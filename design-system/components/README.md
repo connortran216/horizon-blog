@@ -45,7 +45,7 @@ Includes:
 
 - `ProtectedRoute`
 - `Pagination`
-- `PaginationControls`
+- `Pagination` (design system)
 - reader and editor primitives
 - animation primitives
 

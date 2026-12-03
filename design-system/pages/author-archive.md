@@ -43,7 +43,7 @@ Legacy links (`/authors/:id`, `/authors/{name-slug}`) and a wrong name part redi
 
 - `AuthorArchiveHero`
 - `AuthorArchiveStoryListItem`
-- `PaginationControls`
+- `Pagination` (design system)
 
 ## Motion
 

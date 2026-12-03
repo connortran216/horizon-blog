@@ -1,12 +1,12 @@
 import { Flex } from '@chakra-ui/react'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import PaginationControls from '../../../components/PaginationControls'
 import {
   ContentContainer,
   EmptyState,
   ErrorState,
   Heading,
+  Pagination,
   PanelLoading,
   PermissionState,
   RetryAction,
@@ -52,6 +52,8 @@ const AnalyticsOverviewPage = ({ service }: { service?: AuthorAnalyticsService }
       ),
     [metrics.data, controls.query, controls.sort, controls.order],
   )
+  // The block the pager pages: the count, the report and the pager together.
+  const reportRef = useRef<HTMLElement>(null)
   const totalPages = Math.max(1, Math.ceil(blogs.length / PAGE_SIZE))
   const page = Math.min(controls.page, totalPages)
   const updateControls = (values: Record<string, string>, replace = false) => {
@@ -163,7 +165,7 @@ const AnalyticsOverviewPage = ({ service }: { service?: AuthorAnalyticsService }
                 <RetryAction failedAction={metricsAccess.failedAction} onRetry={metrics.refresh} />
               </ErrorState>
             ) : blogs.length ? (
-              <>
+              <Stack ref={reportRef} gap={4}>
                 <Text recipe="metadata" role="status">
                   {blogs.length}{' '}
                   {controls.query
@@ -175,15 +177,15 @@ const AnalyticsOverviewPage = ({ service }: { service?: AuthorAnalyticsService }
                   query={detailQuery.toString()}
                   start={(page - 1) * PAGE_SIZE}
                 />
-                <PaginationControls
-                  currentPage={page}
-                  totalPages={totalPages}
-                  totalCount={blogs.length}
+                <Pagination
+                  page={page}
                   pageSize={PAGE_SIZE}
+                  totalItems={blogs.length}
                   onPageChange={(nextPage) => updateControls({ page: String(nextPage) })}
-                  showOnlyWhenMultiple
+                  regionRef={reportRef}
+                  label="Blog report pagination"
                 />
-              </>
+              </Stack>
             ) : (
               <EmptyState
                 subject={

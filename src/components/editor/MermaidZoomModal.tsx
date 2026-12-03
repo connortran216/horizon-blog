@@ -27,7 +27,8 @@ import {
   Box,
   Flex,
 } from '@chakra-ui/react'
-import { Button, Heading, Stack } from '../../design-system'
+import { FiMinus, FiPlus } from 'react-icons/fi'
+import { Button, Heading, IconButton, Stack } from '../../design-system'
 import { blur, componentTokens, space } from '../../theme/tokens'
 import { sanitizeMermaidSvg } from './mermaid'
 
@@ -88,20 +89,28 @@ export const MermaidZoomModal: React.FC<MermaidZoomModalProps> = ({ isOpen, onCl
               Mermaid diagram
             </Heading>
             <Flex gap={space[2]} flexWrap="wrap" align="center">
-              <Button tone="secondary" size="sm" onClick={zoomOut} isDisabled={zoom <= MIN_ZOOM}>
-                Zoom out
-              </Button>
+              <IconButton
+                label="Zoom out"
+                icon={<FiMinus />}
+                size="sm"
+                onClick={zoomOut}
+                isDisabled={zoom <= MIN_ZOOM}
+              />
               <Button
-                tone="secondary"
+                tone="quiet"
                 size="sm"
                 onClick={resetZoom}
                 aria-label={`Diagram zoom is ${zoomPercentage} percent. Reset it to 100 percent.`}
               >
                 {zoomPercentage}%
               </Button>
-              <Button tone="secondary" size="sm" onClick={zoomIn} isDisabled={zoom >= MAX_ZOOM}>
-                Zoom in
-              </Button>
+              <IconButton
+                label="Zoom in"
+                icon={<FiPlus />}
+                size="sm"
+                onClick={zoomIn}
+                isDisabled={zoom >= MAX_ZOOM}
+              />
             </Flex>
           </Stack>
         </ModalHeader>

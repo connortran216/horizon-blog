@@ -94,7 +94,7 @@ export function NotificationsView({
             </Text>
             <div>
               <Button
-                tone="secondary"
+                tone="quiet"
                 iconStart={<FiCheck aria-hidden="true" />}
                 onClick={() => void handleMarkAll()}
                 isDisabled={!canMarkAll || loading || failure !== null}
