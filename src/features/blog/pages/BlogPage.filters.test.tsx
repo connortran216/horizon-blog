@@ -255,24 +255,22 @@ describe('BlogPage filters', () => {
     expect(container.textContent).not.toContain("Most read isn't available")
   })
 
-  it('labels the results as search results during a keyword search', async () => {
+  it('labels the results once as search results during a keyword search', async () => {
     await open('/blog?q=indexes')
 
-    expect(
-      container.querySelector('#blog-results-heading')?.previousElementSibling?.textContent,
-    ).toBe('Search results')
+    const heading = container.querySelector('#blog-results-heading')
+    expect(heading?.textContent).toBe('Search results')
+    // The eyebrow says how they are ordered instead of repeating the heading.
+    expect(heading?.previousElementSibling?.textContent).toBe('Best matches')
   })
 
-  it('disables sort during a search with its hint', async () => {
+  it('replaces sort with a note during a search', async () => {
     await open('/blog?q=indexes&sort=most_read')
 
-    const sort = select('Sort blogs')
-    expect(sort.disabled).toBe(true)
-    expect(sort.value).toBe('most_read')
     expect(
-      container.querySelector(`#${CSS.escape(sort.getAttribute('aria-describedby')!)}`)
-        ?.textContent,
-    ).toBe('Search results are ordered by relevance.')
+      Array.from(container.querySelectorAll('label')).some((l) => l.textContent === 'Sort blogs'),
+    ).toBe(false)
+    expect(container.querySelector('[data-sort-note]')?.textContent).toBe('Sorted by relevance')
     expect(lastOptions().sort).toBeUndefined()
     expect(container.textContent).not.toContain("Most read isn't available")
     expect(container.querySelector('h2#blog-results-heading')?.textContent).toBe('Search results')

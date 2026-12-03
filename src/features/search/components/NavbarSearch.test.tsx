@@ -49,9 +49,13 @@ describe('NavbarSearch', () => {
     vi.useRealTimers()
   })
 
-  const trigger = () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Search Horizon"]')!
-  const field = () => container.querySelector<HTMLInputElement>('input[type="search"]')
+  // Two triggers share the name - the field-shaped one from `xl`, the icon below it; CSS shows one.
+  const triggers = () =>
+    Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label="Search Horizon"]'))
+  const trigger = () => triggers()[0]
+  // The palette is a modal, so it is portalled out of the container.
+  const field = () => document.querySelector<HTMLInputElement>('input[type="search"]')
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
   const flush = (ms = 50) => act(async () => vi.advanceTimersByTimeAsync(ms))
   const open = async () => {
     act(() => trigger().click())
@@ -70,18 +74,18 @@ describe('NavbarSearch', () => {
   }
 
   it('names the trigger and wires aria-expanded', async () => {
-    expect(trigger().getAttribute('aria-expanded')).toBe('false')
-    expect(trigger().textContent).toBe('')
+    expect(triggers()).toHaveLength(2)
+    for (const button of triggers()) {
+      expect(button.getAttribute('aria-expanded')).toBe('false')
+      expect(button.getAttribute('aria-haspopup')).toBe('dialog')
+    }
 
     await open()
 
-    expect(trigger().getAttribute('aria-expanded')).toBe('true')
-    const panel = container.querySelector(
-      `#${CSS.escape(trigger().getAttribute('aria-controls')!)}`,
-    )
-    expect(panel?.getAttribute('role')).toBe('dialog')
-    expect(panel?.getAttribute('aria-label')).toBe('Search Horizon')
-    expect(panel?.contains(field())).toBe(true)
+    for (const button of triggers()) expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(dialog()?.getAttribute('aria-modal')).toBe('true')
+    expect(dialog()?.getAttribute('aria-label')).toBe('Search Horizon')
+    expect(dialog()?.contains(field())).toBe(true)
   })
 
   it('renders nothing of the panel until it is opened', async () => {
@@ -108,9 +112,9 @@ describe('NavbarSearch', () => {
     expect(document.activeElement).toBe(trigger())
   })
 
-  it('closes on an outside click', async () => {
+  it('closes on a click outside the palette', async () => {
     await open()
-    const outside = container.querySelector<HTMLButtonElement>('button:not([aria-label])')!
+    const outside = document.querySelector<HTMLElement>('.chakra-modal__content-container')!
     act(() => {
       outside.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
       outside.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
@@ -119,6 +123,33 @@ describe('NavbarSearch', () => {
     await flush()
 
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('opens from / and from Ctrl+K anywhere that is not a text field', async () => {
+    await keydown(document.body, '/')
+    await flush()
+    expect(field()).not.toBeNull()
+
+    await keydown(field()!, 'Escape')
+    await flush(400)
+    expect(field()).toBeNull()
+
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }),
+      )
+    })
+    await flush()
+    expect(field()).not.toBeNull()
+  })
+
+  it('leaves a slash typed into a text field alone', async () => {
+    const input = document.createElement('input')
+    container.appendChild(input)
+    await keydown(input, '/')
+    await flush()
+
+    expect(field()).toBeNull()
   })
 
   it('closes when the route changes', async () => {
@@ -143,7 +174,7 @@ describe('NavbarSearch', () => {
     await open()
     await typeInto('ai')
     await flush(450)
-    act(() => container.querySelector<HTMLAnchorElement>('a[href="/topics/ai"]')!.click())
+    act(() => document.querySelector<HTMLAnchorElement>('a[href="/topics/ai"]')!.click())
     await flush()
 
     expect(trigger().getAttribute('aria-expanded')).toBe('false')

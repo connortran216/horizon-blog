@@ -196,7 +196,9 @@ describe('SearchPanel', () => {
     await advance(450)
     expect(search).toHaveBeenCalledTimes(1)
 
-    const button = () => container.querySelector('button')!
+    // The field's own clear button comes first now; Try again is the one with text.
+    const button = () =>
+      Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Try again')!
     expect(button().textContent).toBe('Try again')
     expect(button().disabled).toBe(true)
     await advance(1999)

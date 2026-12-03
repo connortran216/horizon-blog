@@ -80,16 +80,11 @@ describe('FilterBar facets', () => {
     expect((labelled(doc, 'Filter by language') as HTMLSelectElement).value).toBe('vi')
   })
 
-  it('disables the sort select and describes why', () => {
-    const doc = render({
-      facets: [topic],
-      sortDisabledHint: 'Search results are ordered by relevance.',
-    })
-    const sort = labelled(doc, 'Sort blogs')!
-    const hintId = sort.getAttribute('aria-describedby')!
+  it('replaces the sort select with a sentence when the order cannot be changed', () => {
+    const doc = render({ facets: [topic], sortDisabledHint: 'Sorted by relevance' })
 
-    expect(sort.hasAttribute('disabled')).toBe(true)
-    expect(doc.getElementById(hintId)?.textContent).toBe('Search results are ordered by relevance.')
+    expect(labelled(doc, 'Sort blogs')).toBeFalsy()
+    expect(doc.querySelector('[data-sort-note]')?.textContent).toBe('Sorted by relevance')
     // The facet selects stay usable while sorting is not.
     expect(labelled(doc, 'Filter by topic')!.hasAttribute('disabled')).toBe(false)
   })

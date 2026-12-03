@@ -365,7 +365,7 @@ const Navbar = () => {
 
           <Reveal trigger="mount" delay={0.1}>
             <Flex alignItems="center" gap={space[3]}>
-              <NavbarSearch display={{ base: 'none', sm: 'inline-flex' }} />
+              <NavbarSearch />
               <ThemeToggle onModeChange={chooseTheme} />
 
               {/*

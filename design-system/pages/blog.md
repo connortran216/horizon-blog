@@ -31,17 +31,21 @@ It should feel like a clean index of blogs, with strong search and a clear path 
   there, and a one-line notice instead when page 1 has none in the preferred language; search
   results and any list under a language filter draw no divider
 - a signed-in reader sees three tabs above the filters, "Latest", "For you" and "Following" (tablist "Choose a list", 44 px tabs, the row scrolls inside itself at 320 px); a guest and the session-loading state see none. The tab lives in the URL as `?feed=for-you` or `?feed=following`, Latest has no param, any other value (and a guest's) is removed with replace, and choosing a tab clears `page`. On For you and Following the filter toolbar and the Series shelf are not drawn (the feeds take no filters; `q`, `tags`, `topic`, `language`, `sort` leave the URL), the topic row stays, and the list is `BlogResultsList` under the eyebrow "Your feed" and the heading "For you" or "From writers you follow", paged 10 at a time. Feeds order by `created_at` and always send `language_priority`. The divider follows the E1 rules for Following and for an unpersonalised For you, and is not drawn for a personalised For you. An unpersonalised For you shows a status line "Choose topics you like and For you puts them first. Until then, this is the latest writing." with a "Choose topics" button that opens the reading preferences and refetches on save; Following says "No blogs from writers you follow yet." or "No new blogs from writers you follow yet.", each with "Browse blogs". A failure shows "We could not load this list." with Try again, tabs still usable; a 401 (session ended) keeps the tab and shows "Sign in again to see this list." with a "Sign in" link that carries the current path and query as `from`; a page past the end of a personal list says "No blogs on this page yet." with "Go to page 1". The tabs and the list sit in one `tabpanel` labelled by the selected tab; arrow keys replace the history entry, a click or Enter pushes it
-- the filter bar holds search, three selects and the tag chips: "Filter by topic" ("Any topic", then the
-  topics that have blogs), "Filter by language" ("Any language", "English only", "Vietnamese only") and
-  "Sort blogs" ("Latest", "Most read"); each choice is kept in the URL (`topic`, `language`, `sort`) and
-  clears `page`. The selects wrap one per line at 320 px. A topic that is not offered (hidden, empty or
-  unknown) but valid stays selected under its name, or its slug when it has none
-- an active topic or language shows as an "Active filters" chip with a named remove button, and "Clear all
-  filters" clears them with the search and the tags; sort is not a chip
-- a search or tag filter orders by relevance: the sort select is disabled and says "Search results are
-  ordered by relevance."; the choice stays in the URL and is not sent
+- the filter bar is one row: the search field (`SearchField`, a pill with a search glyph and a clear
+  button), a "Filters" button and "Sort blogs" ("Latest", "Most read"). "Filters" opens a panel under the
+  row holding "Filter by topic" ("Any topic", then the topics that have blogs), "Filter by language" ("Any
+  language", "English only", "Vietnamese only") and the tag chips; the button carries `aria-expanded` and
+  the number of filters in force ("Filters · 2"). Each choice is kept in the URL (`topic`, `language`,
+  `sort`) and clears `page`. At 320 px the row wraps and the panel's selects stack. A topic that is not
+  offered (hidden, empty or unknown) but valid stays selected under its name, or its slug when it has none
+- an active topic, language or tag shows as an "Active filters" chip with a named remove button, and "Clear
+  all filters" clears them with the search; the search text and the sort are not chips (the text is in the
+  field, with its own clear button, and in the result count)
+- a search or tag filter orders by relevance: the sort select is replaced by the sentence "Sorted by
+  relevance"; the choice stays in the URL and is not sent
 - the results heading is "Blogs worth reading next", "Filtered blogs" (topic or language only) or "Search
-  results"; the eyebrow is "Latest blogs", or "Most read" when the backend applied that sort. When Most read
+  results"; the eyebrow is "Latest blogs", "Most read" when the backend applied that sort, or "Best matches"
+  during a keyword search. When Most read
   was asked for and the backend answered with latest, a status notice says "Most read isn't available right
   now, so the newest blogs come first."
 - the hero should not repeat the same metadata in multiple places

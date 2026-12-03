@@ -97,3 +97,34 @@ export const searchAnnouncement = (result: SiteSearchResult): string => {
 /** The full, paginated blog search. */
 export const fullSearchPath = (q: string): string =>
   q === '' ? '/blog' : `/blog?${new URLSearchParams({ q }).toString()}`
+
+/** The part of a keyboard event that decides whether it opens the site search. */
+export interface SearchShortcutEvent {
+  readonly key: string
+  readonly metaKey: boolean
+  readonly ctrlKey: boolean
+  readonly altKey: boolean
+  readonly shiftKey?: boolean
+  readonly isComposing?: boolean
+  readonly target: unknown
+}
+
+const isEditable = (target: unknown): boolean => {
+  if (typeof target !== 'object' || target === null) return false
+  const element = target as { tagName?: string; isContentEditable?: boolean }
+  const tag = element.tagName?.toUpperCase()
+  return (
+    tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable === true
+  )
+}
+
+/**
+ * `/` or Cmd/Ctrl+K opens the site search, unless the keystroke belongs to a text field: a slash
+ * typed into a comment is a slash, and the editor binds Cmd/Ctrl+K to "insert link".
+ */
+export const opensSearch = (event: SearchShortcutEvent): boolean => {
+  if (event.isComposing || event.altKey || isEditable(event.target)) return false
+  const modifier = event.metaKey || event.ctrlKey
+  if (event.key === '/') return !modifier
+  return modifier && !event.shiftKey && event.key.toLowerCase() === 'k'
+}

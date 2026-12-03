@@ -62,8 +62,23 @@ const Group = ({
   </Box>
 )
 
+/* A row answers the pointer and the arrow keys the same way, so the eye can follow either. */
 const Row = ({ children }: { children: ReactNode }) => (
-  <Box as="li" py={space[1]}>
+  <Box
+    as="li"
+    py={space[2]}
+    px={space[3]}
+    mx={`-${space[3]}`}
+    borderRadius="control"
+    transition={transitionFor('background-color', 'fast')}
+    _hover={{ bg: 'action.subtle' }}
+    /*
+     * The row carries the focus mark for the link inside it, so the arrow keys light the same
+     * shape the pointer does instead of boxing the title alone.
+     */
+    _focusWithin={{ bg: 'action.subtle', outline: '2px solid', outlineColor: 'action.primary' }}
+    sx={{ '& a:focus-visible': { outline: 'none', boxShadow: 'none' } }}
+  >
     {children}
   </Box>
 )

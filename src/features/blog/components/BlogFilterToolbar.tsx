@@ -35,7 +35,7 @@ const SORT_OPTIONS = [
   { value: 'most_read', label: 'Most read' },
 ] as const
 
-export const SORT_DISABLED_HINT = 'Search results are ordered by relevance.'
+export const SORT_DISABLED_HINT = 'Sorted by relevance'
 
 interface BlogFilterToolbarProps {
   popularTags: BlogArchiveTag[]
