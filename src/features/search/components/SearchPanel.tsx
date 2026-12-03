@@ -33,7 +33,7 @@ interface SearchPanelProps {
   inputRef?: Ref<HTMLInputElement>
 }
 
-/** What a screen reader hears once a query has settled. Silent for the hint and while loading. */
+/** What a screen reader hears once a query has settled. Silent below two characters and while loading. */
 const liveText = (status: SearchStatus, query: string, announcement: string): string => {
   if (status === 'results') return announcement
   if (status === 'empty') return `Nothing matches "${query}".`

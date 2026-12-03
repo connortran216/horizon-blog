@@ -496,8 +496,16 @@ export const horizonTheme = extendTheme({
           borderColor: componentTokens.overlay.border,
           borderRadius: componentTokens.overlay.radius,
           boxShadow: 'card',
+          /*
+           * The list is rounded and the rows are not clipped by it, so a
+           * full-bleed row painted its hover as a square past the corners. The
+           * rows sit inset instead, with the radius that is concentric to the
+           * list's: overlay radius minus this padding.
+           */
+          p: space[2],
         },
         item: {
+          borderRadius: radii.control,
           '--menu-bg': 'colors.bg.elevated',
           _dark: { '--menu-bg': 'colors.bg.elevated' },
           bg: 'transparent',
