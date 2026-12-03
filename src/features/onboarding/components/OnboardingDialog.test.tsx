@@ -60,6 +60,8 @@ const render = (flow: OnboardingFlow) =>
 // The modal renders into a portal on the body, outside the container.
 const button = (label: string) =>
   Array.from(dialog().querySelectorAll('button')).find((item) => item.textContent === label)!
+const named = (label: string) =>
+  dialog().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
 const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement
 
 beforeEach(() => {
@@ -85,8 +87,9 @@ describe('OnboardingDialog', () => {
     )
     expect(dialog().querySelector('textarea')?.value).toBe('Notes on engines.')
     expect(dialog().querySelector('input[type="file"]')).not.toBeNull()
-    expect(text).toContain('Skip this step')
-    expect(text).toContain('Continue')
+    expect(text).toContain('Skip for now')
+    expect(named('Continue')).not.toBeNull()
+    expect(named('Back')).toBeNull()
   })
 
   it('lists every visible topic including ones without posts', () => {
@@ -125,13 +128,13 @@ describe('OnboardingDialog', () => {
     expect(flow.retryTopics).toHaveBeenCalled()
     const radios = Array.from(dialog().querySelectorAll<HTMLInputElement>('input[type="radio"]'))
     expect(radios.some((radio) => radio.disabled)).toBe(false)
-    expect(dialog().textContent).toContain('Skip this step')
+    expect(named('Continue')).not.toBeNull()
   })
 
   it('keeps Continue enabled on step 2 while topics load', () => {
     render(flowWith({ step: 1, topics: { status: 'loading', topics: [] } }))
 
-    expect(button('Continue').disabled).toBe(false)
+    expect(named('Continue')?.disabled).toBe(false)
   })
 
   it('shows Try again above the list when a reload fails and topics are still shown', () => {
@@ -166,8 +169,30 @@ describe('OnboardingDialog', () => {
     expect(dialog().textContent).toContain('Pick a look')
     expect(dialog().textContent).toContain('Light')
     expect(dialog().textContent).toContain('Dark')
-    expect(dialog().textContent).toContain('Finish')
-    expect(dialog().textContent).not.toContain('Continue')
+    expect(named('Finish')).not.toBeNull()
+    expect(named('Continue')).toBeNull()
+  })
+
+  it('pages with the chevrons and marks the current step', () => {
+    const flow = flowWith({ step: 1 })
+    render(flow)
+
+    act(() => named('Back')!.click())
+    act(() => named('Continue')!.click())
+    expect(flow.back).toHaveBeenCalledTimes(1)
+    expect(flow.next).toHaveBeenCalledTimes(1)
+    const marks = Array.from(dialog().querySelectorAll('[data-step-mark]')).map((mark) =>
+      mark.getAttribute('data-step-mark'),
+    )
+    expect(marks).toEqual(['other', 'current', 'other'])
+  })
+
+  it('leaves the whole flow from the small text under the marks', () => {
+    const flow = flowWith()
+    render(flow)
+
+    act(() => button('Skip for now').click())
+    expect(flow.skipAll).toHaveBeenCalled()
   })
 
   it('names the close button Skip onboarding and skips when it is used', () => {

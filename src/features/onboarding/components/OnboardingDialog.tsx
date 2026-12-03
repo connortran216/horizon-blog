@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 import {
+  Box,
   Modal,
   ModalBody,
   ModalCloseButton,
@@ -18,9 +19,10 @@ import {
   ModalOverlay,
   VisuallyHidden,
 } from '@chakra-ui/react'
+import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi'
 
-import { Button, Eyebrow, Heading, Reveal, Stack, Text } from '../../../design-system'
-import { space } from '../../../theme/tokens'
+import { Button, Heading, IconButton, Reveal, Stack, Text } from '../../../design-system'
+import { componentTokens, radii, space } from '../../../theme/tokens'
 import type { OnboardingFlow } from '../useOnboardingFlow'
 import ProfileStep from './ProfileStep'
 import ThemeStep from './ThemeStep'
@@ -31,6 +33,9 @@ export const STEP_TITLES = [
   'What do you like to read?',
   'Pick a look',
 ] as const
+
+/** The chevrons are the whole control, so they are drawn at twice the inline icon size. */
+const PAGER_ICON_SIZE = space[8]
 
 export const stepAnnouncement = (step: number, count: number): string =>
   `Step ${step + 1} of ${count}`
@@ -53,11 +58,11 @@ export const OnboardingDialogContent = ({
   return (
     <>
       <ModalHeader>
-        <Eyebrow as="p">{stepAnnouncement(step, stepCount)}</Eyebrow>
         <Heading as="h2" recipe="sectionTitle" ref={headingRef} tabIndex={-1} outline="none">
           {STEP_TITLES[step]}
         </Heading>
-        {/* Mounted for the whole dialog, so the change of step is announced once. */}
+        {/* Mounted for the whole dialog, so the change of step is announced once. The footer
+            marks show the same place to the eye. */}
         <VisuallyHidden role="status" aria-live="polite">
           {stepAnnouncement(step, stepCount)}
         </VisuallyHidden>
@@ -104,41 +109,60 @@ export const OnboardingDialogContent = ({
           </Stack>
         ) : null}
       </ModalBody>
-      <ModalFooter gap={space[3]} flexWrap="wrap" justifyContent="space-between">
-        <Button tone="quiet" onClick={flow.skipAll} isDisabled={saving}>
-          Skip for now
-        </Button>
-        <Stack direction="row" gap={3} flexWrap="wrap">
-          {step > 0 ? (
-            <Button tone="quiet" onClick={flow.back} isDisabled={saving}>
-              Back
-            </Button>
-          ) : null}
-          {!isLast ? (
-            <Button tone="secondary" onClick={flow.skipStep} isDisabled={saving}>
-              Skip this step
-            </Button>
-          ) : null}
-          {isLast ? (
-            <Button
-              tone="primary"
-              onClick={flow.finish}
-              isLoading={saving}
-              loadingLabel="Finishing setup"
-            >
-              Finish
-            </Button>
-          ) : (
-            <Button
-              tone="primary"
-              onClick={flow.next}
-              isLoading={saving}
-              loadingLabel="Saving this step"
-            >
-              Continue
-            </Button>
-          )}
+      {/*
+       * The footer is a pager, not a button row: a bare chevron back, a bare chevron forward, and
+       * the place in the sequence between them. The chevrons have no box; they are drawn large
+       * inside a 48px target, and the forward one carries the action colour. Leaving the whole flow is the small text under the
+       * marks - present, and the quietest thing in the dialog.
+       */}
+      <ModalFooter gap={space[4]} justifyContent="space-between" alignItems="center">
+        {step > 0 ? (
+          <IconButton
+            label="Back"
+            icon={<FiChevronLeft size={PAGER_ICON_SIZE} />}
+            tone="link"
+            size="lg"
+            color="text.muted"
+            _hover={{ color: 'text.primary' }}
+            onClick={flow.back}
+            isDisabled={saving}
+          />
+        ) : (
+          <Box aria-hidden="true" boxSize={space[12]} />
+        )}
+        <Stack gap={1} align="center">
+          <Stack direction="row" gap={2} aria-hidden="true">
+            {STEP_TITLES.map((title, index) => (
+              <Box
+                key={title}
+                data-step-mark={index === step ? 'current' : 'other'}
+                h={space[2]}
+                w={index === step ? space[6] : space[2]}
+                borderRadius={radii.tag}
+                bg={index === step ? componentTokens.control.solidBg : 'border.control'}
+              />
+            ))}
+          </Stack>
+          <Button
+            tone="link"
+            size="sm"
+            color="text.muted"
+            onClick={flow.skipAll}
+            isDisabled={saving}
+          >
+            Skip for now
+          </Button>
         </Stack>
+        <IconButton
+          label={isLast ? 'Finish' : 'Continue'}
+          icon={
+            isLast ? <FiCheck size={PAGER_ICON_SIZE} /> : <FiChevronRight size={PAGER_ICON_SIZE} />
+          }
+          tone="link"
+          size="lg"
+          onClick={isLast ? flow.finish : flow.next}
+          isLoading={saving}
+        />
       </ModalFooter>
     </>
   )
