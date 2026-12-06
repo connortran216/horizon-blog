@@ -102,6 +102,18 @@ function SearchFieldEntry({ state }: { readonly state: string }) {
     )
   }
 
+  if (state === 'plain') {
+    return (
+      <SearchField
+        variant="plain"
+        label="Search sample posts"
+        placeholder="Search sample posts"
+        value=""
+        onChange={() => undefined}
+      />
+    )
+  }
+
   if (state === 'with hint') {
     return (
       <SearchField

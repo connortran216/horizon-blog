@@ -31,7 +31,8 @@ const LANGUAGE_OPTIONS = [
 ] as const
 
 const SORT_OPTIONS = [
-  { value: 'latest', label: 'Latest' },
+  // Not "Latest": that is the name of the feed tab two rows up, and this is an order, not a feed.
+  { value: 'latest', label: 'Newest first' },
   { value: 'most_read', label: 'Most read' },
 ] as const
 

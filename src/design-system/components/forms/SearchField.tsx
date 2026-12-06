@@ -15,7 +15,24 @@ export interface SearchFieldProps extends Omit<InputProps, 'type' | 'aria-label'
   clearLabel?: string
   /** Shown at the end of an empty field - a shortcut hint, for instance. Decorative. */
   trailing?: ReactNode
+  /**
+   * `pill` is the field on a page. `plain` has no border, fill or ring of its own, for a surface
+   * that is already the field's frame - the search palette.
+   */
+  variant?: 'pill' | 'plain'
 }
+
+/*
+ * The palette is a dialog holding one field, focused for as long as it is open: the caret and the
+ * glyph's colour mark it, and a ring would only draw a second frame inside the dialog's own.
+ */
+const PLAIN_STYLE = {
+  minH: space[16],
+  border: 'none',
+  bg: 'transparent',
+  _hover: { bg: 'transparent' },
+  _focusVisible: { boxShadow: 'none', outline: 'none', bg: 'transparent' },
+} as const
 
 /**
  * The one search field: a pill with a search glyph at its start and, once it
@@ -31,7 +48,7 @@ export interface SearchFieldProps extends Omit<InputProps, 'type' | 'aria-label'
  * positioned on the same layer before it.
  */
 export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField(
-  { label, onClear, clearLabel = 'Clear search', trailing, value, ...rest },
+  { label, onClear, clearLabel = 'Clear search', trailing, variant = 'pill', value, ...rest },
   ref,
 ) {
   const hasText = typeof value === 'string' && value.length > 0
@@ -66,7 +83,8 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
           ref={ref}
           type="search"
           value={value}
-          borderRadius="tag"
+          borderRadius={variant === 'plain' ? 0 : 'tag'}
+          {...(variant === 'plain' ? PLAIN_STYLE : {})}
           ps={space[12]}
           pe={showClear || showTrailing ? space[12] : space[4]}
           {...rest}

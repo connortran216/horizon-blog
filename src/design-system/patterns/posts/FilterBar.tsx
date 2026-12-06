@@ -1,8 +1,8 @@
 /**
  * Horizon Design System v2 - discovery controls.
  *
- * One row - search, a "Filters" door, sort - and behind the door the selects
- * and tag chips that narrow the list. Every filter is controlled, so a page can
+ * One row - search and a "Filters" door - and behind the door the sort, the
+ * selects and the tag chips that order and narrow the list. Every filter is controlled, so a page can
  * drive it from a query string and a back button lands the reader on the
  * filters they left; whether the panel is open is the only thing held here.
  *
@@ -17,7 +17,7 @@ import { forwardRef, useId, useState, type ChangeEvent, type ReactNode } from 'r
 import { Box, type BoxProps } from '@chakra-ui/react'
 import { FiSliders, FiX } from 'react-icons/fi'
 
-import { space } from '../../../theme/tokens'
+import { componentTokens, space } from '../../../theme/tokens'
 import { Button, IconButton } from '../../components/actions'
 import { ErrorState, RetryAction, Skeleton } from '../../components/feedback'
 import { Field, SearchField, Select } from '../../components/forms'
@@ -57,11 +57,11 @@ export interface FilterBarProps extends Omit<BoxProps, 'onChange' | 'children'> 
   sortValue?: string
   onSortChange?: (value: string) => void
   /**
-   * Why the sort cannot be changed right now. When set, the sort select is disabled and this text
-   * is its description.
+   * Why the sort cannot be changed right now. When set, this sentence stands where the sort select
+   * would be.
    */
   sortDisabledHint?: string
-  /** Selects that narrow the list - Topic, Language - drawn beside the sort select. */
+  /** Selects that narrow the list - Topic, Language - drawn beside the sort select, in the panel. */
   facets?: readonly FilterFacet[]
   onFacetChange?: (id: string, value: string) => void
   /** Called from a facet's active chip. */
@@ -112,6 +112,7 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
   const [filtersOpen, setFiltersOpen] = useState(defaultFiltersOpen)
   const panelId = useId()
   const showClearAll = hasActiveFilters(state, facets)
+  const showSort = sortOptions !== undefined && sortOptions.length > 0
 
   return (
     <Box
@@ -129,9 +130,9 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
       {...rest}
     >
       {/*
-        One row: what to look for, the door to everything that narrows it, and
-        the order. The narrowing controls themselves stay behind the door, so
-        the list is not pushed down the page by controls most visits never use.
+        One row: what to look for, and the door to everything that orders and
+        narrows it. Those controls stay behind the door, so the list is not
+        pushed down the page by controls most visits never use.
       */}
       <Box display="flex" flexWrap="wrap" gap={space[3]} alignItems="center">
         <Box flex="1 1 260px" minW={0}>
@@ -144,8 +145,20 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
           />
         </Box>
 
+        {/*
+          Quiet until it has something to say: with no filter in force and the
+          panel shut it wears the field's own border, so the search stays the
+          row's subject. It takes the accent once it is open or counting.
+        */}
         <Button
           tone="secondary"
+          {...(narrowingCount === 0 && !filtersOpen
+            ? {
+                borderColor: componentTokens.field.border,
+                color: 'text.primary',
+                fontWeight: 'medium',
+              }
+            : {})}
           leftIcon={<FiSliders aria-hidden="true" />}
           aria-expanded={filtersOpen}
           aria-controls={panelId}
@@ -153,32 +166,6 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
         >
           {narrowingCount > 0 ? `Filters · ${narrowingCount}` : 'Filters'}
         </Button>
-
-        {sortOptions && sortOptions.length > 0 ? (
-          sortDisabledHint !== undefined ? (
-            /* A sort that cannot be changed is a sentence, not a greyed-out control. */
-            <Text as="p" recipe="metadata" data-sort-note="">
-              {sortDisabledHint}
-            </Text>
-          ) : (
-            <Box flex="0 1 160px" minW={0}>
-              <Field label="Sort blogs" labelHidden>
-                <Select
-                  value={sortValue}
-                  onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                    onSortChange?.(event.target.value)
-                  }
-                >
-                  {sortOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </Box>
-          )
-        ) : null}
       </Box>
 
       <Box id={panelId} hidden={!filtersOpen}>
@@ -192,8 +179,33 @@ export const FilterBar = forwardRef<HTMLElement, FilterBarProps>(function Filter
           borderRadius="card"
           bg="bg.surface"
         >
-          {facets.length > 0 ? (
+          {showSort || facets.length > 0 ? (
             <Box display="flex" flexWrap="wrap" gap={space[3]}>
+              {showSort ? (
+                sortDisabledHint !== undefined ? (
+                  /* A sort that cannot be changed is a sentence, not a greyed-out control. */
+                  <Text as="p" recipe="metadata" alignSelf="center" data-sort-note="">
+                    {sortDisabledHint}
+                  </Text>
+                ) : (
+                  <Box flex="1 1 200px" maxW={{ md: '260px' }} minW={0}>
+                    <Field label="Sort blogs" labelHidden>
+                      <Select
+                        value={sortValue}
+                        onChange={(event: ChangeEvent<HTMLSelectElement>) =>
+                          onSortChange?.(event.target.value)
+                        }
+                      >
+                        {sortOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </Box>
+                )
+              ) : null}
               {facets.map((facet) => (
                 <Box key={facet.id} flex="1 1 200px" maxW={{ md: '260px' }} minW={0}>
                   <Field label={facet.label} labelHidden>

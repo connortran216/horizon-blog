@@ -49,7 +49,6 @@ describe('NavbarSearch', () => {
     vi.useRealTimers()
   })
 
-  // Two triggers share the name - the field-shaped one from `xl`, the icon below it; CSS shows one.
   const triggers = () =>
     Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label="Search Horizon"]'))
   const trigger = () => triggers()[0]
@@ -74,7 +73,7 @@ describe('NavbarSearch', () => {
   }
 
   it('names the trigger and wires aria-expanded', async () => {
-    expect(triggers()).toHaveLength(2)
+    expect(triggers()).toHaveLength(1)
     for (const button of triggers()) {
       expect(button.getAttribute('aria-expanded')).toBe('false')
       expect(button.getAttribute('aria-haspopup')).toBe('dialog')
@@ -160,9 +159,20 @@ describe('NavbarSearch', () => {
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('closes on Enter even when only the query string changes', async () => {
+  it('stays open on Enter while nothing has settled', async () => {
     await open()
     await typeInto('go')
+    await keydown(field()!, 'Enter')
+    await flush(0)
+
+    expect(trigger().getAttribute('aria-expanded')).toBe('true')
+    expect(field()).not.toBeNull()
+  })
+
+  it('opens the first result on Enter and closes', async () => {
+    await open()
+    await typeInto('ai')
+    await flush(450)
     await keydown(field()!, 'Enter')
     await flush()
 
