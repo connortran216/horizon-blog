@@ -225,7 +225,22 @@ const SearchResults = ({
         </Text>
       ) : null}
       {groups ? (
-        <Stack gap={3}>
+        <Stack
+          gap={3}
+          /*
+           * The first result is what Enter opens from the field, so it is marked until the reader
+           * moves into the list with the arrow keys or Tab.
+           */
+          sx={
+            loading
+              ? undefined
+              : {
+                  '&:not(:focus-within) > section:first-of-type li:first-of-type': {
+                    bg: 'action.subtle',
+                  },
+                }
+          }
+        >
           {groups.posts.length > 0 ? (
             <Group
               heading="Blogs"

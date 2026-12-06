@@ -1,34 +1,26 @@
 /**
- * The header's search, from `sm` up: a trigger that opens `SearchPanel` as a palette over the page.
- * Below `sm` the same panel sits at the top of the mobile menu instead (`Navbar`), because the
- * 320 px bar has no room for another 44 px control.
+ * The header's search, from `sm` up: an icon button that opens `SearchPanel` as a palette over the
+ * page. Below `sm` the same panel sits at the top of the mobile menu instead (`Navbar`), because
+ * the 320 px bar has no room for another 44 px control.
  *
- * The trigger is a field-shaped button where the bar has room for one (`xl` up; a signed-in bar wraps its links below that) and an icon button
- * below that. Both open the same palette, and so do `/` and Cmd/Ctrl+K from anywhere on the page
- * that is not a text field - the editor binds Cmd/Ctrl+K to "insert link", and a reader typing a
- * slash into a comment is typing a slash.
+ * The trigger is an icon and never a field: a page that has its own search field (the blog
+ * archive) would otherwise show two fields that look alike and do different things. `/` and
+ * Cmd/Ctrl+K open the same palette from anywhere on the page that is not a text field - the editor
+ * binds Cmd/Ctrl+K to "insert link", and a reader typing a slash into a comment is typing a slash.
  *
  * Chakra's `Modal` supplies the dialog: focus moves to the field on open and returns to the trigger
  * on close, Escape closes, and the content is unmounted while closed, so nothing is requested until
  * it opens and closing aborts a request still in flight and clears the field. It also closes on any
- * location change, including an Enter that only changes `?q=`.
+ * location change.
  */
 
 import { useEffect, useRef } from 'react'
-import {
-  Box,
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalOverlay,
-  chakra,
-  useDisclosure,
-} from '@chakra-ui/react'
+import { Modal, ModalBody, ModalContent, ModalOverlay, useDisclosure } from '@chakra-ui/react'
 import { FiSearch } from 'react-icons/fi'
 import { useLocation } from 'react-router-dom'
 
-import { IconButton, Text } from '../../../design-system'
-import { componentTokens, space, transitionFor } from '../../../theme/tokens'
+import { IconButton } from '../../../design-system'
+import { space } from '../../../theme/tokens'
 import { opensSearch } from '../search.logic'
 import SearchPanel from './SearchPanel'
 
@@ -65,46 +57,6 @@ const NavbarSearch = () => {
 
   return (
     <>
-      <chakra.button
-        type="button"
-        aria-label={TRIGGER_LABEL}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        onClick={(event) => openFrom(event.currentTarget)}
-        display={{ base: 'none', xl: 'inline-flex' }}
-        alignItems="center"
-        gap={space[3]}
-        minH={componentTokens.control.minTouchTarget}
-        minW="200px"
-        ps={space[4]}
-        pe={space[3]}
-        borderWidth="1px"
-        borderColor="border.subtle"
-        borderRadius="tag"
-        bg="bg.surface"
-        color="text.muted"
-        cursor="text"
-        transition={transitionFor('border-color', 'fast')}
-        _hover={{ borderColor: 'border.control' }}
-      >
-        <FiSearch aria-hidden="true" />
-        <Text as="span" recipe="metadata" flex="1" textAlign="start">
-          Search
-        </Text>
-        <Box
-          as="kbd"
-          aria-hidden="true"
-          px={space[2]}
-          borderWidth="1px"
-          borderColor="border.subtle"
-          borderRadius="control"
-          fontFamily="inherit"
-          fontSize="xs"
-          lineHeight="tall"
-        >
-          /
-        </Box>
-      </chakra.button>
       <IconButton
         label={TRIGGER_LABEL}
         tone="quiet"
@@ -112,7 +64,7 @@ const NavbarSearch = () => {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={(event) => openFrom(event.currentTarget)}
-        display={{ base: 'none', sm: 'inline-flex', xl: 'none' }}
+        display={{ base: 'none', sm: 'inline-flex' }}
       />
 
       <Modal
@@ -121,13 +73,20 @@ const NavbarSearch = () => {
         initialFocusRef={fieldRef}
         finalFocusRef={openerRef}
         size="xl"
-        scrollBehavior="inside"
         motionPreset="none"
       >
         <ModalOverlay />
-        <ModalContent aria-label={TRIGGER_LABEL} mt={space[16]} mx={space[4]} bg="bg.elevated">
-          <ModalBody p={space[4]}>
-            <SearchPanel onDone={onClose} inputRef={fieldRef} />
+        {/* Well clear of the header, so it reads as a layer over the page and not as a menu hanging off the trigger. */}
+        <ModalContent
+          aria-label={TRIGGER_LABEL}
+          mt="15vh"
+          mx={space[4]}
+          bg="bg.elevated"
+          borderRadius="card"
+          overflow="hidden"
+        >
+          <ModalBody p={0}>
+            <SearchPanel variant="palette" onDone={onClose} inputRef={fieldRef} />
           </ModalBody>
         </ModalContent>
       </Modal>

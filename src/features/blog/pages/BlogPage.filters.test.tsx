@@ -137,7 +137,7 @@ describe('BlogPage filters', () => {
       'English only',
       'Vietnamese only',
     ])
-    expect(optionLabels(select('Sort blogs'))).toEqual(['Latest', 'Most read'])
+    expect(optionLabels(select('Sort blogs'))).toEqual(['Newest first', 'Most read'])
   })
 
   it('shows an applied unknown slug as the selected topic', async () => {

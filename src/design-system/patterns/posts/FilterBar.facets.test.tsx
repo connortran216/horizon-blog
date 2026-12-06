@@ -74,6 +74,22 @@ describe('FilterBar facets', () => {
     }
   })
 
+  it('keeps the sort behind the Filters door, and the door quiet until it counts', () => {
+    const closed = render({ facets: [topic] })
+    const panel = closed.getElementById(
+      closed.querySelector('button[aria-controls]')!.getAttribute('aria-controls')!,
+    )!
+
+    expect(panel.hasAttribute('hidden')).toBe(true)
+    expect(panel.contains(labelled(closed, 'Sort blogs'))).toBe(true)
+    expect(closed.querySelector('button[aria-controls]')!.textContent).toBe('Filters')
+
+    const counting = render({
+      facets: [{ ...topic, value: 'engineering', chipLabel: 'Topic: Engineering' }],
+    })
+    expect(counting.querySelector('button[aria-controls]')!.textContent).toBe('Filters · 1')
+  })
+
   it('selects the facet value', () => {
     const doc = render({ facets: [{ ...language, value: 'vi' }] })
 

@@ -89,7 +89,7 @@ it('puts the search field at the top of the mobile menu', () => {
   expect(first).toBe(field)
 })
 
-it('closes the mobile menu when a search is submitted with Enter', () => {
+it('keeps the mobile menu open on Enter while the search has nothing to open', () => {
   act(() => trigger().click())
   const field = panel()!.querySelector<HTMLInputElement>('input[type="search"]')!
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
@@ -103,5 +103,5 @@ it('closes the mobile menu when a search is submitted with Enter', () => {
     )
   })
 
-  expect(panel()).toBeNull()
+  expect(panel()).not.toBeNull()
 })

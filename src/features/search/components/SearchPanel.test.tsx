@@ -172,22 +172,17 @@ describe('SearchPanel', () => {
     expect(document.activeElement).not.toBe(links()[0])
 
     await compose('Enter', {})
-    expect(where()).toBe('/blog?q=go')
+    expect(where()).toBe(links()[0].getAttribute('href'))
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
-  it('Enter on an empty field goes to all blogs and closes', async () => {
+  it('Enter on an empty or blank field does nothing', async () => {
     await press(field(), 'Enter')
-
-    expect(where()).toBe('/blog')
-    expect(onDone).toHaveBeenCalledTimes(1)
-  })
-
-  it('Enter on a blank field goes to all blogs', async () => {
     await type('   ')
     await press(field(), 'Enter')
 
-    expect(where()).toBe('/blog')
+    expect(where()).toBe('/')
+    expect(onDone).not.toHaveBeenCalled()
   })
 
   it('re-sends the same query from Try again on a 429, once the Retry-After delay has passed', async () => {
@@ -224,19 +219,27 @@ describe('SearchPanel', () => {
     expect(container.textContent).toContain('Nothing matches "null".')
   })
 
-  it('Enter goes to the full blog search, closes the panel and sends no request itself', async () => {
-    await type('  go lang  ')
+  it('Enter opens the first result and closes the panel', async () => {
+    await settle()
+    const first = links()[0].getAttribute('href')
     await press(field(), 'Enter')
 
-    expect(where()).toBe('/blog?q=go+lang')
+    expect(where()).toBe(first)
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
-  it('Enter works for a single character', async () => {
-    await type('g')
+  it('Enter does nothing before an answer has settled, or when nothing matched', async () => {
+    await type('go lang')
     await press(field(), 'Enter')
-    expect(where()).toBe('/blog?q=g')
-    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(where()).toBe('/')
+
+    search.mockResolvedValue({ posts: [], postTotal: 0, authors: [], topics: [] })
+    await advance(450)
+    expect(container.textContent).toContain('Nothing matches "go lang".')
+    await press(field(), 'Enter')
+
+    expect(where()).toBe('/')
+    expect(onDone).not.toHaveBeenCalled()
   })
 
   it('moves focus through the results with the arrow keys, across groups', async () => {
