@@ -52,14 +52,24 @@ describe('the fit reaches the image', () => {
     const markup = cover('contain')
 
     expect(markup).toContain('object-fit:contain')
-    expect(markup).not.toContain('object-fit:cover')
   })
 
-  it('still emits one image with the source and the alt text', () => {
+  it('fills the spare axis of a contained image with a blurred, decorative copy', () => {
+    const backdrops = (markup: string) => markup.match(/<img[^>]*data-media-backdrop[^>]*>/g) ?? []
+
+    expect(backdrops(cover())).toHaveLength(0)
+    const [backdrop] = backdrops(cover('contain'))
+    expect(backdrop).toContain(`src="${SOURCE}"`)
+    expect(backdrop).toContain('alt=""')
+    expect(backdrop).toContain('aria-hidden="true"')
+    expect(cover('contain')).toContain('blur(24px)')
+  })
+
+  it('still emits one named image with the source and the alt text', () => {
     const markup = cover('contain')
 
     expect(markup).toContain(`src="${SOURCE}"`)
-    expect(markup).toContain('alt="A cover whose artwork runs to its own edges"')
+    expect(markup.match(/alt="A cover whose artwork runs to its own edges"/g)).toHaveLength(1)
   })
 })
 
