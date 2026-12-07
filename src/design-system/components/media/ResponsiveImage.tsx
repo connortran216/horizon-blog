@@ -155,6 +155,36 @@ export function ResponsiveImage({
 
   return (
     <MediaFrame aspectRatio={aspectRatio} radius={radius} {...resolvedFrameProps}>
+      {/*
+        `contain` leaves the spare axis empty, and on a dark page the frame's
+        ground reads as two black bars above and below a 16:9 cover in a 16:10
+        plate. A blurred, cropped copy of the same picture fills that space
+        with the artwork's own colours instead. It is the same URL, so it costs
+        no second download, and it is decoration only.
+      */}
+      {imageFit.objectFit === 'contain' && imageMounted(state) && state.src ? (
+        <Image
+          key={`backdrop:${state.src}#${state.attempt}`}
+          data-media-backdrop=""
+          src={state.src}
+          srcSet={buildSrcSet(sources)}
+          sizes={sizes}
+          loading={loading}
+          decoding="async"
+          alt=""
+          aria-hidden="true"
+          position="absolute"
+          inset={0}
+          width="100%"
+          height="100%"
+          objectFit="cover"
+          filter="blur(24px)"
+          transform="scale(1.15)"
+          opacity={fade.opacity}
+          transition={fade.transition}
+        />
+      ) : null}
+
       {imageMounted(state) && state.src ? (
         <Image
           key={`${state.src}#${state.attempt}`}

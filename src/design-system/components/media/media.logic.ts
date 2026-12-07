@@ -128,8 +128,8 @@ export function assertAspectRatio(value: string): string {
  *
  * `cover` fills the frame and crops whatever does not fit, which is right for a
  * photographic cover where the subject is central. `contain` keeps the whole
- * image visible and lets the frame's ground colour show in the spare axis,
- * which is right when the artwork is the message - a diagram, a title card, a
+ * image visible and fills the spare axis with a blurred copy of itself
+ * (`ResponsiveImage` draws it), which is right when the artwork is the message - a diagram, a title card, a
  * cover whose composition runs to its own edges.
  */
 export type MediaFit = 'cover' | 'contain'
